@@ -1,5 +1,6 @@
 """Exercise stage handoffs and CI failure/skip behavior without compiling packages."""
 
+import datetime
 import importlib.util
 import json
 import os
@@ -34,6 +35,7 @@ class ArtifactTests(unittest.TestCase):
                     "selected": [{"recipe": "recipes/compiler", "bootstrap": True}],
                     "bootstrap_required": True,
                     "ordinary_recipes": [],
+                    "ordinary_levels": [],
                 }
             )
         )
@@ -125,6 +127,7 @@ class ArtifactTests(unittest.TestCase):
         report.update(
             bootstrap_required=False,
             ordinary_recipes=["first"],
+            ordinary_levels=[["first"]],
             selected=[{"recipe": "recipes/first", "bootstrap": False}],
         )
         self.plan.write_text(json.dumps(report))
@@ -163,6 +166,7 @@ class ArtifactTests(unittest.TestCase):
         report = json.loads(self.plan.read_text())
         report["selected"].append({"recipe": "recipes/first", "bootstrap": False})
         report["ordinary_recipes"] = ["first"]
+        report["ordinary_levels"] = [["first"]]
         self.plan.write_text(json.dumps(report))
         ARTIFACT.seal(self.channel, "dirty", self.plan, [])
         result = self.root / "result"
@@ -200,6 +204,10 @@ class PipelineTests(unittest.TestCase):
             "channel-artifact.py",
             "bootstrap-fingerprint.py",
             "clean-build-outputs.py",
+            "stage-state.py",
+            "fetch-stage-work.py",
+            "build-package.sh",
+            "ordinary.sh",
             "test-bootstrap-stage.sh",
         ):
             shutil.copy2(ROOT / "scripts" / name, self.root / "scripts" / name)
@@ -234,6 +242,8 @@ with open(os.environ['PIPELINE_LOG'],'a') as stream:
 if args[0]=='test':
  sys.exit(int(os.environ.get('FAIL_PACKAGE_TEST','0')))
 recipe=Path(args[args.index('--recipe')+1]).parent.name
+if args[0]=='build' and os.environ.get('FAIL_BUILD')==recipe:
+ sys.exit(1)
 output=Path(args[args.index('--output-dir')+1])/'linux-64'
 output.mkdir(parents=True,exist_ok=True)
 (output/(recipe+'.conda')).write_text(recipe)
@@ -305,7 +315,7 @@ PY
             capture_output=True,
         )
 
-    def set_plan(self, bootstrap, ordinary):
+    def set_plan(self, bootstrap, ordinary, levels=None):
         selected = [{"bootstrap": True, "recipe": "recipes/cmake"}] if bootstrap else []
         selected += [{"bootstrap": False, "recipe": "recipes/" + r} for r in ordinary]
         self.plan.write_text(
@@ -315,6 +325,8 @@ PY
                     "valid": True,
                     "bootstrap_required": bootstrap,
                     "ordinary_recipes": ordinary,
+                    # Fixture plans are flat unless a test asks for levels.
+                    "ordinary_levels": [ordinary] if (levels is None and ordinary) else (levels or []),
                     "selected": selected,
                 }
             )
@@ -389,6 +401,313 @@ PY
         self.stage("dirty")
         self.assertTrue(sentinel.exists())
 
+    def builds(self):
+        return [
+            Path(c["args"][c["args"].index("--recipe") + 1]).parent.name
+            for c in self.calls()
+            if c["tool"] == "rattler-build" and c["args"][0] == "build"
+        ]
+
+    def state(self, channel):
+        return json.loads(
+            (
+                self.root / ".build-output/stage-work" / channel / "state.json"
+            ).read_text()
+        )
+
+    def test_stage_records_done_recipes_and_durations(self):
+        result = self.stage("dirty")
+        state = self.state("dirty")
+        self.assertEqual(state["stage"], "dirty")
+        self.assertEqual(state["head_sha"], self.head)
+        self.assertEqual(
+            state["plan_sha256"], ARTIFACT.digest(self.plan)
+        )
+        self.assertEqual(
+            [e["status"] for e in state["recipes"].values()], ["done", "done"]
+        )
+        for recipe, entry in state["recipes"].items():
+            (archive,) = entry["archives"]
+            self.assertIsInstance(entry["seconds"], float)
+            self.assertEqual(archive["path"], f"linux-64/{recipe}.conda")
+            self.assertEqual(archive["size"], len(recipe))
+            published = self.root / "channels/dirty" / archive["path"]
+            self.assertEqual(archive["sha256"], ARTIFACT.digest(published))
+        self.assertEqual(
+            (self.root / "channels/dirty/stage-packages.txt").read_text(),
+            "linux-64/llvm-libgcc.conda\nlinux-64/cmake.conda\n",
+        )
+        self.assertIn("| cmake | done | ", result.stdout)
+        # The driver state stays out of the sealed channel.
+        self.assertFalse((self.root / "channels/dirty/state.json").exists())
+
+    def test_failed_recipe_is_rebuilt_and_done_recipes_skipped_on_resume(self):
+        failed = self.stage("dirty", check=False, extra={"FAIL_BUILD": "cmake"})
+        self.assertEqual(failed.returncode, 1)
+        state = self.state("dirty")
+        self.assertEqual(state["recipes"]["llvm-libgcc"]["status"], "done")
+        self.assertEqual(state["recipes"]["cmake"]["status"], "failed")
+        self.assertEqual(len(self.builds()), 2)
+
+        resumed = self.run_cmd(["bash", "scripts/bootstrap.sh", "dirty", "--resume"])
+        self.assertEqual(self.builds()[2:], ["cmake"])
+        self.assertIn("Skip llvm-libgcc", resumed.stdout)
+        state = self.state("dirty")
+        self.assertEqual(state["recipes"]["cmake"]["attempts"], 2)
+        self.assertEqual(state["recipes"]["cmake"]["status"], "done")
+        self.assertEqual(
+            sorted(p.name for p in (self.root / "channels/dirty/linux-64").iterdir()),
+            ["cmake.conda", "llvm-libgcc.conda", "repodata.json"],
+        )
+        self.assertTrue((self.root / "channels/dirty/stage-state.json").is_file())
+
+    def test_resume_rejects_foreign_state_and_damaged_channel(self):
+        self.stage("dirty")
+        before = len(self.builds())
+        self.plan.write_text(self.plan.read_text() + "\n")
+        foreign = self.run_cmd(
+            ["bash", "scripts/bootstrap.sh", "dirty", "--resume"], check=False
+        )
+        self.assertEqual(foreign.returncode, 1)
+        self.assertIn("plan_sha256", foreign.stderr)
+        self.assertEqual(len(self.builds()), before)
+
+        # The same state with a changed archive is not trusted either.
+        state_file = self.root / ".build-output/stage-work/dirty/state.json"
+        saved = state_file.read_bytes()
+        self.set_plan(True, [])
+        (self.root / "channels/dirty/linux-64/cmake.conda").write_text("tampered")
+        damaged = self.run_cmd(
+            ["bash", "scripts/bootstrap.sh", "dirty", "--resume"], check=False
+        )
+        self.assertEqual(damaged.returncode, 1)
+        self.assertIn("missing or changed", damaged.stderr)
+        self.assertEqual(len(self.builds()), before)
+        self.assertEqual(state_file.read_bytes(), saved)
+        for stage in ("all", "test"):
+            rejected = self.run_cmd(
+                ["bash", "scripts/bootstrap.sh", stage, "--resume"], check=False
+            )
+            self.assertEqual(rejected.returncode, 2)
+
+    def state_tool(self, *args):
+        return self.run_cmd(
+            [sys.executable, "scripts/stage-state.py", *args], check=False
+        )
+
+    def test_deadline_stops_before_a_recipe_with_exit_75(self):
+        estimates = self.root / "estimates.json"
+        estimates.write_text(
+            json.dumps(
+                {
+                    "schema": 1,
+                    "margin": 1.5,
+                    "default_minutes": {"dirty": 20},
+                    "recipes": {"dirty": {"llvm-libgcc": 1, "cmake": 100}},
+                }
+            )
+        )
+        env = {"BOOTSTRAP_ESTIMATES": str(estimates)}
+        deadline = self.datetime_arg
+
+        # The deadline has passed: even the first recipe exceeds it.
+        stopped = self.run_cmd(
+            ["bash", "scripts/bootstrap.sh", "dirty",
+             "--deadline", deadline(datetime.timedelta())],
+            check=False,
+            extra=env,
+        )
+        self.assertEqual(stopped.returncode, 75)
+        self.assertEqual(self.builds(), [])
+        self.assertIn("incomplete: llvm-libgcc would not finish", stopped.stdout)
+
+        # Twenty minutes are left: llvm-libgcc (1 minute) fits, cmake (100
+        # minutes) is not started.
+        limited = self.run_cmd(
+            ["bash", "scripts/bootstrap.sh", "dirty",
+             "--deadline", deadline(datetime.timedelta(minutes=20))],
+            check=False,
+            extra=env,
+        )
+        self.assertEqual(limited.returncode, 75)
+        self.assertEqual(self.builds(), ["llvm-libgcc"])
+        state = self.state("dirty")
+        self.assertEqual(state["recipes"]["llvm-libgcc"]["status"], "done")
+        self.assertEqual(state["recipes"]["cmake"]["status"], "pending")
+
+        # The reserved estimate is the recorded duration of the last attempt.
+        recorded = self.state_tool(
+            "estimate", "--estimates", str(estimates), "--stage", "dirty", "cmake"
+        )
+        self.assertEqual(recorded.stdout.strip(), "9000")
+
+        # Without a deadline the resumed stage finishes and seals the channel.
+        done = self.run_cmd(["bash", "scripts/bootstrap.sh", "dirty", "--resume"])
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue((self.root / "channels/dirty/stage-state.json").is_file())
+        for stage_name in ("all", "test"):
+            rejected = self.run_cmd(
+                ["bash", "scripts/bootstrap.sh", stage_name, "--deadline", "now"],
+                check=False,
+            )
+            self.assertEqual(rejected.returncode, 2)
+        broken = self.run_cmd(
+            ["bash", "scripts/bootstrap.sh", "dirty", "--deadline", "never"],
+            check=False,
+        )
+        self.assertEqual(broken.returncode, 2)
+
+    @staticmethod
+    def datetime_arg(delta):
+        moment = datetime.datetime.now(datetime.timezone.utc) + delta
+        return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def test_stage_work_pack_and_unpack_round_trip(self):
+        self.stage("dirty")
+        work = self.root / ".build-output/stage-work/dirty"
+        channel = self.root / "channels/dirty"
+        tarball = self.root / "work.tar.gz"
+        packed = self.state_tool(
+            "pack", "--work", work, "--channel-dir", channel, "--output", tarball
+        )
+        self.assertEqual(packed.returncode, 0, packed.stderr)
+        names = subprocess.check_output(
+            ["tar", "--list", "--gzip", "--file", str(tarball)], text=True
+        ).splitlines()
+        self.assertEqual(
+            names,
+            [
+                "state.json",
+                "channel/linux-64/cmake.conda",
+                "channel/linux-64/llvm-libgcc.conda",
+                "channel/linux-64/repodata.json",
+                "channel/noarch/repodata.json",
+                "channel/noarch/tzdata-test.conda",
+                "channel/stage-packages.txt",
+                "channel/stage-state.json",
+            ],
+        )
+
+        # Unpacking never merges into an existing stage.
+        refused = self.state_tool(
+            "unpack", "--tarball", tarball, "--state-dir", work,
+            "--channel-dir", channel,
+        )
+        self.assertEqual(refused.returncode, 1)
+
+        moved_state = self.root / "elsewhere/state"
+        moved_channel = self.root / "elsewhere/channels/dirty"
+        restored = self.state_tool(
+            "unpack", "--tarball", tarball, "--state-dir", moved_state,
+            "--channel-dir", moved_channel,
+        )
+        self.assertEqual(restored.returncode, 0, restored.stderr)
+        self.assertEqual(
+            (moved_state / "state.json").read_bytes(), (work / "state.json").read_bytes()
+        )
+        self.assertEqual((moved_channel / "linux-64/cmake.conda").read_text(), "cmake")
+
+    def test_fetch_stage_work_picks_the_nearest_earlier_artifact(self):
+        self.stage("dirty")
+        work = self.root / ".build-output/stage-work/dirty"
+        tarball = self.root / "dirty-work-1-2.tar.gz"
+        self.state_tool(
+            "pack", "--work", work, "--channel-dir", self.root / "channels/dirty",
+            "--output", tarball,
+        )
+        shutil.move(str(work), str(self.root / "saved-state"))
+        shutil.move(str(self.root / "channels/dirty"), str(self.root / "saved-channel"))
+        spec = self.root / "gh.json"
+        # Slot 3 of attempt 1 may use attempt 1 slot 2, but not the later
+        # attempt 2, the expired artifact or the name of another stage.
+        spec.write_text(
+            json.dumps(
+                {
+                    "pages": [
+                        {
+                            "artifacts": [
+                                {"name": "dirty-work-1-1", "expired": True},
+                                {"name": "dirty-work-1-3", "expired": False},
+                                {"name": "dirty-work-2-1", "expired": False},
+                                {"name": "result-work-1-2", "expired": False},
+                                {"name": "dirty-work-1-2", "expired": False},
+                            ]
+                        }
+                    ],
+                    "download": {"dirty-work-1-2": str(tarball)},
+                }
+            )
+        )
+        self.write_script(
+            self.bin / "gh",
+            """#!/usr/bin/env python3
+import json, os, shutil, sys
+from pathlib import Path
+args = sys.argv[1:]
+spec = json.loads(Path(os.environ["FAKE_GH_SPEC"]).read_text())
+with open(os.environ["PIPELINE_LOG"], "a") as stream:
+    stream.write(json.dumps({"tool": "gh", "args": args}) + "\\n")
+if args[0] == "api":
+    page = int(args[-1].rsplit("page=", 1)[1])
+    pages = spec["pages"]
+    print(json.dumps(pages[page - 1] if page <= len(pages) else {"artifacts": []}))
+else:
+    name = args[args.index("--name") + 1]
+    target = Path(args[args.index("--dir") + 1])
+    target.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(spec["download"][name], target / (name + ".tar.gz"))
+""",
+        )
+        env = {
+            "FAKE_GH_SPEC": str(spec),
+            "GITHUB_REPOSITORY": "example/devkit",
+            "GITHUB_RUN_ID": "7",
+            "GITHUB_RUN_ATTEMPT": "1",
+            "GH_TOKEN": "test-token",
+        }
+        output_file = self.root / "output.txt"
+
+        def fetch(slot):
+            Path(output_file).write_text("")
+            return self.run_cmd(
+                [sys.executable, "scripts/fetch-stage-work.py", "dirty", slot],
+                check=False,
+                extra={**env, "GITHUB_OUTPUT": str(output_file)},
+            )
+
+        resumed = fetch("3")
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        self.assertEqual(output_file.read_text(), "resume=true\n")
+        downloads = [
+            c["args"][c["args"].index("--name") + 1]
+            for c in self.calls()
+            if c["tool"] == "gh" and c["args"][0] == "run"
+        ]
+        self.assertEqual(downloads, ["dirty-work-1-2"])
+        self.assertEqual(
+            (self.root / "channels/dirty/linux-64/cmake.conda").read_text(), "cmake"
+        )
+        self.assertEqual(
+            self.state("dirty")["recipes"]["cmake"]["status"], "done"
+        )
+        # The restored work is accepted by the driver's resume checks.
+        continued = self.run_cmd(["bash", "scripts/bootstrap.sh", "dirty", "--resume"])
+        self.assertEqual(continued.returncode, 0, continued.stderr)
+        self.assertIn("Skip llvm-libgcc", continued.stdout)
+
+        spec.write_text(
+            json.dumps(
+                {
+                    "pages": [{"artifacts": [{"name": "dirty-work-3-1", "expired": False}]}],
+                    "download": {},
+                }
+            )
+        )
+        shutil.rmtree(self.root / ".build-output/fetched-work")
+        fresh = fetch("2")
+        self.assertEqual(fresh.returncode, 0, fresh.stderr)
+        self.assertEqual(output_file.read_text(), "resume=false\n")
+
     def test_local_all_entry_promotes_only_after_tests(self):
         self.stage("all")
         self.assertTrue((self.root / "channels/result/linux-64/cmake.conda").is_file())
@@ -418,11 +737,27 @@ PY
         )
 
     def test_ordinary_only_uses_overlay_and_online_baseline(self):
-        self.set_plan(False, ["first", "second"])
-        self.run_cmd(["bash", "scripts/build-ordinary.sh"])
-        builds = [c for c in self.calls() if c["tool"] == "rattler-build"]
+        self.set_plan(False, ["first", "second"], levels=[["first"], ["second"]])
+        # CI runs one level per job on a fresh checkout; repeat that here.
+        self.run_cmd(["bash", "scripts/ordinary.sh", "level", "0"])
+        shutil.rmtree(self.root / "output")
+        self.run_cmd(["bash", "scripts/ordinary.sh", "level", "1"])
+        self.run_cmd(["bash", "scripts/ordinary.sh", "test", "first", "second"])
+        self.run_cmd(["bash", "scripts/ordinary.sh", "seal"])
+        calls = [c for c in self.calls() if c["tool"] == "rattler-build"]
+        builds = [c for c in calls if c["args"][0] == "build"]
+        tests = [c for c in calls if c["args"][0] == "test"]
         self.assertEqual(len(builds), 2)
-        for call in builds:
+        # Package tests moved out of the build into their own step.
+        for build in builds:
+            self.assertEqual(build["args"][build["args"].index("--test") + 1], "skip")
+        self.assertEqual(len(tests), 2)
+        self.assertEqual(
+            (self.root / "channels/ordinary/recipe-packages.txt").read_text()
+            .splitlines(),
+            ["first\tlinux-64/first.conda", "second\tlinux-64/second.conda"],
+        )
+        for call in builds + tests:
             args = call["args"]
             channels = [args[j + 1] for j, a in enumerate(args) if a == "--channel"]
             self.assertEqual(
@@ -562,6 +897,7 @@ PY
             "valid": True,
             "global_change": False,
             "changed_recipes": ["recipes/cmake"],
+            "ordinary_levels": [["first"], ["second"]],
             "selected": [
                 {"bootstrap": True, "recipe": "recipes/cmake", "reasons": []},
                 {"bootstrap": False, "recipe": "recipes/first", "reasons": []},
@@ -580,6 +916,8 @@ PY
                 "bootstrap_required=true",
                 "ordinary_required=true",
                 "build_required=true",
+                'ordinary_levels=[["first"],["second"]]',
+                'ordinary_recipes=["first","second"]',
             ],
         )
 
@@ -592,6 +930,8 @@ PY
                 "bootstrap_required=false",
                 "ordinary_required=false",
                 "build_required=false",
+                "ordinary_levels=[]",
+                "ordinary_recipes=[]",
             ],
         )
 
@@ -622,11 +962,20 @@ class JobGateTests(unittest.TestCase):
                 },
             }
         }
-        for name in ("dirty", "result", "selfhost", "smoke", "ordinary"):
-            required = ordinary if name == "ordinary" else bootstrap
+        for name in (
+            "dirty",
+            "result",
+            "selfhost",
+            "smoke",
+            "ordinary",
+            "ordinary-test",
+        ):
+            required = ordinary if name.startswith("ordinary") else bootstrap
             if name in ("dirty", "result", "selfhost") and cache_hit:
                 required = False
             jobs[name] = {"result": "success" if required else "skipped"}
+            if name in ("dirty", "result", "selfhost"):
+                jobs[name]["outputs"] = {"status": "complete"}
         for name, result in (overrides or {}).items():
             jobs[name]["result"] = result
         return subprocess.run(
@@ -660,9 +1009,20 @@ class JobGateTests(unittest.TestCase):
             "selfhost",
             "smoke",
             "ordinary",
+            "ordinary-test",
         ):
             for result in ("failure", "cancelled", "skipped"):
                 self.assertNotEqual(self.gate(True, True, {stage: result}), 0)
+
+    def test_incomplete_stage_fails_gate_even_when_every_slot_succeeded(self):
+        for stage in ("dirty", "result", "selfhost"):
+            jobs = {
+                stage: {
+                    "result": "success",
+                    "outputs": {"status": "incomplete"},
+                }
+            }
+            self.assertNotEqual(self.gate(True, True, jobs), 0)
 
 
 if __name__ == "__main__":

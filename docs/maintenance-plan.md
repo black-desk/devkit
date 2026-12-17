@@ -90,6 +90,31 @@ Dependencies: none.
 The phase lands in three steps. Each is one change that can be validated on
 its own; 1b is the first that touches `packages.yml`.
 
+#### Status (2026-12-17)
+
+All three steps are implemented; see the
+[package CI reference](package-ci.md) for the resulting behavior.
+
+- 1a also introduced `--resume`. Without a switch that keeps the state, the
+  skip of done recipes cannot be tested or used locally, and 1b only needed to
+  add the deadline, exit code 75 and the CI handoff.
+- The driver state lives in `.build-output/stage-work/<channel>/state.json`,
+  not under `output/`, so that cleaning build outputs cannot remove it.
+- The estimates in `scripts/bootstrap-estimates.json` are still the
+  placeholders derived from the measurements above. Replace each stage's entry
+  after its first run with the durations recorded in the work artifact
+  (`python3 scripts/stage-state.py estimates --work ...`).
+- The ordinary jobs chain nine dependency levels; the current graph needs nine
+  for a full rebuild. The plan job fails a deeper graph.
+- The reusable job definition is `package-job.yml`, called by the stage slots,
+  the ordinary levels, the assembly and the test matrix. The single-package
+  build itself is `scripts/build-package.sh`, shared by the stage driver and
+  the ordinary build. Package tests of ordinary recipes moved out of the build
+  into one job per recipe against the sealed channel.
+- Not yet measured: a real continuation of a slot, the duration table of a
+  real run, and the wall-clock effect of the level fan-out. These need the
+  first CI runs after this change.
+
 #### 1a. Driver state
 
 - Teach the stage driver to keep `state.json` in its work directory:

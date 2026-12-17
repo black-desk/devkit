@@ -1,0 +1,193 @@
+# One execution job of the package pipeline. Bootstrap stage slots and the
+# ordinary build and test jobs share this definition.
+#
+# The job checks out the repository, restores the plan and the requested
+# channel artifacts, runs one command and reports its exit code as a status:
+#   0   complete
+#   75  incomplete but healthy; a later slot resumes the work
+#   any  failed (the job fails)
+#
+# "resume-stage" with "work-slot" restores the newest work artifact of the
+# current run before the command and sets DEVKIT_RESUME=true|false. After the
+# command, also after a failure, the stage work is packed and uploaded as
+# "<stage>-work-<run attempt>-<slot>".
+name: Package job
+
+on:
+  workflow_call:
+    inputs:
+      command:
+        description: Shell command run in the checkout after the setup
+        type: string
+        required: true
+      timeout-minutes:
+        type: number
+        default: 360
+      budget-minutes:
+        description: If not 0, DEVKIT_DEADLINE is now plus this budget
+        type: number
+        default: 0
+      channel-artifact:
+        description: Channel artifact extracted into channels/ before the command
+        type: string
+        default: ""
+      channel-artifact-pattern:
+        description: Glob of channel artifacts extracted into channels/ before the command
+        type: string
+        default: ""
+      extra-channel-artifact:
+        description: Second single channel artifact extracted into channels/
+        type: string
+        default: ""
+      artifact-name:
+        description: If set, channels/ARCHIVE-DIR is archived and uploaded on success
+        type: string
+        default: ""
+      archive-dir:
+        description: Directory under channels/ to archive with artifact-name
+        type: string
+        default: ""
+      resume-stage:
+        description: Bootstrap stage whose work is restored and saved, or empty
+        type: string
+        default: ""
+      work-slot:
+        description: Slot of the resumed stage
+        type: number
+        default: 0
+    outputs:
+      status:
+        description: complete, incomplete or failed
+        value: ${{ jobs.run.outputs.status }}
+
+jobs:
+  run:
+    name: Run
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(inputs.timeout-minutes) }}
+    outputs:
+      status: ${{ steps.command.outputs.status }}
+    env:
+      PLAN_FILE: ${{ github.workspace }}/.build-output/affected-plan.json
+      DEVKIT_CHANNEL: https://prefix.dev/black-desk
+      RESUME_STAGE: ${{ inputs.resume-stage }}
+      # The selfhost stage publishes into the result-rebuild channel.
+      WORK_CHANNEL: ${{ inputs.resume-stage == 'selfhost' && 'result-rebuild' || inputs.resume-stage }}
+      WORK_ARTIFACT: ${{ inputs.resume-stage }}-work-${{ github.run_attempt }}-${{ inputs.work-slot }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Set up Pixi
+        uses: prefix-dev/setup-pixi@9dabb60412d3d2d967a8d682f7ce01317af40514 # v0.11.0
+        with:
+          pixi-version: v0.81.0
+          cache: true
+          run-install: true
+
+      - name: Download build plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-plan
+          path: .build-output
+
+      - name: Download channel
+        if: inputs.channel-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.channel-artifact }}
+          path: .build-output/channels
+
+      # A glob such as "ordinary-level-*" collects the archives of every
+      # earlier level; merge-multiple keeps distinct tarball names apart.
+      - name: Download channels matching a pattern
+        if: inputs.channel-artifact-pattern != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ inputs.channel-artifact-pattern }}
+          merge-multiple: true
+          path: .build-output/channels
+
+      - name: Download extra channel
+        if: inputs.extra-channel-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.extra-channel-artifact }}
+          path: .build-output/channels
+
+      - name: Extract channels
+        if: inputs.channel-artifact != '' || inputs.channel-artifact-pattern != '' || inputs.extra-channel-artifact != ''
+        run: |
+          mkdir -p channels
+          for tarball in .build-output/channels/*.tar.gz; do
+            tar --extract --gzip --file "$tarball" --directory channels
+          done
+
+      # A continuation slot and a rerun of a failed slot continue from the
+      # newest work artifact of the same run. The first slot of the first
+      # attempt has nothing to restore and starts from scratch.
+      - name: Restore earlier stage work
+        id: work
+        if: inputs.resume-stage != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch-stage-work.py "$RESUME_STAGE" "${{ inputs.work-slot }}"
+
+      - name: Run command
+        id: command
+        env:
+          DEVKIT_RESUME: ${{ steps.work.outputs.resume || 'false' }}
+        run: |
+          set +e
+          if [[ "${{ inputs.budget-minutes }}" != 0 ]]; then
+            DEVKIT_DEADLINE="$(date -u -d "+${{ inputs.budget-minutes }} minutes" +%Y-%m-%dT%H:%M:%SZ)"
+            export DEVKIT_DEADLINE
+          fi
+          ${{ inputs.command }}
+          code=$?
+          case "$code" in
+            0) echo "status=complete" >> "$GITHUB_OUTPUT" ;;
+            75) echo "status=incomplete" >> "$GITHUB_OUTPUT" ;;
+            *) echo "status=failed" >> "$GITHUB_OUTPUT"; exit "$code" ;;
+          esac
+
+      - name: Archive channel
+        if: inputs.artifact-name != '' && steps.command.outputs.status == 'complete'
+        run: >-
+          tar --create --gzip
+          --file ".build-output/${{ inputs.artifact-name }}.tar.gz"
+          --directory channels "${{ inputs.archive-dir || inputs.artifact-name }}"
+
+      - name: Upload channel
+        if: inputs.artifact-name != '' && steps.command.outputs.status == 'complete'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: .build-output/${{ inputs.artifact-name }}.tar.gz
+          retention-days: 3
+          if-no-files-found: error
+
+      # The work artifact carries state.json and the published channel, never
+      # build trees. It is uploaded after an incomplete or failed slot too, so
+      # that a rerun of the same run continues instead of starting over.
+      - name: Pack stage work
+        id: pack
+        if: always() && inputs.resume-stage != '' && steps.command.outputs.status != ''
+        run: >-
+          python3 scripts/stage-state.py pack
+          --work ".build-output/stage-work/$WORK_CHANNEL"
+          --channel-dir "channels/$WORK_CHANNEL"
+          --output ".build-output/$WORK_ARTIFACT.tar.gz"
+
+      - name: Upload stage work
+        if: always() && steps.pack.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.WORK_ARTIFACT }}
+          path: .build-output/${{ env.WORK_ARTIFACT }}.tar.gz
+          retention-days: 3
+          if-no-files-found: error
