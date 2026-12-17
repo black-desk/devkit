@@ -63,9 +63,13 @@ Per recipe, one run, in minutes:
 
 Consequences for the phases below:
 
-- `clang` is about two thirds of every stage. Shrinking the closure saves
-  roughly 20 minutes per stage, not hours; its value is structural (a
-  smaller set to make reproducible and to iterate), not wall-clock time.
+- `clang` is about two thirds of every stage. In `Dirty` and `Result`, which
+  run no upstream tests, shrinking the closure saves roughly 20 minutes per
+  stage. The `Selfhost` saving is not known yet: its other 37 recipes total
+  54.4 minutes with only `zstd` and `openssl` broken out, and most of the
+  recipes that phase 2 removes do run upstream tests there. Phase 2 is
+  therefore decided after phase 1 has recorded per-stage durations, see
+  "Before phase 2".
 - Eight failed or cancelled runs between 2026-10-18 and 2026-10-20 spent 63 to
   114 minutes each in `Dirty` before failing. The driver's per-recipe
   checkpoint is what turns these into partial reruns.
@@ -83,14 +87,33 @@ Consequences for the phases below:
 
 Dependencies: none.
 
+The phase lands in three steps. Each is one change that can be validated on
+its own; 1b is the first that touches `packages.yml`.
+
+#### 1a. Driver state
+
 - Teach the stage driver to keep `state.json` in its work directory:
   `pending`, `done` or `failed` per recipe, produced archives with checksums,
   and durations recorded per stage. A recipe marked `done` is skipped on
   resume because its archives are already in the local channel.
+- `state.json` does not record the input fingerprint of a recipe. A resume
+  only ever continues the same commit inside one run, so a recipe cannot
+  have changed between the interrupted job and the one that resumes it.
+  This relies on the state being restored only from an artifact of the same
+  run; a state that outlives its run, for example in durable storage, needs
+  an input check before a `done` entry may be trusted.
+- Validate this step locally with a test beside `test-bootstrap-stage.sh`;
+  it does not change CI.
+
+#### 1b. Artifacts, deadline and continuation jobs
+
 - Add `--resume` and `--deadline`. The driver does not start a recipe when
   `now + estimate(recipe)` exceeds the deadline. Exit codes: `0` complete,
   `75` incomplete but healthy, anything else failed. The deadline stays well
   below `timeout-minutes`, because a job killed by the timeout cannot upload.
+- The first estimate for a recipe is a placeholder. One run of each stage
+  replaces it with the durations that `state.json` records; the placeholder
+  only has to be safe enough for that first run.
 - Upload the work directory as one artifact per job. Build trees are not
   carried; an interrupted recipe restarts from scratch.
 - Add up to two continuation jobs per stage. Each runs only when the previous
@@ -98,6 +121,12 @@ Dependencies: none.
   final gate treats `incomplete` without a following slot as failure.
 - A rerun of a failed job downloads its own earlier artifact from the same
   run before starting.
+
+#### 1c. Parallel ordinary builds and tests
+
+- This step touches only the ordinary build and test jobs, not the stage
+  driver, so it can proceed in parallel with 1a and 1b.
+
 - Fan ordinary recipes and independent package tests out with
   `strategy: matrix`. The planner groups ordinary recipes by dependency level;
   levels are chained with `needs`. Tests run one package per job.
@@ -106,7 +135,22 @@ Dependencies: none.
 
 ### 2. Shrink the bootstrap closure with published minimal variants
 
-Dependencies: phase 1, so that validating a changed closure is cheap.
+Dependencies: phase 1, so that validating a changed closure is cheap, and
+the measurement below.
+
+#### Before phase 2
+
+- Wait until phase 1 has recorded per-recipe, per-stage durations for a few
+  runs. Do not split the logs of run 39715905618 for this; the new numbers
+  describe the current recipes and arrive without extra work.
+- From those durations, sum the `Selfhost` time of the recipes that this
+  phase removes from the closure. That sum, not the `Dirty` and `Result`
+  figures, is what the phase saves whenever the closure changes.
+- `zstd` and `zlib` stay in the closure because `clang` hosts them, so
+  their test time is not part of the saving.
+- Decide from the sum whether the phase is worth doing on its own. If it is
+  not, its dependency in phase 3 still has to be addressed: either phase 3
+  starts on the larger closure, or phase 3 is re-scoped.
 
 - Add `cmake-minimal` as its own recipe directory, built with upstream
   `./bootstrap && make` and bundled third-party libraries. It needs only
@@ -194,7 +238,10 @@ Dependencies: phase 4.
 
 ### 6. Python from source
 
-Dependencies: phase 1 only. It can run at any point after that.
+Dependencies: phase 1 only. It is scheduled after the phases that change the
+structure of the pipeline (1 to 5), because it changes how one package is
+built and nothing in the pipeline depends on it. It moves earlier only when a
+concrete need to change the `python` build comes up.
 
 - Build CPython with the channel `clang` against the channel's `openssl`,
   `zlib`, `bzip2`, `liblzma`, `libffi`, `expat`, `ncurses` and `libxcrypt`.
