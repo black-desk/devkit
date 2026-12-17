@@ -326,7 +326,9 @@ PY
                     "bootstrap_required": bootstrap,
                     "ordinary_recipes": ordinary,
                     # Fixture plans are flat unless a test asks for levels.
-                    "ordinary_levels": [ordinary] if (levels is None and ordinary) else (levels or []),
+                    "ordinary_levels": (
+                        [ordinary] if (levels is None and ordinary) else (levels or [])
+                    ),
                     "selected": selected,
                 }
             )
@@ -420,9 +422,7 @@ PY
         state = self.state("dirty")
         self.assertEqual(state["stage"], "dirty")
         self.assertEqual(state["head_sha"], self.head)
-        self.assertEqual(
-            state["plan_sha256"], ARTIFACT.digest(self.plan)
-        )
+        self.assertEqual(state["plan_sha256"], ARTIFACT.digest(self.plan))
         self.assertEqual(
             [e["status"] for e in state["recipes"].values()], ["done", "done"]
         )
@@ -512,8 +512,13 @@ PY
 
         # The deadline has passed: even the first recipe exceeds it.
         stopped = self.run_cmd(
-            ["bash", "scripts/bootstrap.sh", "dirty",
-             "--deadline", deadline(datetime.timedelta())],
+            [
+                "bash",
+                "scripts/bootstrap.sh",
+                "dirty",
+                "--deadline",
+                deadline(datetime.timedelta()),
+            ],
             check=False,
             extra=env,
         )
@@ -524,8 +529,13 @@ PY
         # Twenty minutes are left: llvm-libgcc (1 minute) fits, cmake (100
         # minutes) is not started.
         limited = self.run_cmd(
-            ["bash", "scripts/bootstrap.sh", "dirty",
-             "--deadline", deadline(datetime.timedelta(minutes=20))],
+            [
+                "bash",
+                "scripts/bootstrap.sh",
+                "dirty",
+                "--deadline",
+                deadline(datetime.timedelta(minutes=20)),
+            ],
             check=False,
             extra=env,
         )
@@ -590,20 +600,31 @@ PY
 
         # Unpacking never merges into an existing stage.
         refused = self.state_tool(
-            "unpack", "--tarball", tarball, "--state-dir", work,
-            "--channel-dir", channel,
+            "unpack",
+            "--tarball",
+            tarball,
+            "--state-dir",
+            work,
+            "--channel-dir",
+            channel,
         )
         self.assertEqual(refused.returncode, 1)
 
         moved_state = self.root / "elsewhere/state"
         moved_channel = self.root / "elsewhere/channels/dirty"
         restored = self.state_tool(
-            "unpack", "--tarball", tarball, "--state-dir", moved_state,
-            "--channel-dir", moved_channel,
+            "unpack",
+            "--tarball",
+            tarball,
+            "--state-dir",
+            moved_state,
+            "--channel-dir",
+            moved_channel,
         )
         self.assertEqual(restored.returncode, 0, restored.stderr)
         self.assertEqual(
-            (moved_state / "state.json").read_bytes(), (work / "state.json").read_bytes()
+            (moved_state / "state.json").read_bytes(),
+            (work / "state.json").read_bytes(),
         )
         self.assertEqual((moved_channel / "linux-64/cmake.conda").read_text(), "cmake")
 
@@ -612,8 +633,13 @@ PY
         work = self.root / ".build-output/stage-work/dirty"
         tarball = self.root / "dirty-work-1-2.tar.gz"
         self.state_tool(
-            "pack", "--work", work, "--channel-dir", self.root / "channels/dirty",
-            "--output", tarball,
+            "pack",
+            "--work",
+            work,
+            "--channel-dir",
+            self.root / "channels/dirty",
+            "--output",
+            tarball,
         )
         shutil.move(str(work), str(self.root / "saved-state"))
         shutil.move(str(self.root / "channels/dirty"), str(self.root / "saved-channel"))
@@ -687,9 +713,7 @@ else:
         self.assertEqual(
             (self.root / "channels/dirty/linux-64/cmake.conda").read_text(), "cmake"
         )
-        self.assertEqual(
-            self.state("dirty")["recipes"]["cmake"]["status"], "done"
-        )
+        self.assertEqual(self.state("dirty")["recipes"]["cmake"]["status"], "done")
         # The restored work is accepted by the driver's resume checks.
         continued = self.run_cmd(["bash", "scripts/bootstrap.sh", "dirty", "--resume"])
         self.assertEqual(continued.returncode, 0, continued.stderr)
@@ -698,7 +722,9 @@ else:
         spec.write_text(
             json.dumps(
                 {
-                    "pages": [{"artifacts": [{"name": "dirty-work-3-1", "expired": False}]}],
+                    "pages": [
+                        {"artifacts": [{"name": "dirty-work-3-1", "expired": False}]}
+                    ],
                     "download": {},
                 }
             )
@@ -753,7 +779,8 @@ else:
             self.assertEqual(build["args"][build["args"].index("--test") + 1], "skip")
         self.assertEqual(len(tests), 2)
         self.assertEqual(
-            (self.root / "channels/ordinary/recipe-packages.txt").read_text()
+            (self.root / "channels/ordinary/recipe-packages.txt")
+            .read_text()
             .splitlines(),
             ["first\tlinux-64/first.conda", "second\tlinux-64/second.conda"],
         )
