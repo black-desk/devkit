@@ -1,18 +1,26 @@
 # Package CI stages
 
-Packages uses one revision-checked plan and five separately scheduled execution
-jobs. The plan job has a 30-minute limit; dirty, result, selfhost, smoke and
-ordinary each have a 360-minute limit. Existing PR builds remain unpublished;
-main pushes publish only after every required build and test succeeds.
+Packages uses one revision-checked plan and schedules the execution work as
+jobs that share one reusable job definition, `package-job.yml`: checkout, Pixi,
+plan, channel artifacts, one command, and an exit-code status. The plan job has
+a 30-minute limit. Every bootstrap slot, the smoke job and each ordinary level
+have a 360-minute limit.
 
-| Job      | Input                                                  | Work                                                                                         | Output                                |
-| -------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------- |
-| plan     | Event base commit and checkout                         | Check revisions, calculate affected closure and recipe order, check target channel relations | build-plan                            |
-| dirty    | Plan and seed-packages.tsv                             | Fetch/check seed; build with dirty preferred over seed; stage checks                         | dirty-channel                         |
-| result   | Plan and dirty-channel                                 | Build using only complete dirty; stage checks                                                | result-channel                        |
-| selfhost | Plan and result-channel                                | Build using only immutable result; full upstream suites; closure check                       | selfhost-channel                      |
-| smoke    | Plan and selfhost-channel                              | Independent package tests, compiler/runtime policy and glibc baseline checks                 | Job success; input artifact unchanged |
-| ordinary | Plan, optional tested selfhost-channel, public channel | Build selected ordinary recipes in dependency order; upstream/package tests                  | ordinary-channel                      |
+| Job           | Input                                            | Work                                                                          | Output                                    |
+| ------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------- |
+| plan          | Event base commit and checkout                   | Check revisions, calculate affected closure, recipe order and ordinary levels | build-plan                                |
+| dirty         | Plan and seed-packages.tsv                       | Fetch/check seed; build with dirty preferred over seed; stage checks          | dirty-channel, dirty work artifacts       |
+| result        | Plan and dirty-channel                           | Build using only complete dirty; stage checks                                 | result-channel, result work artifacts     |
+| selfhost      | Plan and result-channel                          | Build using only immutable result; full upstream suites; closure check        | selfhost-channel, selfhost work artifacts |
+| smoke         | Plan and selfhost-channel                        | Independent package tests, compiler/runtime policy and glibc baseline checks  | Job success; input artifact unchanged     |
+| Build level N | Plan, earlier ordinary levels, optional selfhost | Build the recipes of one dependency level                                     | ordinary-level-N                          |
+| Assemble      | Plan, all ordinary levels, optional selfhost     | Merge the levels, complete the manifest, seal                                 | ordinary-channel                          |
+| Test R        | Plan, ordinary-channel, optional selfhost        | Installed-package tests of one recipe                                         | Job success                               |
+
+Each bootstrap stage (dirty, result, selfhost) is one call of
+`bootstrap-stage.yml` with up to three sequential slots; see
+[Resumable bootstrap stages](#resumable-bootstrap-stages). The ordinary jobs are
+described under [Ordinary build and tests](#ordinary-build-and-tests).
 
 Dirty and result are intended to skip upstream suites and independent package
 tests. JsonCpp still runs post-build unit tests in these stages; see the
@@ -27,15 +35,102 @@ A plan with no bootstrap selection skips dirty/result/selfhost/smoke. Ordinary
 then resolves against its own output overlay and the public devkit channel. With
 a bootstrap selection it instead prefers its ordinary overlay, then the tested
 selfhost channel, then the public channel. Conda-forge is never a target
-fallback. A plan with no ordinary selection skips ordinary. A plan with no
-selected outputs skips all five execution jobs and publishing.
+fallback. A plan with no ordinary selection skips the ordinary jobs. A plan with
+no selected outputs skips every execution job and publishing.
 
 Ordinary and publication use explicit conditions that permit planned dependency
 skips. Failure/cancellation of a required predecessor cannot enable a downstream
 job. packages-pass checks each execution job against the plan: expected skips
-are accepted, failure/cancellation or unexpected skips fail the gate.
+are accepted, failure/cancellation or unexpected skips fail the gate. It also
+requires the status output of each required bootstrap stage to be `complete`.
 Publication depends on packages-pass succeeding and uses plan only to read
 build/artifact selection controls; it cannot start before the final gate passes.
+
+## Resumable bootstrap stages
+
+`scripts/bootstrap.sh` is the stage driver. It builds the recipes of
+`bootstrap-order.json` one after another and records its progress in
+`state.json` under `.build-output/stage-work/<channel>/`, managed by
+`scripts/stage-state.py`. The file is unrelated to the sealed
+`stage-state.json` inside a channel.
+
+- Per recipe: `pending`, `done` or `failed`, the attempt count, the wall-clock
+  duration of the last attempt and, for a done recipe, the published archives
+  with size and SHA-256. Durations belong to the stage, because the same recipe
+  runs different workloads in different stages.
+- `--resume` continues a stage of the same commit. It refuses a state that
+  belongs to another stage, commit or plan, and checks every done recipe's
+  archives against the channel before skipping it. A failed or interrupted
+  recipe is rebuilt from scratch; build trees are never carried.
+- `--deadline TIME` stops the stage with exit code 75 before starting a recipe
+  whose estimate would end after TIME. Exit codes: `0` complete, `75` incomplete
+  but healthy, anything else failed. A started recipe is never interrupted: the
+  job timeout would kill the job before it can upload.
+- `scripts/bootstrap-estimates.json` holds the per-stage estimates in minutes
+  and the safety margin. The current values are placeholders taken from the
+  measurements in the maintenance plan. After a stage has run once, replace
+  its entry with the durations that `state.json` recorded. This prints the
+  entry to paste; keep outliers as explicit recipe entries:
+
+  ```bash
+  python3 scripts/stage-state.py estimates \
+    --work .build-output/stage-work/<channel>
+  ```
+
+`state.json` does not fingerprint recipe inputs. A resume assumes the same
+commit of the same run. This holds because CI restores work only from artifacts
+of the current workflow run (`scripts/fetch-stage-work.py` selects the newest
+`<stage>-work-<attempt>-<slot>` artifact that precedes the job); a state that
+outlives its run, for example in durable storage, needs an input check before a
+done entry may be trusted.
+
+In CI, each stage runs as three slots:
+
+- Slot 1 starts the stage with a deadline 320 minutes after the build begins,
+  well below the 360-minute job limit, so that the stage checks and the upload
+  still fit.
+- A slot that reports `incomplete` is followed by the next slot, which
+  downloads the input channel and the previous work artifact and resumes. A
+  slot that fails ends the stage as failed.
+- Every slot uploads its work artifact, also after an incomplete or failed run.
+  A rerun of a failed slot therefore continues from its own earlier artifact of
+  the same run.
+- The stage is `complete` when any slot finished it, otherwise `incomplete`.
+  The next stage runs only after `complete`; packages-pass fails an
+  `incomplete` stage, so running out of slots is a failure even though every
+  slot job succeeded.
+
+A work artifact is one tar.gz with `state.json` and the published channel, and
+nothing from `output/`. It exists only inside its run and is retained for three
+days like every other artifact.
+
+## Ordinary build and tests
+
+The planner writes `ordinary_levels` into the plan: the selected ordinary
+recipes grouped so that a recipe never depends on a recipe of its own or a later
+level. Every dependency kind counts, as in the serial order. Unselected
+providers resolve from the public channel.
+
+- One job per level, chained with `needs`. A level runs only after the previous
+  level reported `complete`, so a failed or skipped level blocks every later
+  level and no recipe resolves against a provider that this run failed to
+  rebuild. packages.yml chains nine level jobs; the plan job fails a deeper
+  graph instead of dropping levels.
+- `scripts/ordinary.sh level N` builds the level with
+  `scripts/build-package.sh`, which is the single place that calls
+  `rattler-build build`. Package tests (`tests:` sections) are always skipped
+  during the build; source build-tree tests stay with the build.
+- Each level uploads its partial channel. The Assemble job merges all levels,
+  re-indexes, completes `stage-packages.txt` and seals the channel. The seal
+  fails when any selected recipe has no archive, so a level that did not run
+  cannot publish a partial channel.
+- `recipe-packages.txt` maps recipes to their archives, whose names carry a
+  hash that the plan does not know. It selects the archives of a recipe for
+  tests and is not part of the sealed state.
+- One Test job per recipe (`ordinary.sh test R`) runs the installed-package
+  tests against the sealed ordinary channel, the tested selfhost channel when
+  bootstrap was selected, and the public channel. Ordinary publication waits
+  for these tests through packages-pass.
 
 ## Affected-build planning
 
@@ -46,6 +141,12 @@ outputs of a changed recipe and their direct and transitive build-time, runtime
 and constraint consumers. Providers build before consumers; sibling outputs
 build together. Bootstrap members form one generation: selecting one selects the
 complete generation and its ordinary consumers.
+
+The plan also carries `ordinary_levels`, a partition of the ordinary recipes
+into dependency levels for parallel scheduling (see
+[Ordinary build and tests](#ordinary-build-and-tests)). Consumers only check
+that the levels partition the ordinary recipe list; respecting the edges is
+the planner's responsibility.
 
 The path classifier distinguishes package inputs from documentation and
 scheduling tools:
@@ -124,8 +225,16 @@ paths are not transferred. Artifacts belong to the current workflow run and are
 retained for three days. Pixi's existing orchestration cache remains optional;
 it is not a channel handoff.
 
+Bootstrap work artifacts are a separate kind of artifact: a driver state
+next to an unsealed or sealed channel, used only to resume a stage of the same
+run (see [Resumable bootstrap stages](#resumable-bootstrap-stages)). They are
+never a publication input.
+
 selfhost-channel contains channels/result-rebuild. Ordinary consumes it
-read-only and publishes only its own new packages into channels/ordinary.
+read-only and publishes only its own new packages into channels/ordinary. The
+level artifacts `ordinary-level-N` are partial, unsealed copies of
+channels/ordinary; only the Assemble job seals and the merge step accepts
+ordinary-channel.
 Publishing verifies and merges those applicable artifacts into channels/result,
 rejects colliding archive names, recreates indexes and invokes the existing OIDC
 uploader. A bootstrap-only build publishes selfhost directly; an ordinary-only
@@ -210,10 +319,31 @@ pixi run bash scripts/build-ordinary.sh
 
 Each stage resets only its own output. A failed input validation leaves the
 existing destination untouched. Source caches retain stable output/<recipe>
-paths locally; each recipe still starts with a clean build tree. A stage retry
-rebuilds the full stage, rather than resuming from partially produced packages.
-All build/publication scripts and the channel handoff utility are global planner
-inputs, so changes conservatively request the complete generation and consumers.
+paths locally; each recipe still starts with a clean build tree.
+
+A stage that stopped at its deadline or failed on one recipe continues locally
+with the same commit and plan:
+
+```bash
+pixi run bash scripts/bootstrap.sh dirty --resume
+pixi run bash scripts/bootstrap.sh result --resume --deadline "$(date -u -d '+4 hours' +%Y-%m-%dT%H:%M:%SZ)"
+```
+
+Without `--resume`, a stage starts from scratch and replaces any earlier state.
+`all` and `test` take neither option. To repeat the CI handoff, pack the work
+directory and restore it elsewhere:
+
+```bash
+python3 scripts/stage-state.py pack --work .build-output/stage-work/dirty \
+  --channel-dir channels/dirty --output dirty-work.tar.gz
+python3 scripts/stage-state.py unpack --tarball dirty-work.tar.gz \
+  --state-dir .build-output/stage-work/dirty --channel-dir channels/dirty
+```
+
+build-ordinary.sh remains the serial local build: every level in order, then
+the package tests, then sealing. All build/publication scripts, the estimates
+file and the channel handoff utility are global planner inputs, so changes
+conservatively request the complete generation and consumers.
 
 ## Validation
 
@@ -222,7 +352,12 @@ commands, without downloads or compiler work. It covers stage channel selection,
 upstream test flags, deferred independent tests, fresh-runner input
 availability, retry isolation, corrupted artifacts, commit/plan/seed mismatches,
 ordinary-only and bootstrap-plus-ordinary paths, publication assembly, mixed
-stage attempts, planning outputs and failure/cancellation/skip propagation. It
+stage attempts, planning outputs and failure/cancellation/skip propagation. For
+the resumable driver it covers recorded state and durations, skipping done
+recipes, rebuilding failed ones, rejecting foreign state and damaged channels,
+deadline exit codes, work packing and the artifact selection of a resume. For
+the ordinary jobs it covers per-level builds, the recipe-to-archive map and
+tests run separately from the build. It
 also checks fingerprint invalidation, cross-commit cached selfhost testing and
 ordinary publication, and cache-hit compilation skips without skipping tests.
 Checks also runs the existing dependency graph tests; actionlint validates

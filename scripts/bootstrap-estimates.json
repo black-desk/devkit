@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "margin": 1.25,
+  "default_minutes": {
+    "dirty": 3,
+    "result": 3,
+    "selfhost": 5
+  },
+  "recipes": {
+    "dirty": {
+      "clang": 85,
+      "cmake": 12
+    },
+    "result": {
+      "clang": 75,
+      "cmake": 10
+    },
+    "selfhost": {
+      "clang": 85,
+      "cmake": 12,
+      "openssl": 15,
+      "zstd": 20
+    }
+  }
+}

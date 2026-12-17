@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from dependency_graph.models import RenderOptions, RenderedOutput
-from dependency_graph.plan import calculate_plan, repository_plan
+from dependency_graph.plan import calculate_plan, ordinary_levels, repository_plan
 from dependency_graph.rattler import RenderError, _requirements, build_graph
 
 
@@ -380,6 +380,27 @@ class PlanTests(unittest.TestCase):
                 path = root / "recipes" / name / "recipe.yaml"
                 path.write_text(path.read_text().replace("number: 0", "number: 1"))
             self.assertTrue(repository_plan(options, base)["valid"])
+
+    def test_ordinary_levels_follow_selected_dependencies(self):
+        a = output("a")
+        b = output("b", requirements={"host": ["a"]})
+        c = output("c", requirements={"run": ["b"]})
+        d = output("d")
+        e = replace(output("e"), bootstrap=True)
+        f = output("f", requirements={"build": ["e"]})
+        graph = build_graph([a, b, c, d, e, f])
+        report = calculate_plan(
+            graph, graph, {"recipes/a", "recipes/d", "recipes/f"}, False, ["e"]
+        )
+        # Bootstrap outputs are channels, not levels; every dependency kind
+        # orders the level, and unrelated recipes share a level.
+        self.assertEqual(report["ordinary_levels"], [["a", "d", "f"], ["b"], ["c"]])
+        with self.assertRaisesRegex(RenderError, "cycle"):
+            ordinary_levels(
+                build_graph([a, replace(b, requirements={"host": ["a", "c"]}), c]),
+                {"a", "b", "c"},
+                set(),
+            )
 
     def test_global_change_checks_every_package(self):
         a = output("a")
