@@ -131,7 +131,7 @@ jobs:
     uses: ./.github/workflows/bootstrap-stage.yml
     with:
       stage: dirty
-      input-artifact: ''
+      input-artifact: ""
       output-artifact: dirty-channel
     permissions:
       contents: read

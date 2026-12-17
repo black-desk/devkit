@@ -142,6 +142,32 @@ class ArtifactTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "commit/plan"):
                 ARTIFACT.verify(self.channel, "ordinary", self.plan)
 
+    def test_levels_may_be_ordered_differently_from_the_schedule(self):
+        recipe = self.root / "recipes/first"
+        recipe.mkdir(parents=True)
+        (recipe / "recipe.yaml").touch()
+        (recipe.parent / "second").mkdir()
+        (recipe.parent / "second/recipe.yaml").touch()
+        report = json.loads(self.plan.read_text())
+        report.update(
+            bootstrap_required=False,
+            # Levels are sorted per level; the serial schedule need not be.
+            ordinary_recipes=["first", "second"],
+            ordinary_levels=[["second"], ["first"]],
+            selected=[
+                {"recipe": "recipes/first", "bootstrap": False},
+                {"recipe": "recipes/second", "bootstrap": False},
+            ],
+        )
+        self.plan.write_text(json.dumps(report))
+        ARTIFACT.seal(self.channel, "ordinary", self.plan, [])
+        ARTIFACT.verify(self.channel, "ordinary", self.plan)
+        # A recipe listed twice is not a partition.
+        report["ordinary_levels"] = [["first", "first"], ["second"]]
+        self.plan.write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "partition"):
+            ARTIFACT.validate_plan(self.plan)
+
     def test_rejects_missing_parents_and_escaping_manifest(self):
         with self.assertRaises(ValueError):
             ARTIFACT.seal(self.channel, "selfhost", self.plan, [])
