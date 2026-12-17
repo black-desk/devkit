@@ -53,13 +53,11 @@ def optional_digest(path):
 
 def head():
     try:
-        return (
-            subprocess.check_output(
-                ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
-                text=True,
-                stderr=subprocess.DEVNULL,
-            ).strip()
-        )
+        return subprocess.check_output(
+            ["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
     except (OSError, subprocess.CalledProcessError):
         return None
 
@@ -256,9 +254,7 @@ def pack(args):
     # One artifact carries state.json next to the published channel. Build
     # trees under output/ are deliberately left out.
     files = [state_path(args.work)] + sorted(
-        path
-        for path in args.channel_dir.rglob("*")
-        if path.is_file()
+        path for path in args.channel_dir.rglob("*") if path.is_file()
     )
     with tarfile.open(args.output, "w:gz") as archive:
         for path in files:
@@ -311,8 +307,10 @@ def summary(args):
         if entry["status"] == "done" and entry["seconds"] is not None:
             total += entry["seconds"]
     done = sum(1 for entry in state["recipes"].values() if entry["status"] == "done")
-    print(f"\nStage {state['stage']}: {done}/{len(state['recipes'])} done, "
-          f"{total / 60:.1f} minutes in completed recipes.")
+    print(
+        f"\nStage {state['stage']}: {done}/{len(state['recipes'])} done, "
+        f"{total / 60:.1f} minutes in completed recipes."
+    )
 
 
 def main():
@@ -339,7 +337,9 @@ def main():
     start_parser.add_argument("recipe")
 
     for name, status in (("done", "done"), ("fail", "failed")):
-        sub = commands.add_parser(name, help=f"record the end of an attempt as {status}")
+        sub = commands.add_parser(
+            name, help=f"record the end of an attempt as {status}"
+        )
         work(sub)
         sub.add_argument("recipe")
         if status == "done":
