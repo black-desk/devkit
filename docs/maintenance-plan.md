@@ -8,18 +8,18 @@ lands. Numbers below come from `graph audit --json` on the current recipes.
 ## Goals
 
 - Day-to-day changes rebuild and test only what they affect.
-- The self-hosting guarantee is verified by a separate audit instead of by
-  every pull request.
+- The self-hosting guarantee is verified by a separate audit instead of by every
+  pull request.
 - No single CI job depends on GitHub's six-hour job limit being far away.
 - No package feature is disabled merely to shrink the bootstrap closure.
 
 ## Current structure that drives the plan
 
-- `bootstrap-order.json` is one strong component plus three leaves. 35 of its
-  39 recipes are mutually reachable through build and host edges, because every
+- `bootstrap-order.json` is one strong component plus three leaves. 35 of its 39
+  recipes are mutually reachable through build and host edges, because every
   recipe builds with `clang` and `clang` itself hosts `libcxx`, `libxml2`,
-  `zlib` and `zstd`. Only `gettext`, `sysroot` and `ca-certificates` sit
-  outside it.
+  `zlib` and `zstd`. Only `gettext`, `sysroot` and `ca-certificates` sit outside
+  it.
 - `packages.yml` runs `dirty`, `result` and `selfhost` as three serial
   single-runner jobs, each with `timeout-minutes: 360`.
 - `rustup` imports the upstream `rustup-init` binary; `python` installs a
@@ -42,115 +42,113 @@ Job durations come from the last 60 `packages.yml` runs (2026-10-16 to
 run 39715905618, the last run that built every stage.
 
 | Job (runs that executed it) | min | median | max |
-| --- | --- | --- | --- |
-| Dirty | 63 | 78 | 114 |
-| Result | 63 | 98 | 112 |
-| Selfhost | 106 | 141 | 147 |
-| Ordinary build (serial) | 2 | 31 | 82 |
-| Independent tests (serial) | 1 | 3 | 3 |
+| --------------------------- | --- | ------ | --- |
+| Dirty                       | 63  | 78     | 114 |
+| Result                      | 63  | 98     | 112 |
+| Selfhost                    | 106 | 141    | 147 |
+| Ordinary build (serial)     | 2   | 31     | 82  |
+| Independent tests (serial)  | 1   | 3      | 3   |
 
-The three stages run in sequence, so a change that reaches the closure costs
-4.5 to 5.7 hours of wall-clock time. Every stage stays below half of the
-six-hour limit; the limit is not the current problem, the serial total is.
+The three stages run in sequence, so a change that reaches the closure costs 4.5
+to 5.7 hours of wall-clock time. Every stage stays below half of the six-hour
+limit; the limit is not the current problem, the serial total is.
 
 Per recipe, one run, in minutes:
 
-| Stage | clang | cmake | all other 37 closure recipes |
-| --- | --- | --- | --- |
-| Dirty | 70.8 | 7.7 | 26.5 |
-| Result | 62.2 | 7.0 | 23.8 |
-| Selfhost | 71.8 | 7.8 | 54.4 (zstd 14.7, openssl 10.8) |
+| Stage    | clang | cmake | all other 37 closure recipes   |
+| -------- | ----- | ----- | ------------------------------ |
+| Dirty    | 70.8  | 7.7   | 26.5                           |
+| Result   | 62.2  | 7.0   | 23.8                           |
+| Selfhost | 71.8  | 7.8   | 54.4 (zstd 14.7, openssl 10.8) |
 
 Consequences for the phases below:
 
-- `clang` is about two thirds of every stage. In `Dirty` and `Result`, which
-  run no upstream tests, shrinking the closure saves roughly 20 minutes per
-  stage. The `Selfhost` saving is not known yet: its other 37 recipes total
-  54.4 minutes with only `zstd` and `openssl` broken out, and most of the
-  recipes that phase 2 removes do run upstream tests there. Phase 2 is
-  therefore decided after phase 1 has recorded per-stage durations, see
-  "Before phase 2".
+- `clang` is about two thirds of every stage. In `Dirty` and `Result`, which run
+  no upstream tests, shrinking the closure saves roughly 20 minutes per stage.
+  The `Selfhost` saving is not known yet: its other 37 recipes total 54.4
+  minutes with only `zstd` and `openssl` broken out, and most of the recipes
+  that phase 2 removes do run upstream tests there. Phase 2 is therefore decided
+  after phase 1 has recorded per-stage durations, see "Before phase 2".
 - Eight failed or cancelled runs between 2026-10-18 and 2026-10-20 spent 63 to
-  114 minutes each in `Dirty` before failing. The driver's per-recipe
-  checkpoint is what turns these into partial reruns.
-- Parallelizing the ordinary build matters more than its median suggests:
-  the 82-minute case is 28 ordinary recipes built one after another, with
-  `black` (32 minutes) alone accounting for 40 percent.
-- The 14.7-minute `zstd` and 10.8-minute `openssl` in `Selfhost` against 0.5
-  and 1.1 minutes in `Dirty` come from upstream test suites: `bootstrap.sh`
-  sets `DEVKIT_RUN_TESTS=1` only for the result-rebuild stage. Only the
-  selfhost numbers are valid deadline estimates for a stage that runs tests.
-  Per-recipe estimates therefore need to be recorded per stage, not per
-  recipe.
+  114 minutes each in `Dirty` before failing. The driver's per-recipe checkpoint
+  is what turns these into partial reruns.
+- Parallelizing the ordinary build matters more than its median suggests: the
+  82-minute case is 28 ordinary recipes built one after another, with `black`
+  (32 minutes) alone accounting for 40 percent.
+- The 14.7-minute `zstd` and 10.8-minute `openssl` in `Selfhost` against 0.5 and
+  1.1 minutes in `Dirty` come from upstream test suites: `bootstrap.sh` sets
+  `DEVKIT_RUN_TESTS=1` only for the result-rebuild stage. Only the selfhost
+  numbers are valid deadline estimates for a stage that runs tests. Per-recipe
+  estimates therefore need to be recorded per stage, not per recipe.
 
 ### 1. Resumable stages and parallel jobs
 
 Dependencies: none.
 
-The phase lands in three steps. Each is one change that can be validated on
-its own; 1b is the first that touches `packages.yml`.
+The phase lands in three steps. Each is one change that can be validated on its
+own; 1b is the first that touches `packages.yml`.
 
 #### Status (2026-12-17)
 
-All three steps are implemented; see the
-[package CI reference](package-ci.md) for the resulting behavior.
+All three steps are implemented; see the [package CI reference](package-ci.md)
+for the resulting behavior.
 
-- 1a also introduced `--resume`. Without a switch that keeps the state, the
-  skip of done recipes cannot be tested or used locally, and 1b only needed to
-  add the deadline, exit code 75 and the CI handoff.
-- The driver state lives in `.build-output/stage-work/<channel>/state.json`,
-  not under `output/`, so that cleaning build outputs cannot remove it.
-- The estimates in `scripts/bootstrap-estimates.json` are still the
-  placeholders derived from the measurements above. Replace each stage's entry
-  after its first run with the durations recorded in the work artifact
+- 1a also introduced `--resume`. Without a switch that keeps the state, the skip
+  of done recipes cannot be tested or used locally, and 1b only needed to add
+  the deadline, exit code 75 and the CI handoff.
+- The driver state lives in `.build-output/stage-work/<channel>/state.json`, not
+  under `output/`, so that cleaning build outputs cannot remove it.
+- The estimates in `scripts/bootstrap-estimates.json` are still the placeholders
+  derived from the measurements above. Replace each stage's entry after its
+  first run with the durations recorded in the work artifact
   (`python3 scripts/stage-state.py estimates --work ...`).
 - The ordinary jobs chain nine dependency levels; the current graph needs nine
   for a full rebuild. The plan job fails a deeper graph.
 - The reusable job definition is `package-job.yml`, called by the stage slots,
   the ordinary levels, the assembly and the test matrix. The single-package
-  build itself is `scripts/build-package.sh`, shared by the stage driver and
-  the ordinary build. Package tests of ordinary recipes moved out of the build
-  into one job per recipe against the sealed channel.
-- Not yet measured: a real continuation of a slot, the duration table of a
-  real run, and the wall-clock effect of the level fan-out. These need the
-  first CI runs after this change.
+  build itself is `scripts/build-package.sh`, shared by the stage driver and the
+  ordinary build. Package tests of ordinary recipes moved out of the build into
+  one job per recipe against the sealed channel.
+- Not yet measured: a real continuation of a slot, the duration table of a real
+  run, and the wall-clock effect of the level fan-out. These need the first CI
+  runs after this change.
 
 #### 1a. Driver state
 
-- Teach the stage driver to keep `state.json` in its work directory:
-  `pending`, `done` or `failed` per recipe, produced archives with checksums,
-  and durations recorded per stage. A recipe marked `done` is skipped on
-  resume because its archives are already in the local channel.
-- `state.json` does not record the input fingerprint of a recipe. A resume
-  only ever continues the same commit inside one run, so a recipe cannot
-  have changed between the interrupted job and the one that resumes it.
-  This relies on the state being restored only from an artifact of the same
-  run; a state that outlives its run, for example in durable storage, needs
-  an input check before a `done` entry may be trusted.
-- Validate this step locally with a test beside `test-bootstrap-stage.sh`;
-  it does not change CI.
+- Teach the stage driver to keep `state.json` in its work directory: `pending`,
+  `done` or `failed` per recipe, produced archives with checksums, and durations
+  recorded per stage. A recipe marked `done` is skipped on resume because its
+  archives are already in the local channel.
+- `state.json` does not record the input fingerprint of a recipe. A resume only
+  ever continues the same commit inside one run, so a recipe cannot have changed
+  between the interrupted job and the one that resumes it. This relies on the
+  state being restored only from an artifact of the same run; a state that
+  outlives its run, for example in durable storage, needs an input check before
+  a `done` entry may be trusted.
+- Validate this step locally with a test beside `test-bootstrap-stage.sh`; it
+  does not change CI.
 
 #### 1b. Artifacts, deadline and continuation jobs
 
 - Add `--resume` and `--deadline`. The driver does not start a recipe when
-  `now + estimate(recipe)` exceeds the deadline. Exit codes: `0` complete,
-  `75` incomplete but healthy, anything else failed. The deadline stays well
-  below `timeout-minutes`, because a job killed by the timeout cannot upload.
+  `now + estimate(recipe)` exceeds the deadline. Exit codes: `0` complete, `75`
+  incomplete but healthy, anything else failed. The deadline stays well below
+  `timeout-minutes`, because a job killed by the timeout cannot upload.
 - The first estimate for a recipe is a placeholder. One run of each stage
-  replaces it with the durations that `state.json` records; the placeholder
-  only has to be safe enough for that first run.
+  replaces it with the durations that `state.json` records; the placeholder only
+  has to be safe enough for that first run.
 - Upload the work directory as one artifact per job. Build trees are not
   carried; an interrupted recipe restarts from scratch.
 - Add up to two continuation jobs per stage. Each runs only when the previous
   job reported `incomplete`, downloads the previous artifact and resumes. The
   final gate treats `incomplete` without a following slot as failure.
-- A rerun of a failed job downloads its own earlier artifact from the same
-  run before starting.
+- A rerun of a failed job downloads its own earlier artifact from the same run
+  before starting.
 
 #### 1c. Parallel ordinary builds and tests
 
-- This step touches only the ordinary build and test jobs, not the stage
-  driver, so it can proceed in parallel with 1a and 1b.
+- This step touches only the ordinary build and test jobs, not the stage driver,
+  so it can proceed in parallel with 1a and 1b.
 
 - Fan ordinary recipes and independent package tests out with
   `strategy: matrix`. The planner groups ordinary recipes by dependency level;
@@ -160,46 +158,45 @@ All three steps are implemented; see the
 
 ### 2. Shrink the bootstrap closure with published minimal variants
 
-Dependencies: phase 1, so that validating a changed closure is cheap, and
-the measurement below.
+Dependencies: phase 1, so that validating a changed closure is cheap, and the
+measurement below.
 
 #### Before phase 2
 
 - Wait until phase 1 has recorded per-recipe, per-stage durations for a few
   runs. Do not split the logs of run 39715905618 for this; the new numbers
   describe the current recipes and arrive without extra work.
-- From those durations, sum the `Selfhost` time of the recipes that this
-  phase removes from the closure. That sum, not the `Dirty` and `Result`
-  figures, is what the phase saves whenever the closure changes.
-- `zstd` and `zlib` stay in the closure because `clang` hosts them, so
-  their test time is not part of the saving.
-- Decide from the sum whether the phase is worth doing on its own. If it is
-  not, its dependency in phase 3 still has to be addressed: either phase 3
-  starts on the larger closure, or phase 3 is re-scoped.
+- From those durations, sum the `Selfhost` time of the recipes that this phase
+  removes from the closure. That sum, not the `Dirty` and `Result` figures, is
+  what the phase saves whenever the closure changes.
+- `zstd` and `zlib` stay in the closure because `clang` hosts them, so their
+  test time is not part of the saving.
+- Decide from the sum whether the phase is worth doing on its own. If it is not,
+  its dependency in phase 3 still has to be addressed: either phase 3 starts on
+  the larger closure, or phase 3 is re-scoped.
 
 - Add `cmake-minimal` as its own recipe directory, built with upstream
-  `./bootstrap && make` and bundled third-party libraries. It needs only
-  `make` and `clang`, removes the `cmake` <-> `ninja` cycle and no longer
-  depends on libarchive, curl, expat, jsoncpp, libuv, rhash, cppdap, bzip2,
-  liblzma, libiconv, openssl or anything below them.
+  `./bootstrap && make` and bundled third-party libraries. It needs only `make`
+  and `clang`, removes the `cmake` <-> `ninja` cycle and no longer depends on
+  libarchive, curl, expat, jsoncpp, libuv, rhash, cppdap, bzip2, liblzma,
+  libiconv, openssl or anything below them.
 - Add `clang-minimal` with `LLVM_ENABLE_LIBXML2=OFF`.
-- Both are content packages installed under
-  `lib/devkit/libexec/<name>/bin`, off the public PATH. Build scripts prepend
-  that directory inside the build process only; no activation script. The
-  binaries keep their upstream names. Their tests run with an explicit PATH
-  and include a reverse check that the removed features are absent.
+- Both are content packages installed under `lib/devkit/libexec/<name>/bin`, off
+  the public PATH. Build scripts prepend that directory inside the build process
+  only; no activation script. The binaries keep their upstream names. Their
+  tests run with an explicit PATH and include a reverse check that the removed
+  features are absent.
 - `cmake` and `cmake-minimal` are separate recipes, not outputs of one recipe:
-  the graph tool treats a recipe as one unit, and the full output would pull
-  the removed dependencies back into the same node. They share sources,
-  patches and `build.sh` through `path:` references and move to new versions
-  together.
+  the graph tool treats a recipe as one unit, and the full output would pull the
+  removed dependencies back into the same node. They share sources, patches and
+  `build.sh` through `path:` references and move to new versions together.
 - Recipes inside the closure build with the minimal variants. The full variants
   are ordinary downstream packages.
-- Rewrite `bootstrap-order.json`. Expected closure: `sysroot`,
-  `llvm-libgcc`, `libcxx`, `gnuconfig`, `make`, `pkgconf`, `ninja`, `zlib`,
-  `zstd`, `clang-minimal`, `cmake-minimal`, `clang`, plus `ncurses` and `gettext`
-  if still required. `curl`, `openssl`, `perl`, `icu`, `krb5`, `libxml2` and
-  the rest become ordinary recipes.
+- Rewrite `bootstrap-order.json`. Expected closure: `sysroot`, `llvm-libgcc`,
+  `libcxx`, `gnuconfig`, `make`, `pkgconf`, `ninja`, `zlib`, `zstd`,
+  `clang-minimal`, `cmake-minimal`, `clang`, plus `ncurses` and `gettext` if
+  still required. `curl`, `openssl`, `perl`, `icu`, `krb5`, `libxml2` and the
+  rest become ordinary recipes.
 - Record the libexec exception in the minimal recipes' READMEs and in
   `docs/development-layout.md`; teach `check-package.py` the exception.
 - Resolve the "Historical CMake bootstrap patch" finding in
@@ -213,14 +210,13 @@ feature reduction, record it in the README as a deliberate exception first.
 
 Dependencies: phase 2, so the set that must be reproducible is small.
 
-- Add a comparison tool that hashes every file outside `info/` in two
-  archives and reports equality. Build number and build string are excluded
-  by construction because an identical rebuild is never published.
-- Make the bootstrap closure bit-reproducible first: fixed archive
-  timestamps, deterministic `-frandom-seed`, stable parallelism, fixed build
-  paths. Then classify every non-leaf ordinary package as tier A
-  (reproducible) or tier B (not yet) in recipe metadata, with the reason
-  recorded beside tier B recipes.
+- Add a comparison tool that hashes every file outside `info/` in two archives
+  and reports equality. Build number and build string are excluded by
+  construction because an identical rebuild is never published.
+- Make the bootstrap closure bit-reproducible first: fixed archive timestamps,
+  deterministic `-frandom-seed`, stable parallelism, fixed build paths. Then
+  classify every non-leaf ordinary package as tier A (reproducible) or tier B
+  (not yet) in recipe metadata, with the reason recorded beside tier B recipes.
 - Comparison is strict. Normalization beyond build metadata needs a written
   reason next to the comparison rule.
 
@@ -229,50 +225,48 @@ Dependencies: phase 2, so the set that must be reproducible is small.
 Dependencies: phase 3.
 
 - Order per package: rebuild, test, compare, prune. A package is pruned only
-  when its rebuild and tests pass and its payload matches the published
-  archive. The rebuilt archive is discarded.
-- Build edges do not propagate a change: a newer `pkgconf`, `make` or
-  `ninja` does not select consumers on its own.
+  when its rebuild and tests pass and its payload matches the published archive.
+  The rebuilt archive is discarded.
+- Build edges do not propagate a change: a newer `pkgconf`, `make` or `ninja`
+  does not select consumers on its own.
 - Statically linked outputs are never pruned; a build dependency is part of
   their payload.
-- The bootstrap closure is not pruned. It is one strong component, so
-  pruning inside it cannot save the iteration, and a pruned rebuild there is
-  exactly the rebuild that proves self-hosting.
+- The bootstrap closure is not pruned. It is one strong component, so pruning
+  inside it cannot save the iteration, and a pruned rebuild there is exactly the
+  rebuild that proves self-hosting.
 - Write `fingerprints.json` into the published channel: the build-input
-  fingerprint of each published package. Pruning and comparison use it to
-  locate the archive that corresponds to a rebuild.
-- Before enabling pruning, review the `tests:` sections of every pruning
-  point. An installed-package test suite is the only semantic check that
-  runs after a pruned rebuild, so its coverage bounds what pruning can
-  guarantee.
+  fingerprint of each published package. Pruning and comparison use it to locate
+  the archive that corresponds to a rebuild.
+- Before enabling pruning, review the `tests:` sections of every pruning point.
+  An installed-package test suite is the only semantic check that runs after a
+  pruned rebuild, so its coverage bounds what pruning can guarantee.
 
 ### 5. Separate bootstrap audit from the daily pipeline
 
 Dependencies: phase 4.
 
 - Add `bootstrap.yml`: the full seed-to-selfhost build and an unpruned
-  self-iteration of the closure, triggered on schedule, manually, and when
-  the seed, `bootstrap-order.json` or a closure recipe's build method
-  changes.
+  self-iteration of the closure, triggered on schedule, manually, and when the
+  seed, `bootstrap-order.json` or a closure recipe's build method changes.
 - Each audit writes a transcript: input channel hash, output channel hash,
   convergence result.
-- `packages.yml` keeps plan, affected build with pruning, installed tests
-  and publication. The three six-hour stage jobs leave the pull-request path.
-- Update the README sections on bootstrap validation and rebuild policy:
-  the fixed point is an audit property, not a per-change requirement.
+- `packages.yml` keeps plan, affected build with pruning, installed tests and
+  publication. The three six-hour stage jobs leave the pull-request path.
+- Update the README sections on bootstrap validation and rebuild policy: the
+  fixed point is an audit property, not a per-change requirement.
 
 ### 6. Python from source
 
 Dependencies: phase 1 only. It is scheduled after the phases that change the
-structure of the pipeline (1 to 5), because it changes how one package is
-built and nothing in the pipeline depends on it. It moves earlier only when a
-concrete need to change the `python` build comes up.
+structure of the pipeline (1 to 5), because it changes how one package is built
+and nothing in the pipeline depends on it. It moves earlier only when a concrete
+need to change the `python` build comes up.
 
 - Build CPython with the channel `clang` against the channel's `openssl`,
   `zlib`, `bzip2`, `liblzma`, `libffi`, `expat`, `ncurses` and `libxcrypt`.
 - Patch the upstream install rules so headers and the standard library land
-  under `lib/devkit/include/python-<version>` and the private layout, instead
-  of moving files after installation.
+  under `lib/devkit/include/python-<version>` and the private layout, instead of
+  moving files after installation.
 - Apply the `$ORIGIN` RUNPATH policy to `libpython`.
 - Keep the current `tests:` section (runtime probe, venv, pip, uv tools).
 - Decide whether to run the upstream test suite at build time or in an
@@ -281,24 +275,23 @@ concrete need to change the `python` build comes up.
 ## Deferred until a trigger
 
 - Rust from source. Keep `rustup` with the exact `rust-toolchain-lock`.
-  Stage-two `rustc` needs a matching LLVM major version and four to six
-  hours; revisit with a per-recipe resumable build.
+  Stage-two `rustc` needs a matching LLVM major version and four to six hours;
+  revisit with a per-recipe resumable build.
 - Per-recipe resumable builds (`long` recipes). Only when a single recipe
   approaches one job's budget.
 - Automatic build-number bumps for affected outputs.
-- Node.js from source. Its build fits the job limit; its test suite is the
-  part to schedule separately. Requires phase 6 first.
-- Moving the whole-closure bootstrap cache from artifacts to durable
-  storage. Only if measurement shows the three-day retention causes repeated
-  builds.
+- Node.js from source. Its build fits the job limit; its test suite is the part
+  to schedule separately. Requires phase 6 first.
+- Moving the whole-closure bootstrap cache from artifacts to durable storage.
+  Only if measurement shows the three-day retention causes repeated builds.
 
 ## Rejected
 
-- Splitting recipes into per-package repositories with a submodule umbrella.
-  One pull request must be able to introduce a provider and its consumers,
-  the planner needs the whole working tree, and cross-cutting toolchain
-  changes touch most recipes at once. A reusable workflow gives per-package
-  build isolation without repository boundaries.
-- Disabling features permanently in the published tools to shrink the
-  closure. The minimal variants achieve the same closure without changing what
-  users install.
+- Splitting recipes into per-package repositories with a submodule umbrella. One
+  pull request must be able to introduce a provider and its consumers, the
+  planner needs the whole working tree, and cross-cutting toolchain changes
+  touch most recipes at once. A reusable workflow gives per-package build
+  isolation without repository boundaries.
+- Disabling features permanently in the published tools to shrink the closure.
+  The minimal variants achieve the same closure without changing what users
+  install.

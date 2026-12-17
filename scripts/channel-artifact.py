@@ -65,7 +65,7 @@ def validate_plan(path):
         flat is None
         or any(not level for level in levels)
         or len(flat) != len(set(flat))
-        or sorted(flat) != ordinary
+        or sorted(flat) != sorted(ordinary)
     ):
         raise ValueError("plan levels do not partition the ordinary recipes")
     for recipe in ordinary:

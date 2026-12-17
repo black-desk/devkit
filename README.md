@@ -366,9 +366,9 @@ ordinary dependency level, a job that assembles the channel and one job per
 recipe for the installed-package tests. Bootstrap stages are skipped when only
 ordinary recipes change; all execution jobs are skipped when no target packages
 change. The
-[resumable bootstrap stages](docs/package-ci.md#resumable-bootstrap-stages)
-and [the ordinary build](docs/package-ci.md#ordinary-build-and-tests) are
-described in the package CI reference.
+[resumable bootstrap stages](docs/package-ci.md#resumable-bootstrap-stages) and
+[the ordinary build](docs/package-ci.md#ordinary-build-and-tests) are described
+in the package CI reference.
 
 The plan travels as an artifact and small job outputs control scheduling.
 Channel artifacts contain archives, repodata, relative package manifests and
