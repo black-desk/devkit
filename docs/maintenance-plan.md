@@ -72,10 +72,12 @@ Consequences for the phases below:
 - Parallelizing the ordinary build matters more than its median suggests:
   the 82-minute case is 28 ordinary recipes built one after another, with
   `black` (32 minutes) alone accounting for 40 percent.
-- The 14.7-minute `zstd` and 10.8-minute `openssl` in `Selfhost` are
-  outliers against their 0.5 and 1.1 minutes in `Dirty`; check whether the
-  selfhost stage spends that time in tests or in packaging before relying
-  on these numbers for deadline estimates.
+- The 14.7-minute `zstd` and 10.8-minute `openssl` in `Selfhost` against 0.5
+  and 1.1 minutes in `Dirty` come from upstream test suites: `bootstrap.sh`
+  sets `DEVKIT_RUN_TESTS=1` only for the result-rebuild stage. Only the
+  selfhost numbers are valid deadline estimates for a stage that runs tests.
+  Per-recipe estimates therefore need to be recorded per stage, not per
+  recipe.
 
 ### 1. Resumable stages and parallel jobs
 
@@ -83,8 +85,8 @@ Dependencies: none.
 
 - Teach the stage driver to keep `state.json` in its work directory:
   `pending`, `done` or `failed` per recipe, produced archives with checksums,
-  and durations. A recipe marked `done` is skipped on resume because its
-  archives are already in the local channel.
+  and durations recorded per stage. A recipe marked `done` is skipped on
+  resume because its archives are already in the local channel.
 - Add `--resume` and `--deadline`. The driver does not start a recipe when
   `now + estimate(recipe)` exceeds the deadline. Exit codes: `0` complete,
   `75` incomplete but healthy, anything else failed. The deadline stays well
