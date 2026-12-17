@@ -35,6 +35,48 @@ shrinking the closure from these numbers rather than from estimates.
 
 No repository change.
 
+#### Measurements taken on 2026-12-17
+
+Job durations come from the last 60 `packages.yml` runs (2026-10-16 to
+2026-11-04); per-recipe durations come from the logs of the 2026-10-22 `main`
+run 39715905618, the last run that built every stage.
+
+| Job (runs that executed it) | min | median | max |
+| --- | --- | --- | --- |
+| Dirty | 63 | 78 | 114 |
+| Result | 63 | 98 | 112 |
+| Selfhost | 106 | 141 | 147 |
+| Ordinary build (serial) | 2 | 31 | 82 |
+| Independent tests (serial) | 1 | 3 | 3 |
+
+The three stages run in sequence, so a change that reaches the closure costs
+4.5 to 5.7 hours of wall-clock time. Every stage stays below half of the
+six-hour limit; the limit is not the current problem, the serial total is.
+
+Per recipe, one run, in minutes:
+
+| Stage | clang | cmake | all other 37 closure recipes |
+| --- | --- | --- | --- |
+| Dirty | 70.8 | 7.7 | 26.5 |
+| Result | 62.2 | 7.0 | 23.8 |
+| Selfhost | 71.8 | 7.8 | 54.4 (zstd 14.7, openssl 10.8) |
+
+Consequences for the phases below:
+
+- `clang` is about two thirds of every stage. Shrinking the closure saves
+  roughly 20 minutes per stage, not hours; its value is structural (a
+  smaller set to make reproducible and to iterate), not wall-clock time.
+- Eight failed or cancelled runs between 2026-10-18 and 2026-10-20 spent 63 to
+  114 minutes each in `Dirty` before failing. The driver's per-recipe
+  checkpoint is what turns these into partial reruns.
+- Parallelizing the ordinary build matters more than its median suggests:
+  the 82-minute case is 28 ordinary recipes built one after another, with
+  `black` (32 minutes) alone accounting for 40 percent.
+- The 14.7-minute `zstd` and 10.8-minute `openssl` in `Selfhost` are
+  outliers against their 0.5 and 1.1 minutes in `Dirty`; check whether the
+  selfhost stage spends that time in tests or in packaging before relying
+  on these numbers for deadline estimates.
+
 ### 1. Resumable stages and parallel jobs
 
 Dependencies: none.
