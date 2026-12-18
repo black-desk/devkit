@@ -24,6 +24,7 @@
   "libpsl",
   "gettext",
   "libxml2",
+  "clang-minimal",
   "clang",
   "libxcrypt",
   "perl",

@@ -3,10 +3,20 @@ set -euxo pipefail
 
 : "${SYSROOT_TRIPLET:?rattler-build must provide sysroot_triplet}"
 SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
+
+# The bootstrap closure builds with clang-minimal, a content package under
+# libexec; only the seed installs its compiler into bin/.
+if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
+  DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/bin"
+  DEVKIT_CLANG_CFG="${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+else
+  DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/lib/devkit/libexec/clang-minimal/bin"
+  DEVKIT_CLANG_CFG="${DEVKIT_TOOLCHAIN}/../share/devkit/clang.cfg"
+fi
 test -d "${SYSROOT}"
 
-export CC="${BUILD_PREFIX}/bin/clang"
-export CXX="${BUILD_PREFIX}/bin/clang++"
+export CC="${DEVKIT_TOOLCHAIN}/clang"
+export CXX="${DEVKIT_TOOLCHAIN}/clang++"
 if [[ "${SYSROOT_TRIPLET}" == x86_64-conda-linux-gnu ]]; then
   # Prepare the fresh seed build environment with unversioned driver names.
   ln -sfn clang-23 "${BUILD_PREFIX}/bin/clang"
@@ -15,12 +25,12 @@ if [[ "${SYSROOT_TRIPLET}" == x86_64-conda-linux-gnu ]]; then
   test -d "${GCC_INSTALL}"
   COMMON_FLAGS="--no-default-config --sysroot=${SYSROOT} --gcc-install-dir=${GCC_INSTALL} -O2 -fPIC"
 else
-  COMMON_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -O2 -fPIC"
+  COMMON_FLAGS="--no-default-config --config=${DEVKIT_CLANG_CFG} -O2 -fPIC"
 fi
 test -x "${CC}"
 test -x "${CXX}"
 
-LINKER="${BUILD_PREFIX}/bin/ld.lld"
+LINKER="${DEVKIT_TOOLCHAIN}/ld.lld"
 test -x "${LINKER}"
 LINK_FLAGS="--ld-path=${LINKER} --rtlib=compiler-rt --unwindlib=none -Wl,-rpath-link,${SYSROOT}/lib64"
 
@@ -37,9 +47,9 @@ cmake -S "${SRC_DIR}/llvm-libgcc" -B build -G Ninja \
   -DCMAKE_C_COMPILER="${CC}" \
   -DCMAKE_CXX_COMPILER="${CXX}" \
   -DCMAKE_ASM_COMPILER="${CC}" \
-  -DCMAKE_AR="${BUILD_PREFIX}/bin/llvm-ar" \
-  -DCMAKE_RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib" \
-  -DCMAKE_NM="${BUILD_PREFIX}/bin/llvm-nm" \
+  -DCMAKE_AR="${DEVKIT_TOOLCHAIN}/llvm-ar" \
+  -DCMAKE_RANLIB="${DEVKIT_TOOLCHAIN}/llvm-ranlib" \
+  -DCMAKE_NM="${DEVKIT_TOOLCHAIN}/llvm-nm" \
   -DCMAKE_C_COMPILER_TARGET=x86_64-pc-linux-gnu \
   -DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-linux-gnu \
   -DCMAKE_ASM_COMPILER_TARGET=x86_64-pc-linux-gnu \

@@ -93,7 +93,7 @@ build_level() {
   while IFS= read -r recipe; do
     local -a variant_args=()
     case "$recipe" in
-      sysroot | llvm-libgcc | libcxx | clang | make | perl | pkgconf | openssl | ninja | cmake | zlib | zstd | ncurses | libiconv | liblzma | icu | libxml2)
+      sysroot | llvm-libgcc | libcxx | clang-minimal | clang | make | perl | pkgconf | openssl | ninja | cmake | zlib | zstd | ncurses | libiconv | liblzma | icu | libxml2)
         variant_args=(--variant-config "$ROOT/variants/result.yaml")
         ;;
     esac

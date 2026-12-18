@@ -4,8 +4,18 @@ set -euxo pipefail
 : "${SYSROOT_TRIPLET:?rattler-build must provide sysroot_triplet}"
 : "${LIBCXX_VERSION:?rattler-build must provide LIBCXX_VERSION}"
 SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
-CC="${BUILD_PREFIX}/bin/clang"
-CXX="${BUILD_PREFIX}/bin/clang++"
+
+# The bootstrap closure builds with clang-minimal, a content package under
+# libexec; only the seed installs its compiler into bin/.
+if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
+  DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/bin"
+  DEVKIT_CLANG_CFG="${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+else
+  DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/lib/devkit/libexec/clang-minimal/bin"
+  DEVKIT_CLANG_CFG="${DEVKIT_TOOLCHAIN}/../share/devkit/clang.cfg"
+fi
+CC="${DEVKIT_TOOLCHAIN}/clang"
+CXX="${DEVKIT_TOOLCHAIN}/clang++"
 if [[ "${SYSROOT_TRIPLET}" == x86_64-conda-linux-gnu ]]; then
   # Prepare the fresh seed build environment with unversioned driver names.
   ln -sfn clang-23 "${BUILD_PREFIX}/bin/clang"
@@ -18,7 +28,7 @@ else
   COMMON_FLAGS="--no-default-config --sysroot=${SYSROOT} --gcc-toolchain=${BUILD_PREFIX}/lib/devkit/share/devkit/no-gcc -O2 -fPIC --rtlib=compiler-rt"
 fi
 COMMON_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-arguments"
-LINK_FLAGS="--ld-path=${BUILD_PREFIX}/bin/ld.lld --unwindlib=none -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${SYSROOT}/lib64"
+LINK_FLAGS="--ld-path=${DEVKIT_TOOLCHAIN}/ld.lld --unwindlib=none -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${SYSROOT}/lib64"
 
 cmake -S "${SRC_DIR}/runtimes" -B build -G Ninja \
   -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
@@ -34,8 +44,8 @@ cmake -S "${SRC_DIR}/runtimes" -B build -G Ninja \
   -DCMAKE_CXX_COMPILER="${CXX}" \
   -DCMAKE_C_COMPILER_TARGET=x86_64-pc-linux-gnu \
   -DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-linux-gnu \
-  -DCMAKE_AR="${BUILD_PREFIX}/bin/llvm-ar" \
-  -DCMAKE_RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib" \
+  -DCMAKE_AR="${DEVKIT_TOOLCHAIN}/llvm-ar" \
+  -DCMAKE_RANLIB="${DEVKIT_TOOLCHAIN}/llvm-ranlib" \
   -DCMAKE_FIND_ROOT_PATH="${SYSROOT};${PREFIX}" \
   -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
   -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \

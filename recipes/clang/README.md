@@ -50,6 +50,19 @@ changing those options, check whether the pinned LLVM implements them and which
 shipped tools use them; option names alone do not establish missing
 functionality.
 
+The XML part of that baseline needs a correction. In LLVM 23 libxml2 serves
+`WindowsManifest`, `llvm-mt` and the COFF flavor of LLD only; on Linux no recipe
+uses it. The published `clang` keeps it because it targets every platform. The
+closure builds with `clang-minimal`, which does not.
+
+## Two packages from one script
+
+`build.sh` builds this package and `clang-minimal` (see
+`../clang-minimal/README.md`). `DEVKIT_LLVM_PROFILE` selects the layout, the
+targets and the libxml2 dependency; everything else, including sources and
+toolchain flags, is shared so that the two cannot drift apart.
+`build-runtimes.sh` belongs to the published compiler only.
+
 See the shared [installation policy](../../docs/development-layout.md) for
 header isolation and runtime search rules. Package definitions and tests remain
 in `recipe.yaml` and the build scripts.

@@ -1,10 +1,33 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+# One script for two packages: "full" is the published clang with every
+# target; "minimal" is clang-minimal, the compiler the bootstrap closure
+# builds with (see docs/maintenance-plan.md, phase 2). It builds X86 only,
+# does not need libxml2, installs under libexec off the public PATH and ships
+# no compiler-rt runtimes, which the closure never needs from a build tool.
+PROFILE="${DEVKIT_LLVM_PROFILE:-full}"
 : "${SYSROOT_TRIPLET:?}"
 SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
-CC="${BUILD_PREFIX}/bin/clang"
-CXX="${BUILD_PREFIX}/bin/clang++"
+
+# The bootstrap closure builds with clang-minimal, a content package under
+# libexec; only the seed installs its compiler into bin/.
+if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
+  DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/bin"
+  DEVKIT_CLANG_CFG="${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+else
+  DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/lib/devkit/libexec/clang-minimal/bin"
+  DEVKIT_CLANG_CFG="${DEVKIT_TOOLCHAIN}/../share/devkit/clang.cfg"
+fi
+if [[ "${PROFILE}" == minimal ]]; then
+  INSTALL="${PREFIX}/lib/devkit/libexec/clang-minimal"
+  TARGETS=X86
+else
+  INSTALL="${PREFIX}"
+  TARGETS=all
+fi
+CC="${DEVKIT_TOOLCHAIN}/clang"
+CXX="${DEVKIT_TOOLCHAIN}/clang++"
 if [[ "${SYSROOT_TRIPLET}" == x86_64-conda-linux-gnu ]]; then
   # Prepare the fresh seed build environment with unversioned driver names.
   ln -sfn clang-23 "${BUILD_PREFIX}/bin/clang"
@@ -12,32 +35,58 @@ if [[ "${SYSROOT_TRIPLET}" == x86_64-conda-linux-gnu ]]; then
   GCC_INSTALL="${BUILD_PREFIX}/lib/gcc/x86_64-conda-linux-gnu/16.2.0"
   COMMON_FLAGS="--no-default-config --sysroot=${SYSROOT} --gcc-install-dir=${GCC_INSTALL} -O2 -fPIC --rtlib=compiler-rt"
 else
-  COMMON_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -O2 -fPIC --rtlib=compiler-rt"
+  COMMON_FLAGS="--no-default-config --config=${DEVKIT_CLANG_CFG} -O2 -fPIC --rtlib=compiler-rt"
 fi
 COMMON_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-arguments"
 CXX_FLAGS="${COMMON_FLAGS}"
 if [[ "${SYSROOT_TRIPLET}" == x86_64-conda-linux-gnu ]]; then
   CXX_FLAGS="${CXX_FLAGS} --start-no-unused-arguments -stdlib=libc++ -nostdinc++ -isystem ${PREFIX}/lib/devkit/include/libcxx-23.1.3/c++/v1 --end-no-unused-arguments"
 fi
-LINK_FLAGS="--ld-path=${BUILD_PREFIX}/bin/ld.lld --unwindlib=none -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${SYSROOT}/lib64 -lgcc_s"
+LINK_FLAGS="--ld-path=${DEVKIT_TOOLCHAIN}/ld.lld --unwindlib=none -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${SYSROOT}/lib64 -lgcc_s"
 
+layout_args=(
+  "-DCMAKE_INSTALL_PREFIX=${PREFIX}"
+  -DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share
+  -DCMAKE_INSTALL_LIBEXECDIR=lib/devkit/libexec
+  -DCMAKE_INSTALL_LIBDIR=lib/devkit/lib
+  -DCMAKE_INSTALL_INCLUDEDIR=lib/devkit/include
+  -DCMAKE_INSTALL_PACKAGEDIR=lib/devkit/lib/cmake
+  -DLLVM_LIBDIR_SUFFIX=/devkit/lib
+  '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib'
+)
+dependency_args=(
+  -DLLVM_ENABLE_LIBXML2=FORCE_ON
+  "-DLIBXML2_INCLUDE_DIR=${PREFIX}/lib/devkit/include/libxml2-2.15.4/libxml2"
+  "-DLIBXML2_LIBRARY=${PREFIX}/lib/devkit/lib/libxml2.so"
+)
+if [[ "${PROFILE}" == minimal ]]; then
+  # The whole package lives under libexec/clang-minimal with the upstream
+  # layout below it. Binaries and libraries resolve zlib, zstd and libc++
+  # from the private libdir of the prefix, three levels up.
+  layout_args=(
+    "-DCMAKE_INSTALL_PREFIX=${INSTALL}"
+    -DCMAKE_INSTALL_DATAROOTDIR=share
+    -DCMAKE_INSTALL_LIBEXECDIR=libexec
+    "-DCMAKE_INSTALL_LIBDIR=lib"
+    -DCMAKE_INSTALL_INCLUDEDIR=include
+    -DCMAKE_INSTALL_PACKAGEDIR=lib/cmake
+    -DLLVM_LIBDIR_SUFFIX=
+    '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../../../lib'
+  )
+  # LLVM uses libxml2 for Windows manifests only; nothing on Linux needs it.
+  dependency_args=(-DLLVM_ENABLE_LIBXML2=OFF)
+fi
 cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
   -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
   -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
-  '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-  -DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share \
-  -DCMAKE_INSTALL_LIBEXECDIR=lib/devkit/libexec \
-  -DCMAKE_INSTALL_LIBDIR=lib/devkit/lib \
-  -DCMAKE_INSTALL_INCLUDEDIR=lib/devkit/include \
-  -DCMAKE_INSTALL_PACKAGEDIR=lib/devkit/lib/cmake \
   -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
+  "${layout_args[@]}" \
   -DCMAKE_C_COMPILER="${CC}" \
   -DCMAKE_CXX_COMPILER="${CXX}" \
   -DCMAKE_ASM_COMPILER="${CC}" \
-  -DCMAKE_AR="${BUILD_PREFIX}/bin/llvm-ar" \
-  -DCMAKE_RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib" \
+  -DCMAKE_AR="${DEVKIT_TOOLCHAIN}/llvm-ar" \
+  -DCMAKE_RANLIB="${DEVKIT_TOOLCHAIN}/llvm-ranlib" \
   -DCMAKE_C_FLAGS="${COMMON_FLAGS}" \
   -DCMAKE_CXX_FLAGS="${CXX_FLAGS}" \
   -DCMAKE_ASM_FLAGS="${COMMON_FLAGS}" \
@@ -48,9 +97,8 @@ cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
   -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
   -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
   -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
-  -DLLVM_LIBDIR_SUFFIX=/devkit/lib \
   -DLLVM_ENABLE_PROJECTS="clang;lld" \
-  -DLLVM_TARGETS_TO_BUILD=all \
+  -DLLVM_TARGETS_TO_BUILD="${TARGETS}" \
   -DLLVM_BUILD_LLVM_DYLIB=ON \
   -DLLVM_LINK_LLVM_DYLIB=ON \
   -DLLVM_PARALLEL_LINK_JOBS=2 \
@@ -65,9 +113,7 @@ cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
   -DLLVM_ENABLE_ZSTD=FORCE_ON \
   -Dzstd_INCLUDE_DIR="${PREFIX}/lib/devkit/include/zstd-1.5.7" \
   -Dzstd_LIBRARY="${PREFIX}/lib/devkit/lib/libzstd.so" \
-  -DLLVM_ENABLE_LIBXML2=FORCE_ON \
-  -DLIBXML2_INCLUDE_DIR="${PREFIX}/lib/devkit/include/libxml2-2.15.4/libxml2" \
-  -DLIBXML2_LIBRARY="${PREFIX}/lib/devkit/lib/libxml2.so" \
+  "${dependency_args[@]}" \
   -DLLVM_ENABLE_RTTI=ON \
   -DLLVM_ENABLE_BACKTRACES=ON \
   -DLLVM_ENABLE_DUMP=ON \
@@ -84,6 +130,20 @@ cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
 JOBS="${CPU_COUNT}"
 cmake --build build --parallel "${JOBS}"
 cmake --install build
+
+if [[ "${PROFILE}" == minimal ]]; then
+  # The driver finds its resource directory relative to the binary. Builtins
+  # and CRT objects belong to llvm-libgcc; link the platform directory of
+  # the resource directory to them instead of duplicating.
+  mkdir -p "${INSTALL}/lib/clang/23/lib"
+  ln -sfn ../../../../../../lib/linux "${INSTALL}/lib/clang/23/lib/linux"
+  install -d "${INSTALL}/share/devkit"
+  install -m 0644 "${RECIPE_DIR}/clang.cfg" "${INSTALL}/share/devkit/clang.cfg"
+  # The driver loads <CFGDIR>/../bin/clang.cfg by default; same host policy.
+  install -m 0644 "${SRC_DIR}/devkit-build/host.cfg" "${INSTALL}/bin/clang.cfg"
+  install -m 0644 "${SRC_DIR}/devkit-build/host.cfg" "${INSTALL}/bin/clang++.cfg"
+  exit 0
+fi
 
 # Keep the early bootstrap unwinder minimal; user-facing compiler runtimes
 # are built here, after channel libc++ is available, without a dependency cycle.
