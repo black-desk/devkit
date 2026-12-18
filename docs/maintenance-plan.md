@@ -194,6 +194,11 @@ Both steps are implemented and wait for their first complete build.
   cycle that only a generation can resolve. `zstd` leaves: it was hosted by
   `clang` for compressed debug sections, which no recipe needs from a build
   tool, so `clang-minimal` is built without it.
+- The first complete build found a configure leak: the bootstrap picked up the
+  host OpenSSL, and every later `try_compile` linked against its `libcrypto`,
+  which needs glibc 2.34 symbols the sysroot does not have. The build now passes
+  `-DCMAKE_USE_OPENSSL=OFF -DENABLE_OPENSSL=OFF`; the package's README records
+  the reduction.
 - The stage checks cover the closure only: `check-result.sh` solves and installs
   the twelve packages and runs the compiler-policy probes against
   `clang-minimal`.
@@ -275,6 +280,17 @@ Both steps are implemented and wait for their first complete build.
   rest become ordinary recipes.
 - Record the libexec exception in the minimal recipes' READMEs and in
   `docs/development-layout.md`; teach `check-package.py` the exception.
+- Extend `check-package.py` with a `NEEDED` audit. It checks layout and RUNPATH
+  today, so a recipe that forgets its reverse check can link a host library
+  without the audit noticing. For every package-owned ELF, require each `NEEDED`
+  entry to resolve under the prefix or the sysroot, allowing `linux-vdso` and
+  the loader. The `cmake-minimal` bootstrap picked up host OpenSSL this way; its
+  own test would have caught it, but the build failed before the tests ran.
+- Follow-ups from the first build, not applied yet: `LLVM_ENABLE_ZLIB=OFF` would
+  remove `zlib` from the closure because no recipe uses compressed debug
+  sections, and the 171 installed static libraries are unused by every recipe.
+  Both need a build to validate. `LLVM_ENABLE_LIBCXX=ON` only duplicates the
+  `-stdlib=libc++` the flags already carry and warns once per C++ compile.
 - The "Historical CMake bootstrap patch" finding is resolved: the patch exists
   for `./bootstrap`, and `cmake-minimal` is the supported bootstrap path.
 
