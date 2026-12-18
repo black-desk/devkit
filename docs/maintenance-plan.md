@@ -20,8 +20,8 @@ lands. Numbers below come from `graph audit --json` on the current recipes.
   recipe builds with `clang` and `clang` itself hosts `libcxx`, `libxml2`,
   `zlib` and `zstd`. Only `gettext`, `sysroot` and `ca-certificates` sit outside
   it.
-- `packages.yml` runs `dirty`, `result` and `selfhost` as three serial
-  single-runner jobs, each with `timeout-minutes: 360`.
+- `packages.yml` runs `dirty`, `result` and `selfhost` as three serial jobs.
+  Since phase 1 each stage runs as up to three slots of one resumable driver.
 - `rustup` imports the upstream `rustup-init` binary; `python` installs a
   python-build-standalone archive through uv.
 
@@ -109,9 +109,16 @@ for the resulting behavior.
   build itself is `scripts/build-package.sh`, shared by the stage driver and the
   ordinary build. Package tests of ordinary recipes moved out of the build into
   one job per recipe against the sealed channel.
-- Not yet measured: a real continuation of a slot, the duration table of a real
-  run, and the wall-clock effect of the level fan-out. These need the first CI
-  runs after this change.
+- First complete run (2026-12-17, pull request #48): every stage finished in
+  its first slot. Dirty, result and selfhost took 86, 110 and 88 minutes of
+  build time; the whole run took 6 hours 39 minutes, of which the three
+  stages are 4 hours 48 minutes and the nine ordinary levels about 1 hour 45
+  minutes. A slot continuation has therefore still never run in CI; only the
+  pipeline tests cover it.
+- The placeholder estimates are safe upper bounds: measured clang durations
+  were 55, 72 and 42 minutes against placeholders of 85, 75 and 85. Fill the
+  entries in with the next change that touches the scripts anyway, because a
+  script change is a global input and costs a complete rebuild.
 
 #### 1a. Driver state
 
@@ -163,24 +170,52 @@ measurement below.
 
 #### Before phase 2
 
-- Wait until phase 1 has recorded per-recipe, per-stage durations for a few
-  runs. Do not split the logs of run 39715905618 for this; the new numbers
-  describe the current recipes and arrive without extra work.
-- From those durations, sum the `Selfhost` time of the recipes that this phase
-  removes from the closure. That sum, not the `Dirty` and `Result` figures, is
-  what the phase saves whenever the closure changes.
+- The first per-recipe, per-stage durations come from pull request #48
+  (2026-12-17), one run. The earlier numbers in phase 0 describe older
+  recipes and are not split again.
+- The phase has two effects and both count. The first is how often a complete
+  bootstrap runs at all: of the 68 commits since August that changed recipes
+  without touching more than twelve, 20 changed only recipes that this phase
+  removes: `cmake` 3, `perl` 6, `curl` 4 (one commit touched both), `libuv` 2
+  and one commit each for six other recipes. Those become ordinary rebuilds.
+  Thirteen changed recipes that stay in the closure and keep triggering it.
+  The second effect is the time saved each time a bootstrap does run.
+- For the second effect, sum the time of the removed recipes over all three
+  stages, not only `Selfhost`: 20 minutes in dirty, 26 in result and 23 in
+  selfhost, 68 of 285 build minutes. Selfhost alone is 23 minutes.
 - `zstd` and `zlib` stay in the closure because `clang` hosts them, so their
   test time is not part of the saving.
-- Decide from the sum whether the phase is worth doing on its own. If it is not,
-  its dependency in phase 3 still has to be addressed: either phase 3 starts on
-  the larger closure, or phase 3 is re-scoped.
+- `clang` is 169 of the 285 build minutes. Shrinking the rest of the closure
+  cannot touch that share. Two things can: `clang-minimal`, whose cost is the
+  open measurement, and dropping the selfhost stage from the daily pipeline
+  in phase 5, which removes one clang build of about 42 to 72 minutes.
+- Measure `clang-minimal` before committing to its shape. A local dry run of
+  its configuration counts 3626 compile steps against 4618 for the current
+  all-targets build and 301 links against 402; the removed steps are the
+  eighteen other backends and are lighter than average, so the time saved is
+  below 21 percent until a run says otherwise. `CLANG_ENABLE_STATIC_ANALYZER`
+  changes nothing because Sema needs the library. `LLVM_BUILD_TOOLS=OFF` is
+  not an option: it also drops `llvm-ar`, `llvm-nm` and the other tools the
+  closure builds with.
+- A branch experiment (`exp/clang-minimal`) builds the current recipe and an
+  X86-only copy without libxml2 on one runner and records both durations.
+  Replace the step count with its result.
+- Decide from the two effects together. If the sum of the second effect is
+  small but the first stands, the phase is still worth doing; phase 3 then
+  starts on the smaller closure either way.
 
 - Add `cmake-minimal` as its own recipe directory, built with upstream
   `./bootstrap && make` and bundled third-party libraries. It needs only `make`
   and `clang`, removes the `cmake` <-> `ninja` cycle and no longer depends on
   libarchive, curl, expat, jsoncpp, libuv, rhash, cppdap, bzip2, liblzma,
   libiconv, openssl or anything below them.
-- Add `clang-minimal` with `LLVM_ENABLE_LIBXML2=OFF`.
+- Add `clang-minimal` with `LLVM_TARGETS_TO_BUILD=X86` and
+  `LLVM_ENABLE_LIBXML2=OFF`. No recipe cross-compiles, so the other backends
+  serve only the published `clang`. In LLVM 23 libxml2 is used by
+  `WindowsManifest`, `llvm-mt` and the COFF flavor of LLD only; on Linux it
+  changes nothing a recipe uses. The note in `recipes/clang/README.md` that
+  the seed's XML dependency must be kept applies to Windows targets and is
+  corrected when this lands.
 - Both are content packages installed under `lib/devkit/libexec/<name>/bin`, off
   the public PATH. Build scripts prepend that directory inside the build process
   only; no activation script. The binaries keep their upstream names. Their
@@ -231,9 +266,12 @@ Dependencies: phase 3.
   does not select consumers on its own.
 - Statically linked outputs are never pruned; a build dependency is part of
   their payload.
-- The bootstrap closure is not pruned. It is one strong component, so pruning
-  inside it cannot save the iteration, and a pruned rebuild there is exactly the
-  rebuild that proves self-hosting.
+- The bootstrap closure is pruned like any other package. Its being one strong
+  component is a property of build edges, and build edges no longer select
+  consumers. A changed `libcxx` still reaches `clang`, because the rebuilt
+  `clang` differs and is published; a changed `make` stops at `make`, because
+  the rebuilt consumers are identical. The self-hosting proof is the audit in
+  phase 5, not the pull-request path.
 - Write `fingerprints.json` into the published channel: the build-input
   fingerprint of each published package. Pruning and comparison use it to locate
   the archive that corresponds to a rebuild.
@@ -241,9 +279,60 @@ Dependencies: phase 3.
   An installed-package test suite is the only semantic check that runs after a
   pruned rebuild, so its coverage bounds what pruning can guarantee.
 
+#### Reusing pull-request results after the merge
+
+A merge triggers a second complete build, although the pull request already
+built and tested the same inputs: for a change to the closure or to a global
+input that is about five hours on the request and five more on `main`. Today
+nothing can be reused: an artifact read with `actions/download-artifact`
+belongs to one run, an `actions/cache` entry saved from a pull request
+cannot be read by `main`, and ordinary outputs are sealed to one commit and
+plan.
+
+The artifacts of the pull request's run are the storage. They already exist,
+need no new account or quota, and keep the rule that a pull request
+publishes nothing outside the repository:
+
+- The pull request uploads `selfhost-channel` and `ordinary-channel` with a
+  longer retention, and `fingerprints.json` beside them. Three days, the
+  current default, is shorter than many reviews; raise it for these two.
+- On a push to `main`, the plan job resolves the merged commit to its pull
+  request with `gh api repos/<repo>/commits/<sha>/pulls`, which covers merge
+  and squash commits, and finds the successful Packages run of the head
+  commit with `gh api ".../actions/runs?head_sha=<sha>"`. It downloads the
+  artifacts with `gh run download`. This needs `actions: read` and the
+  built-in token; the download action cannot cross runs.
+- Reuse requires three conditions: the head commit's tree equals the merge
+  commit's tree, the pull request's run succeeded, and the artifacts pass
+  the checks made with the code checked out on `main`. Otherwise the run
+  falls back to a complete build. A missing artifact, for example after its
+  retention, is the same fallback and not an error.
+- Which packages are taken follows the pruning rule: a package whose
+  fingerprint matches is taken, tested and published; every other package is
+  rebuilt, compared and published as usual. Until phase 4 the selfhost
+  channel alone is reusable, through the existing input-hash check, and
+  saves the three stages.
+- The published binary then comes from the pull request's run rather than
+  from a build of the merge commit. Record this in the README. The tree
+  condition is what makes it acceptable: the workflow and scripts that built
+  it are the ones the merge contains. Relaxing it publishes binaries that
+  no reviewed code built.
+
+Rejected storages: a second prefix.dev channel per pull request. The free
+tier allows public channels but they would have to be created and deleted
+through an external account, and an upload from a pull request has to be
+confirmed to work with trusted publishing. Artifacts need none of that. If
+artifact retention ever becomes the limiting factor, revisit this with the
+measured numbers.
+
 ### 5. Separate bootstrap audit from the daily pipeline
 
-Dependencies: phase 4.
+Dependencies: phase 1. It was listed after phase 4 so that the audit covers a
+pipeline that already prunes, but nothing in it needs pruning. It can land
+before phase 3 and should: the selfhost stage repeats the result generation
+byte for byte and costs 89 minutes in every run that builds the closure, on
+the request and again on `main`. Until phase 4 reuses results, every pull
+request that changes the closure or a global input still pays both builds.
 
 - Add `bootstrap.yml`: the full seed-to-selfhost build and an unpruned
   self-iteration of the closure, triggered on schedule, manually, and when the
