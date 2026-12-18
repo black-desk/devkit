@@ -169,8 +169,11 @@ Dependencies: phase 1, so that validating a changed closure is cheap, and the
 measurement below.
 
 The phase lands in two steps, each one pull request with a complete rebuild:
-first `clang-minimal`, which alone takes `libxml2` out of the closure; then
-`cmake-minimal` with the rewritten `bootstrap-order.json`. The measured
+first `clang-minimal` and the recipes that build with it; then
+`cmake-minimal` with the rewritten `bootstrap-order.json`. The first step
+changes the tool the closure builds with and shrinks nothing yet: `clang`
+stays a member and `libxml2` is still hosted by `libarchive`, which the
+full `cmake` needs. The closure shrinks in the second step. The measured
 estimates from phase 1 go into the first, since it changes the scripts
 anyway.
 
