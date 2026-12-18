@@ -178,15 +178,32 @@ the first, since it changes the scripts anyway.
 
 #### Status (2026-12-18)
 
-The first step is implemented and waits for its first complete build:
-`clang-minimal` builds from the shared `clang/build.sh` with
-`DEVKIT_LLVM_PROFILE=minimal`, sits before `clang` in `bootstrap-order.json`,
-and the 35 build scripts of the closure take their compiler from
-`DEVKIT_TOOLCHAIN`. Recipe build requirements name `clang-minimal`; their
-installed tests still compile with the published `clang`, which stays a member
-of the closure. The estimates are the measured durations of pull request #48 and
-of the experiment, rounded up. This step shrinks nothing: `libxml2` is still
-hosted by `libarchive` for the full `cmake`.
+Both steps are implemented and wait for their first complete build.
+
+- `clang-minimal` builds from the shared `clang/build.sh` with
+  `DEVKIT_LLVM_PROFILE=minimal`; `cmake-minimal` from the shared
+  `cmake/build.sh` with `DEVKIT_CMAKE_PROFILE=minimal`. Every recipe builds with
+  them: build scripts take the compiler from `DEVKIT_TOOLCHAIN`, the compiler
+  configuration from `DEVKIT_CLANG_CFG` and `cmake` from the front of `PATH`.
+- The closure is `sysroot`, `llvm-libgcc`, `libcxx`, `gnuconfig`, `make`,
+  `pkgconf`, `zlib`, `ninja`, `clang-minimal`, `cmake-minimal`, `perl` and
+  `libxcrypt`, twelve recipes instead of 39. `clang` and `cmake` are ordinary
+  packages now.
+- Two deviations from the expected list above. `perl` and `libxcrypt` stay:
+  libxcrypt's `configure` runs two Perl scripts and Perl hosts libxcrypt, a
+  cycle that only a generation can resolve. `zstd` leaves: it was hosted by
+  `clang` for compressed debug sections, which no recipe needs from a build
+  tool, so `clang-minimal` is built without it.
+- The stage checks cover the closure only: `check-result.sh` solves and installs
+  the twelve packages and runs the compiler-policy probes against
+  `clang-minimal`.
+- The planner no longer lets test requirements order builds. With `clang` and
+  `cmake` outside the generation, their consumers' tests would otherwise form
+  cycles with them.
+- The estimates are the measured durations of pull request #48 and of the
+  experiment, rounded up.
+- The dependency levels grow from nine to eleven: `clang` and `cmake` are
+  ordinary packages now, and `curl` sits between them.
 
 #### Before phase 2
 
@@ -258,8 +275,8 @@ hosted by `libarchive` for the full `cmake`.
   rest become ordinary recipes.
 - Record the libexec exception in the minimal recipes' READMEs and in
   `docs/development-layout.md`; teach `check-package.py` the exception.
-- Resolve the "Historical CMake bootstrap patch" finding in
-  `docs/recipe-review.md`: `cmake-minimal` is the supported bootstrap path.
+- The "Historical CMake bootstrap patch" finding is resolved: the patch exists
+  for `./bootstrap`, and `cmake-minimal` is the supported bootstrap path.
 
 The closure shrinks by removing dependencies from the build tools, not by
 disabling features users receive. If a variant turns out to need a permanent

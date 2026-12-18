@@ -4,15 +4,19 @@ set -euxo pipefail
 : "${SYSROOT_TRIPLET:?rattler-build must provide sysroot_triplet}"
 SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
 
-# The bootstrap closure builds with clang-minimal, a content package under
-# libexec; only the seed installs its compiler into bin/.
+# The bootstrap closure builds with clang-minimal and cmake-minimal, content
+# packages under libexec; only the seed installs them into bin/.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/bin"
   DEVKIT_CLANG_CFG="${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+  DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/bin"
 else
   DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/lib/devkit/libexec/clang-minimal/bin"
   DEVKIT_CLANG_CFG="${DEVKIT_TOOLCHAIN}/../share/devkit/clang.cfg"
+  DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/lib/devkit/libexec/cmake-minimal/bin"
 fi
+export PATH="${DEVKIT_TOOLCHAIN}:${DEVKIT_CMAKE_BIN}:${BUILD_PREFIX}/bin:${PATH}"
+test "$(command -v cmake)" = "${DEVKIT_CMAKE_BIN}/cmake"
 test -d "${SYSROOT}"
 
 export CC="${DEVKIT_TOOLCHAIN}/clang"

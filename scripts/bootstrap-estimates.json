@@ -2,41 +2,34 @@
   "schema": 1,
   "margin": 1.25,
   "default_minutes": {
-    "dirty": 4,
-    "result": 5,
-    "selfhost": 6
+    "dirty": 3,
+    "result": 3,
+    "selfhost": 4
   },
   "recipes": {
     "dirty": {
-      "clang": 75,
       "clang-minimal": 60,
-      "cmake": 8,
-      "gettext": 6,
-      "openssl": 4,
-      "perl": 3,
-      "icu": 3,
+      "ninja": 2,
+      "zlib": 1,
       "libcxx": 3,
-      "llvm-libgcc": 3
+      "llvm-libgcc": 3,
+      "perl": 4
     },
     "result": {
-      "clang": 80,
       "clang-minimal": 60,
-      "cmake": 10,
-      "gettext": 6,
-      "openssl": 5,
-      "icu": 4,
-      "perl": 3,
-      "libcxx": 3
+      "ninja": 2,
+      "zlib": 1,
+      "libcxx": 3,
+      "llvm-libgcc": 3,
+      "perl": 4
     },
     "selfhost": {
-      "clang": 75,
       "clang-minimal": 60,
-      "cmake": 6,
-      "openssl": 10,
-      "zstd": 15,
-      "gettext": 8,
-      "perl": 2,
-      "icu": 2
+      "ninja": 2,
+      "zlib": 1,
+      "libcxx": 3,
+      "llvm-libgcc": 3,
+      "perl": 4
     }
   }
 }

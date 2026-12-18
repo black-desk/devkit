@@ -6,7 +6,8 @@ with three deliberate differences:
 
 - X86 is the only target. No recipe cross-compiles; the other backends serve
   only the published `clang`.
-- No libxml2. LLVM needs it for Windows manifests only.
+- No libxml2 and no zstd. LLVM needs the first for Windows manifests only and
+  the second for compressed debug sections in its own tools.
 - No compiler-rt runtimes. They belong to the published compiler and are never
   needed from a build tool.
 

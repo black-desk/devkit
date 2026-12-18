@@ -114,7 +114,7 @@ providers resolve from the public channel.
 - One job per level, chained with `needs`. A level runs only after the previous
   level reported `complete`, so a failed or skipped level blocks every later
   level and no recipe resolves against a provider that this run failed to
-  rebuild. packages.yml chains nine level jobs; the plan job fails a deeper
+  rebuild. packages.yml chains eleven level jobs; the plan job fails a deeper
   graph instead of dropping levels.
 - `scripts/ordinary.sh level N` builds the level with
   `scripts/build-package.sh`, which is the single place that calls

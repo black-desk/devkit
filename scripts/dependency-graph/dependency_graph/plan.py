@@ -78,7 +78,7 @@ def ordinary_levels(
         if name in selected and name not in bootstrap
     }
     providers: dict[str, set[str]] = {recipe: set() for recipe in recipes}
-    for edge in graph.edges:
+    for edge in graph.scheduling_edges:
         if edge.provider not in selected or edge.consumer not in selected:
             continue
         provider = graph.nodes[edge.provider].output.recipe

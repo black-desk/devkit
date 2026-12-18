@@ -63,8 +63,8 @@ jobs:
       - name: Check ordinary level slots
         run: |
           levels=$(jq '.ordinary_levels | length' "$PLAN_FILE")
-          if ((levels > 9)); then
-            echo "error: plan has $levels ordinary levels, packages.yml chains 9" >&2
+          if ((levels > 11)); then
+            echo "error: plan has $levels ordinary levels, packages.yml chains 11" >&2
             exit 1
           fi
           echo "Ordinary dependency levels: $levels" >> "$GITHUB_STEP_SUMMARY"
@@ -418,12 +418,50 @@ jobs:
       artifact-name: ordinary-level-8
       archive-dir: ordinary
 
+  ordinary-level-9:
+    name: Build level 9
+    needs: [plan, smoke, ordinary-level-8]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-8.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 9
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-9
+      archive-dir: ordinary
+
+  ordinary-level-10:
+    name: Build level 10
+    needs: [plan, smoke, ordinary-level-9]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-9.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 10
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-10
+      archive-dir: ordinary
+
   # Merges the level artifacts into one ordinary channel and seals it. The
   # seal checks that every selected recipe has an archive, so a level that did
   # not run cannot publish a partial channel.
   ordinary:
     name: Assemble
-    needs: [plan, smoke, ordinary-level-8]
+    needs: [plan, smoke, ordinary-level-10]
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&

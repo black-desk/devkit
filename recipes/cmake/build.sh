@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+# One script for two packages: "full" is the published cmake; "minimal" is
+# cmake-minimal, the build tool of the bootstrap closure (see
+# docs/maintenance-plan.md, phase 2). It is built with the upstream
+# ./bootstrap and bundled third-party libraries, so it needs nothing but
+# make and clang-minimal, and installs under libexec off the public PATH.
+PROFILE="${DEVKIT_CMAKE_PROFILE:-full}"
+
 # Bootstrap skips suites in dirty/result; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
   0 | 1) ;;
@@ -13,15 +20,19 @@ esac
 : "${PREFIX:?}"
 export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}/sysroot"
 
-# The bootstrap closure builds with clang-minimal, a content package under
-# libexec; only the seed installs its compiler into bin/.
+# The bootstrap closure builds with clang-minimal and cmake-minimal, content
+# packages under libexec; only the seed installs them into bin/.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/bin"
   DEVKIT_CLANG_CFG="${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+  DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/bin"
 else
   DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/lib/devkit/libexec/clang-minimal/bin"
   DEVKIT_CLANG_CFG="${DEVKIT_TOOLCHAIN}/../share/devkit/clang.cfg"
+  DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/lib/devkit/libexec/cmake-minimal/bin"
 fi
+export PATH="${DEVKIT_TOOLCHAIN}:${DEVKIT_CMAKE_BIN}:${BUILD_PREFIX}/bin:${PATH}"
+test "$(command -v cmake)" = "${DEVKIT_CMAKE_BIN}/cmake"
 export CC="${DEVKIT_TOOLCHAIN}/clang"
 export CXX="${DEVKIT_TOOLCHAIN}/clang++"
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
@@ -40,7 +51,6 @@ export OBJCOPY="${DEVKIT_TOOLCHAIN}/llvm-objcopy"
 export OBJDUMP="${DEVKIT_TOOLCHAIN}/llvm-objdump"
 export READELF="${DEVKIT_TOOLCHAIN}/llvm-readelf"
 export LD="${DEVKIT_TOOLCHAIN}/ld.lld"
-export PATH="${DEVKIT_TOOLCHAIN}:${BUILD_PREFIX}/bin:${PATH}"
 export CFLAGS="${DEVKIT_FLAGS} -O2 -fPIC"
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   export CXXFLAGS="${CFLAGS} --start-no-unused-arguments -stdlib=libc++ -nostdinc++ -isystem ${PREFIX}/lib/devkit/include/libcxx-23.1.3/c++/v1 --end-no-unused-arguments"
@@ -54,6 +64,27 @@ export CPPFLAGS="${DEVKIT_FLAGS}"
 export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${DEVKIT_TOOLCHAIN}/ld.lld -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 test -d "${SYSROOT}"
 test -x "${CC}"
+
+if [[ "${PROFILE}" == minimal ]]; then
+  INSTALL="${PREFIX}/lib/devkit/libexec/cmake-minimal"
+  # Everything below INSTALL keeps the upstream layout: bin and
+  # share/cmake-${CMAKE_VERSION%.*}. Arguments after "--" configure the
+  # second build, the one that produces the installed binaries.
+  ./bootstrap --parallel="${CPU_COUNT}" --no-system-libs --no-qt-gui \
+    --no-debugger --prefix="${INSTALL}" -- \
+    "-DCMAKE_INSTALL_PREFIX=${INSTALL}" -DBUILD_TESTING=OFF
+  make -j"${CPU_COUNT}"
+  make install
+  # The bootstrap Makefile writes LDFLAGS verbatim, so "$ORIGIN" would be
+  # expanded by make. Set the relocatable RUNPATH after installation.
+  for tool in cmake ctest cpack; do
+    patchelf --set-rpath '$ORIGIN/../../../lib' "${INSTALL}/bin/${tool}"
+    "${STRIP}" --strip-unneeded "${INSTALL}/bin/${tool}"
+  done
+  test ! -e "${INSTALL}/bin/ccmake"
+  exit 0
+fi
+
 # ncurses form.h includes <ncurses/curses.h>, while CMake also includes
 # <form.h>; retain both the isolated root and its ncurses subdirectory.
 export CFLAGS="${CFLAGS} -isystem ${PREFIX}/lib/devkit/include/ncurses-6.6"

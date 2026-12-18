@@ -45,12 +45,6 @@ to use `CPU_COUNT`. Review these independently: removing a compilation limit can
 change peak memory, and LLVM's link pool is not a limit on all compilation. No
 concurrency setting is changed by this review.
 
-## Historical CMake bootstrap patch
-
-Decide whether to remove the unused patch or support its alternate bootstrap
-path; the current behavior and rationale are recorded
-[beside the CMake recipe](../recipes/cmake/README.md#historical-bootstrap-patch).
-
 ## Config-helper override consistency
 
 The installed libxml2 helper has hidden, relocatable default paths, but its

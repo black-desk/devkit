@@ -27,6 +27,14 @@ Bootstrap validation must cover the complete seed-free build and runtime
 dependency closure. Building an ordered list of tools or passing focused package
 tests does not establish a self-hosting fixed point.
 
+The closure is small because its build tools are content packages:
+`clang-minimal` and `cmake-minimal` are the same upstream sources as `clang` and
+`cmake`, built for this one job and installed under
+`lib/devkit/libexec/<name>/`, off the public PATH. Every recipe builds with
+them. The published `clang` and `cmake` are ordinary packages with every feature
+enabled; they are built with the closure's tools and are not part of the fixed
+point themselves.
+
 ## Design goals
 
 - Keep the bootstrap fixed-point explicit and auditable.
@@ -101,7 +109,9 @@ cannot hide an affected consumer. Scheduling uses only current edges. Selecting
 an output selects all sibling outputs in its recipe; recipes are then sorted as
 atomic build units. The explicit bootstrap generation is one unit, internally
 ordered by `bootstrap-order.json`. Cycles outside that unit and bootstrap
-dependencies on ordinary recipes are rejected.
+dependencies on ordinary recipes are rejected. Test requirements do not order
+builds: a package's tests run against the complete channel after every build, so
+a package may be tested with one of its own consumers.
 
 The existing explicit-root and audit commands remain available:
 

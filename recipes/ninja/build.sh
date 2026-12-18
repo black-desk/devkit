@@ -13,15 +13,19 @@ esac
 : "${PREFIX:?}"
 export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}/sysroot"
 
-# The bootstrap closure builds with clang-minimal, a content package under
-# libexec; only the seed installs its compiler into bin/.
+# The bootstrap closure builds with clang-minimal and cmake-minimal, content
+# packages under libexec; only the seed installs them into bin/.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/bin"
   DEVKIT_CLANG_CFG="${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+  DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/bin"
 else
   DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/lib/devkit/libexec/clang-minimal/bin"
   DEVKIT_CLANG_CFG="${DEVKIT_TOOLCHAIN}/../share/devkit/clang.cfg"
+  DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/lib/devkit/libexec/cmake-minimal/bin"
 fi
+export PATH="${DEVKIT_TOOLCHAIN}:${DEVKIT_CMAKE_BIN}:${BUILD_PREFIX}/bin:${PATH}"
+test "$(command -v cmake)" = "${DEVKIT_CMAKE_BIN}/cmake"
 export CC="${DEVKIT_TOOLCHAIN}/clang"
 export CXX="${DEVKIT_TOOLCHAIN}/clang++"
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
@@ -40,7 +44,6 @@ export OBJCOPY="${DEVKIT_TOOLCHAIN}/llvm-objcopy"
 export OBJDUMP="${DEVKIT_TOOLCHAIN}/llvm-objdump"
 export READELF="${DEVKIT_TOOLCHAIN}/llvm-readelf"
 export LD="${DEVKIT_TOOLCHAIN}/ld.lld"
-export PATH="${DEVKIT_TOOLCHAIN}:${BUILD_PREFIX}/bin:${PATH}"
 export CFLAGS="${DEVKIT_FLAGS} -O2 -fPIC"
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   export CXXFLAGS="${CFLAGS} --start-no-unused-arguments -stdlib=libc++ -nostdinc++ -isystem ${PREFIX}/lib/devkit/include/libcxx-23.1.3/c++/v1 --end-no-unused-arguments"

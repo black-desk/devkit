@@ -30,6 +30,7 @@ DEFAULT_VARIANT_RECIPES = frozenset(
         "llvm-libgcc",
         "libcxx",
         "clang-minimal",
+        "cmake-minimal",
         "ninja",
         "perl",
         "pkgconf",

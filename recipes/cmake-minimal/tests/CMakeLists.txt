@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+project(devkit_cmake_minimal LANGUAGES C CXX)
+add_executable(probe main.cpp)
+enable_testing()
+add_test(NAME probe COMMAND probe)

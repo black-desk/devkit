@@ -402,6 +402,24 @@ class PlanTests(unittest.TestCase):
                 set(),
             )
 
+    def test_test_requirements_do_not_order_builds(self):
+        # Installed tests run against the complete channel, so a package may
+        # be tested with a consumer that it itself builds.
+        library = output("library", requirements={"test": ["app"]})
+        app = output("app", requirements={"build": ["library"]})
+        graph = build_graph([library, app])
+        report = calculate_plan(graph, graph, set(), True, [])
+        self.assertEqual(report["ordinary_levels"], [["library"], ["app"]])
+        with self.assertRaisesRegex(RenderError, "cycle"):
+            # A real build cycle is still rejected.
+            calculate_plan(
+                build_graph([app, replace(library, requirements={"build": ["app"]})]),
+                build_graph([app, replace(library, requirements={"build": ["app"]})]),
+                set(),
+                True,
+                [],
+            )
+
     def test_global_change_checks_every_package(self):
         a = output("a")
         b = output("b")

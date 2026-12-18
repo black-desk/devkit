@@ -7,7 +7,8 @@ set -euo pipefail
 # stage driver and the ordinary build use the same definition. Package tests
 # (tests: sections) are always skipped here and run later against a complete
 # channel with "rattler-build test". Source build-tree tests stay with the
-# build and honor DEVKIT_RUN_TESTS.
+# build and honor DEVKIT_RUN_TESTS: the bootstrap stages set it explicitly,
+# ordinary builds leave it unset so that recipes keep their own default.
 
 ROOT="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -51,7 +52,7 @@ python3 "$ROOT/scripts/clean-build-outputs.py" "$OUTPUT_DIR"
 
 variant_args=()
 [[ -z "$VARIANT_CONFIG" ]] || variant_args=(--variant-config "$VARIANT_CONFIG")
-DEVKIT_RUN_TESTS="${DEVKIT_RUN_TESTS:-0}" "$RBT" build \
+"${RBT}" build \
   --recipe "$ROOT/recipes/$RECIPE/recipe.yaml" \
   --target-platform linux-64 \
   --no-config \

@@ -19,10 +19,13 @@ newly linked cmake/ctest to miss their input libraries before installation.
 `CMAKE_BUILD_WITH_INSTALL_RPATH=OFF` keeps build and installation paths
 separate; the native installer still writes relative RUNPATH.
 
-## Historical bootstrap patch
+## Two packages from one script
 
-The retained `bootstrap-exclude-ghs-generator.patch` only affects
-`CMAKE_BOOTSTRAP`, while this recipe configures with previous-stage CMake. It
-guards a generator include during that alternate bootstrap path and does not
-affect the normal recipe build. Whether to remove it or explicitly support the
-alternate path remains unresolved.
+`build.sh` builds this package and `cmake-minimal` (see
+`../cmake-minimal/README.md`). `DEVKIT_CMAKE_PROFILE` selects between the
+configured build with channel libraries and the upstream `./bootstrap` build
+with bundled libraries. Sources and patches are shared.
+
+`bootstrap-exclude-ghs-generator.patch` exists for the bootstrap build: the
+Green Hills generator include does not compile when `CMAKE_BOOTSTRAP` is
+defined. It does not affect this package, which configures with `cmake-minimal`.

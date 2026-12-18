@@ -160,7 +160,7 @@ publish() {
 recipe_variant() {
   local recipe="$1" stage_variant="$2"
   case "$recipe" in
-    sysroot | llvm-libgcc | libcxx | clang-minimal | clang | make | libxcrypt | perl | pkgconf | openssl | ninja | cmake | libuv | rhash | c-ares | keyutils | libev | libedit | bzip2 | zlib | zstd | ncurses | libiconv | liblzma | icu | gettext | krb5 | libssh2 | libnghttp2 | curl | expat | lzo | lz4-c | libarchive | jsoncpp | cppdap | libpsl | libxml2)
+    sysroot | llvm-libgcc | libcxx | clang-minimal | cmake-minimal | clang | make | libxcrypt | perl | pkgconf | openssl | ninja | cmake | libuv | rhash | c-ares | keyutils | libev | libedit | bzip2 | zlib | zstd | ncurses | libiconv | liblzma | icu | gettext | krb5 | libssh2 | libnghttp2 | curl | expat | lzo | lz4-c | libarchive | jsoncpp | cppdap | libpsl | libxml2)
       printf '%s\n' "$stage_variant"
       ;;
     *)

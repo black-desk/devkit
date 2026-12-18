@@ -10,15 +10,19 @@ PROFILE="${DEVKIT_LLVM_PROFILE:-full}"
 : "${SYSROOT_TRIPLET:?}"
 SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
 
-# The bootstrap closure builds with clang-minimal, a content package under
-# libexec; only the seed installs its compiler into bin/.
+# The bootstrap closure builds with clang-minimal and cmake-minimal, content
+# packages under libexec; only the seed installs them into bin/.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/bin"
   DEVKIT_CLANG_CFG="${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+  DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/bin"
 else
   DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/lib/devkit/libexec/clang-minimal/bin"
   DEVKIT_CLANG_CFG="${DEVKIT_TOOLCHAIN}/../share/devkit/clang.cfg"
+  DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/lib/devkit/libexec/cmake-minimal/bin"
 fi
+export PATH="${DEVKIT_TOOLCHAIN}:${DEVKIT_CMAKE_BIN}:${BUILD_PREFIX}/bin:${PATH}"
+test "$(command -v cmake)" = "${DEVKIT_CMAKE_BIN}/cmake"
 if [[ "${PROFILE}" == minimal ]]; then
   INSTALL="${PREFIX}/lib/devkit/libexec/clang-minimal"
   TARGETS=X86
@@ -73,8 +77,10 @@ if [[ "${PROFILE}" == minimal ]]; then
     -DLLVM_LIBDIR_SUFFIX=
     '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../../../lib'
   )
-  # LLVM uses libxml2 for Windows manifests only; nothing on Linux needs it.
-  dependency_args=(-DLLVM_ENABLE_LIBXML2=OFF)
+  # LLVM uses libxml2 for Windows manifests only, and zstd only for
+  # compressed debug sections in its own tools. No recipe in the closure
+  # needs either from a build tool, so neither stays a dependency of it.
+  dependency_args=(-DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_ZSTD=OFF)
 fi
 cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
   -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
