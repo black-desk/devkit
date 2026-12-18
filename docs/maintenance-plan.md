@@ -168,6 +168,12 @@ for the resulting behavior.
 Dependencies: phase 1, so that validating a changed closure is cheap, and the
 measurement below.
 
+The phase lands in two steps, each one pull request with a complete rebuild:
+first `clang-minimal`, which alone takes `libxml2` out of the closure; then
+`cmake-minimal` with the rewritten `bootstrap-order.json`. The measured
+estimates from phase 1 go into the first, since it changes the scripts
+anyway.
+
 #### Before phase 2
 
 - The first per-recipe, per-stage durations come from pull request #48
@@ -313,9 +319,12 @@ publishes nothing outside the repository:
   retention, is the same fallback and not an error.
 - Which packages are taken follows the pruning rule: a package whose
   fingerprint matches is taken, tested and published; every other package is
-  rebuilt, compared and published as usual. Until phase 4 the selfhost
-  channel alone is reusable, through the existing input-hash check, and
-  saves the three stages.
+  rebuilt, compared and published as usual.
+- Until this lands, a merge rebuilds everything. That is accepted for now:
+  it costs about five hours per merge of a change to the closure or to a
+  global input and needs nobody's attention. The selfhost channel alone
+  could be reused earlier through its existing input-hash check; it was
+  left with the rest so that there is one reuse rule.
 - The published binary then comes from the pull request's run rather than
   from a build of the merge commit. Record this in the README. The tree
   condition is what makes it acceptable: the workflow and scripts that built
@@ -331,12 +340,21 @@ measured numbers.
 
 ### 5. Separate bootstrap audit from the daily pipeline
 
-Dependencies: phase 1. It was listed after phase 4 so that the audit covers a
-pipeline that already prunes, but nothing in it needs pruning. It can land
-before phase 3 and should: the selfhost stage repeats the result generation
-byte for byte and costs 89 minutes in every run that builds the closure, on
-the request and again on `main`. Until phase 4 reuses results, every pull
-request that changes the closure or a global input still pays both builds.
+Dependencies: phase 4. The pull-request path that this phase leaves behind
+is an affected build with pruning; without it every closure change still
+selects the complete generation.
+
+Not moved earlier, although the selfhost stage costs 89 minutes in every run
+that builds the closure: a closure built in one generation with the
+published toolchain cannot cover every change. `clang` pins its build
+dependency to its own version and hosts the matching `libcxx`, so a toolchain
+version bump, a new member or a changed build method needs the staged path
+from the seed. Deciding per package whether the published channel suffices
+is planner work that belongs with the selection rules of phase 4. Dropping
+only the selfhost stage would save the 89 minutes and keep the staged path,
+at the price of publishing the result generation without the per-request
+proof that it rebuilds itself; it was left undone to keep one bootstrap
+policy until the audit exists.
 
 - Add `bootstrap.yml`: the full seed-to-selfhost build and an unpruned
   self-iteration of the closure, triggered on schedule, manually, and when the
