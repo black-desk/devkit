@@ -22,10 +22,12 @@ cases apart.
 
 `./bootstrap` produces `cmake`, `ctest` and `cpack` without the curses frontend,
 the debugger and the external archive and network backends. Its libraries are
-bundled, so no channel package is needed at run time. The tests compile one
-project with the `Unix Makefiles` and `Ninja` generators and check in reverse
-that nothing is on the public PATH and that no shipped ELF needs a channel
-library.
+bundled, so no channel package is needed at run time. OpenSSL is disabled in
+the bundled curl and libarchive: the build tool needs no TLS, and the configure
+would otherwise adopt a host OpenSSL and link it into the installed binaries.
+The tests compile one project with the `Unix Makefiles` and `Ninja` generators
+and check in reverse that nothing is on the public PATH and that no shipped ELF
+needs a channel library.
 
 The bootstrap Makefile writes `LDFLAGS` verbatim, where make would expand
 `$ORIGIN`. The relocatable RUNPATH is therefore set with `patchelf` after the

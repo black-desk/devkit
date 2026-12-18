@@ -79,9 +79,16 @@ if [[ "${PROFILE}" == minimal ]]; then
   # Everything below INSTALL keeps the upstream layout: bin and
   # share/cmake-${CMAKE_VERSION%.*}. Arguments after "--" configure the
   # second build, the one that produces the installed binaries.
+  # OpenSSL is disabled in both bundled libraries. The package is only a
+  # build tool and must not need libcrypto, and the upstream configure
+  # leaks the host library into CMAKE_REQUIRED_LIBRARIES when it finds
+  # OpenSSL: every try_compile after Utilities/cmlibarchive's OpenSSL
+  # block then links against it and fails against our glibc 2.28 sysroot
+  # (the check state is pushed after the leak and popped back to it).
   ./bootstrap --parallel="${CPU_COUNT}" --no-system-libs --no-qt-gui \
     --no-debugger --prefix="${INSTALL}" -- \
-    "-DCMAKE_INSTALL_PREFIX=${INSTALL}" -DBUILD_TESTING=OFF
+    "-DCMAKE_INSTALL_PREFIX=${INSTALL}" -DBUILD_TESTING=OFF \
+    -DCMAKE_USE_OPENSSL=OFF -DENABLE_OPENSSL=OFF
   make -j"${CPU_COUNT}"
   make install
   # The bootstrap Makefile writes LDFLAGS verbatim, so "$ORIGIN" would be
