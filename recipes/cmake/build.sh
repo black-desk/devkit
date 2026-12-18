@@ -71,6 +71,11 @@ test -x "${CC}"
 
 if [[ "${PROFILE}" == minimal ]]; then
   INSTALL="${PREFIX}/lib/devkit/libexec/cmake-minimal"
+  # The bootstrap compiles and runs test programs, and its CMake then
+  # configures the real build. Both have to find the host libraries before
+  # anything is installed, so the build tree gets an absolute RUNPATH;
+  # patchelf replaces it after the installation.
+  export LDFLAGS="${LDFLAGS} -pthread -lgcc_s -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
   # Everything below INSTALL keeps the upstream layout: bin and
   # share/cmake-${CMAKE_VERSION%.*}. Arguments after "--" configure the
   # second build, the one that produces the installed binaries.
