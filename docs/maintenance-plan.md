@@ -186,20 +186,24 @@ measurement below.
 - `zstd` and `zlib` stay in the closure because `clang` hosts them, so their
   test time is not part of the saving.
 - `clang` is 169 of the 285 build minutes. Shrinking the rest of the closure
-  cannot touch that share. Two things can: `clang-minimal`, whose cost is the
-  open measurement, and dropping the selfhost stage from the daily pipeline
-  in phase 5, which removes one clang build of about 42 to 72 minutes.
-- Measure `clang-minimal` before committing to its shape. A local dry run of
-  its configuration counts 3626 compile steps against 4618 for the current
-  all-targets build and 301 links against 402; the removed steps are the
-  eighteen other backends and are lighter than average, so the time saved is
-  below 21 percent until a run says otherwise. `CLANG_ENABLE_STATIC_ANALYZER`
-  changes nothing because Sema needs the library. `LLVM_BUILD_TOOLS=OFF` is
-  not an option: it also drops `llvm-ar`, `llvm-nm` and the other tools the
-  closure builds with.
-- A branch experiment (`exp/clang-minimal`) builds the current recipe and an
-  X86-only copy without libxml2 on one runner and records both durations.
-  Replace the step count with its result.
+  cannot touch that share; `clang-minimal` and the audit split in phase 5
+  are what can.
+- `clang-minimal` was measured on one runner (run 50204640427, four cores):
+  the unchanged `clang` recipe took 68.7 minutes and an X86-only copy
+  without libxml2 took 52.6, a saving of 16 minutes or 24 percent per
+  stage, 48 over three stages. That matches a local dry run of the
+  configuration, which counts 3626 compile steps against 4618 and 301
+  links against 402: the eighteen removed backends are lighter than
+  average. One run only, and clang has varied between 42 and 72 minutes
+  between runs, so treat the difference, not the totals, as the result.
+- Two options do not help. `CLANG_ENABLE_STATIC_ANALYZER=OFF` changes
+  nothing because Sema needs the library. `LLVM_BUILD_TOOLS=OFF` also drops
+  `llvm-ar`, `llvm-nm` and the other tools the closure builds with.
+- With the minimal compiler the closure saves about 40 minutes per stage
+  against the current 86 to 110: 16 from `clang-minimal` and 20 to 26 from
+  the removed recipes. `clang-minimal` remains the largest single package
+  in the closure at 53 minutes; the selfhost stage removed by phase 5 is
+  the larger saving per run.
 - Decide from the two effects together. If the sum of the second effect is
   small but the first stands, the phase is still worth doing; phase 3 then
   starts on the smaller closure either way.
