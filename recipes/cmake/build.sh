@@ -32,7 +32,11 @@ else
   DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/lib/devkit/libexec/cmake-minimal/bin"
 fi
 export PATH="${DEVKIT_TOOLCHAIN}:${DEVKIT_CMAKE_BIN}:${BUILD_PREFIX}/bin:${PATH}"
-test "$(command -v cmake)" = "${DEVKIT_CMAKE_BIN}/cmake"
+# The full package configures with the build tool of the closure. The
+# bootstrap build needs no CMake at all and does not depend on one.
+if [[ "${PROFILE}" != minimal ]]; then
+  test "$(command -v cmake)" = "${DEVKIT_CMAKE_BIN}/cmake"
+fi
 export CC="${DEVKIT_TOOLCHAIN}/clang"
 export CXX="${DEVKIT_TOOLCHAIN}/clang++"
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
