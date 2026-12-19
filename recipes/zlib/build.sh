@@ -62,6 +62,13 @@ export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${DEVKIT_TOOLCHAIN}/ld.lld -L${PREFIX}
 test -d "${SYSROOT}"
 test -x "${CC}"
 
+coverage_args=()
+if [[ "${SYSROOT_TRIPLET}" != x86_64-conda-linux-gnu ]]; then
+  # clang-minimal ships no compiler-rt runtimes, so zlib's coverage test
+  # cannot link libclang_rt.profile.a. infcover still runs as a test.
+  coverage_args+=(-DZLIB_BUILD_COVERAGE=OFF)
+fi
+
 # Upstream CMake installs CONFIG exports as well as pkg-config metadata.
 # Keep build/test RUNPATH on runtime directories; install relative RUNPATH.
 cmake -S "${SRC_DIR}" -B "${SRC_DIR}/build" -G Ninja \
@@ -77,7 +84,8 @@ cmake -S "${SRC_DIR}" -B "${SRC_DIR}/build" -G Ninja \
   -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
-  -DZLIB_BUILD_SHARED=ON -DZLIB_BUILD_STATIC=ON -DZLIB_BUILD_TESTING=ON
+  -DZLIB_BUILD_SHARED=ON -DZLIB_BUILD_STATIC=ON -DZLIB_BUILD_TESTING=ON \
+  "${coverage_args[@]}"
 cmake --build "${SRC_DIR}/build" --parallel "${CPU_COUNT}"
 if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
   ctest --test-dir "${SRC_DIR}/build" --output-on-failure --parallel "${CPU_COUNT}"

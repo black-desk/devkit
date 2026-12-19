@@ -176,7 +176,7 @@ closure builds with and shrinks nothing yet: `clang` stays a member and
 closure shrinks in the second step. The measured estimates from phase 1 go into
 the first, since it changes the scripts anyway.
 
-#### Status (2026-12-18)
+#### Status (2026-12-19)
 
 Both steps are implemented and wait for their first complete build.
 
@@ -199,6 +199,11 @@ Both steps are implemented and wait for their first complete build.
   which needs glibc 2.34 symbols the sysroot does not have. The build now passes
   `-DCMAKE_USE_OPENSSL=OFF -DENABLE_OPENSSL=OFF`; the package's README records
   the reduction.
+- The result stage then found one more toolchain assumption: zlib's coverage
+  test links `-coverage`, which needs the compiler-rt profile runtime that
+  `clang-minimal` does not ship. zlib now builds `infcover` without
+  instrumentation for the minimal toolchain; the test still runs and only the
+  llvm-cov summary is dropped.
 - The stage checks cover the closure only: `check-result.sh` solves and installs
   the twelve packages and runs the compiler-policy probes against
   `clang-minimal`.
