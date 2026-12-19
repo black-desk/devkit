@@ -286,6 +286,12 @@ Both steps are implemented and wait for their first complete build.
   entry to resolve under the prefix or the sysroot, allowing `linux-vdso` and
   the loader. The `cmake-minimal` bootstrap picked up host OpenSSL this way; its
   own test would have caught it, but the build failed before the tests ran.
+- The first complete build failed on exactly this gap: `clang-minimal`'s
+  binaries carried `$ORIGIN:$ORIGIN/../../../lib` but kept `libLLVM` and
+  `libclang-cpp` in `$ORIGIN/../lib`, so `clang++` exited 127 in
+  `check-result.sh` after the channel was sealed. `check-package.py` accepted
+  the RUNPATH because both entries stay inside the prefix; it does not ask
+  whether a `NEEDED` entry resolves. The build now adds `$ORIGIN/../lib`.
 - Follow-ups from the first build, not applied yet: `LLVM_ENABLE_ZLIB=OFF` would
   remove `zlib` from the closure because no recipe uses compressed debug
   sections, and the 171 installed static libraries are unused by every recipe.

@@ -65,8 +65,9 @@ dependency_args=(
 )
 if [[ "${PROFILE}" == minimal ]]; then
   # The whole package lives under libexec/clang-minimal with the upstream
-  # layout below it. Binaries and libraries resolve zlib, zstd and libc++
-  # from the private libdir of the prefix, three levels up.
+  # layout below it. Binaries resolve the LLVM and Clang libraries from the
+  # package's own libdir one level up, and zlib, libc++ and libgcc from the
+  # private libdir of the prefix three levels up.
   layout_args=(
     "-DCMAKE_INSTALL_PREFIX=${INSTALL}"
     -DCMAKE_INSTALL_DATAROOTDIR=share
@@ -75,7 +76,7 @@ if [[ "${PROFILE}" == minimal ]]; then
     -DCMAKE_INSTALL_INCLUDEDIR=include
     -DCMAKE_INSTALL_PACKAGEDIR=lib/cmake
     -DLLVM_LIBDIR_SUFFIX=
-    '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../../../lib'
+    '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib:$ORIGIN/../../../lib'
   )
   # LLVM uses libxml2 for Windows manifests only, and zstd only for
   # compressed debug sections in its own tools. No recipe in the closure
