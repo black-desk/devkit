@@ -25,7 +25,7 @@ jq -e '.success == true' "$tmp/result.json" >/dev/null || {
 }
 # The bootstrap closure: the build tools under libexec, the runtime they
 # need, and the tools every recipe drives them with.
-expected_names=$'clang-minimal\ncmake-minimal\ngnuconfig\nlibcxx\nlibxcrypt\nlibzlib\nllvm-libgcc\nmake\nninja\nperl\npkgconf\nsysroot_linux-64\ntzdata\nzlib'
+expected_names=$'clang-minimal\ncmake-minimal\ngnuconfig\nlibcxx\nlibxcrypt\nllvm-libgcc\nmake\nninja\nperl\npkgconf\nsysroot_linux-64\ntzdata\nzlib'
 # Compare package sets with stable collation across developer/CI locales.
 expected_names="$(printf '%s\n' "$expected_names" | LC_ALL=C sort -u)"
 actual_names="$(jq -r '.actions.LINK[].name' "$tmp/result.json" | LC_ALL=C sort -u)"
