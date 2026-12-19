@@ -76,9 +76,11 @@ if [[ "${PROFILE}" == minimal ]]; then
   # anything is installed, so the build tree gets an absolute RUNPATH;
   # patchelf replaces it after the installation.
   export LDFLAGS="${LDFLAGS} -pthread -lgcc_s -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
-  # Everything below INSTALL keeps the upstream layout: bin and
-  # share/cmake-${CMAKE_VERSION%.*}. Arguments after "--" configure the
-  # second build, the one that produces the installed binaries.
+  # Everything below INSTALL keeps the upstream layout: bin,
+  # share/cmake-${CMAKE_VERSION%.*} and share/doc/cmake-${CMAKE_VERSION%.*}.
+  # The bootstrap's default docdir is doc/cmake-<version>, so it is set here.
+  # Arguments after "--" configure the second build, the one that produces the
+  # installed binaries.
   # OpenSSL is disabled in both bundled libraries. The package is only a
   # build tool and must not need libcrypto, and the upstream configure
   # leaks the host library into CMAKE_REQUIRED_LIBRARIES when it finds
@@ -86,7 +88,8 @@ if [[ "${PROFILE}" == minimal ]]; then
   # block then links against it and fails against our glibc 2.28 sysroot
   # (the check state is pushed after the leak and popped back to it).
   ./bootstrap --parallel="${CPU_COUNT}" --no-system-libs --no-qt-gui \
-    --no-debugger --prefix="${INSTALL}" -- \
+    --no-debugger --prefix="${INSTALL}" \
+    --docdir="share/doc/cmake-${CMAKE_VERSION%.*}" -- \
     "-DCMAKE_INSTALL_PREFIX=${INSTALL}" -DBUILD_TESTING=OFF \
     -DCMAKE_USE_OPENSSL=OFF -DENABLE_OPENSSL=OFF
   make -j"${CPU_COUNT}"

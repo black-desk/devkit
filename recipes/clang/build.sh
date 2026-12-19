@@ -82,6 +82,9 @@ if [[ "${PROFILE}" == minimal ]]; then
   # needs either from a build tool, so neither stays a dependency of it.
   dependency_args=(-DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_ZSTD=OFF)
 fi
+# The devkit flags already select libc++ and pass its headers explicitly.
+# LLVM_ENABLE_LIBCXX would append an unwrapped -stdlib=libc++ to
+# CMAKE_CXX_FLAGS, which the driver reports as unused on every C++ compile.
 cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
   -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
   -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
@@ -108,7 +111,7 @@ cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
   -DLLVM_BUILD_LLVM_DYLIB=ON \
   -DLLVM_LINK_LLVM_DYLIB=ON \
   -DLLVM_PARALLEL_LINK_JOBS=2 \
-  -DLLVM_ENABLE_LIBCXX=ON \
+  -DLLVM_ENABLE_LIBCXX=OFF \
   -DLLVM_INCLUDE_TESTS=OFF \
   -DLLVM_INCLUDE_BENCHMARKS=OFF \
   -DLLVM_INCLUDE_EXAMPLES=OFF \
