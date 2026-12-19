@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "margin": 1.25,
+  "default_minutes": {
+    "dirty": 3,
+    "result": 3,
+    "selfhost": 4
+  },
+  "recipes": {
+    "dirty": {
+      "clang-minimal": 60,
+      "ninja": 2,
+      "zlib": 1,
+      "libcxx": 3,
+      "llvm-libgcc": 3,
+      "perl": 4
+    },
+    "result": {
+      "clang-minimal": 60,
+      "ninja": 2,
+      "zlib": 1,
+      "libcxx": 3,
+      "llvm-libgcc": 3,
+      "perl": 4
+    },
+    "selfhost": {
+      "clang-minimal": 60,
+      "ninja": 2,
+      "zlib": 1,
+      "libcxx": 3,
+      "llvm-libgcc": 3,
+      "perl": 4
+    }
+  }
+}

@@ -4,6 +4,9 @@
 set -euo pipefail
 unset LD_LIBRARY_PATH LD_PRELOAD
 PREFIX="$(realpath "${1:?usage: check-clang-policy.sh INSTALL_PREFIX}")"
+# The compiler directory and its channel configuration. The stage check points
+# them at clang-minimal under libexec; the published clang uses the defaults.
+CC_DIR="${DEVKIT_CC_DIR:-${PREFIX}/bin}"
 PROBE_DIR="$(mktemp -d)"
 trap 'rm -rf -- "${PROBE_DIR}"' EXIT
 
@@ -24,7 +27,7 @@ int main() {
 CPP
 
 env -u LD_LIBRARY_PATH -u CPATH -u CPLUS_INCLUDE_PATH -u LIBRARY_PATH \
-  "${PREFIX}/bin/clang++" -std=c++20 -v "${PROBE_DIR}/probe.cpp" \
+  "${CC_DIR}/clang++" -std=c++20 -v "${PROBE_DIR}/probe.cpp" \
   -o "${PROBE_DIR}/probe" > "${PROBE_DIR}/compile.log" 2>&1
 cat "${PROBE_DIR}/compile.log"
 grep -F 'Selected GCC installation: /usr/' "${PROBE_DIR}/compile.log"
@@ -43,7 +46,7 @@ fi
 test "$(env -u LD_LIBRARY_PATH "${PROBE_DIR}/probe")" = host:1
 
 # The compiler process itself must use the packaged C++ implementation.
-compiler_dependencies="$(env -u LD_LIBRARY_PATH ldd "${PREFIX}/bin/clang")"
+compiler_dependencies="$(env -u LD_LIBRARY_PATH ldd "${CC_DIR}/clang")"
 printf '%s\n' "${compiler_dependencies}"
 grep -F 'libc++.so.1 =>' <<< "${compiler_dependencies}" | grep -F "${PREFIX}/"
 if grep -F 'libstdc++.so.6 =>' <<< "${compiler_dependencies}"; then

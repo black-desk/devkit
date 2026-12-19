@@ -1,0 +1,115 @@
+schema_version: 1
+
+context:
+  version: "23.1.3"
+
+package:
+  name: clang-minimal
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/llvm/llvm-project/releases/download/llvmorg-${{ version }}/llvm-project-${{ version }}.src.tar.xz
+    sha256: c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34
+  # Sources and the build script are shared with clang.
+  - path: ../clang/build.sh
+    target_directory: devkit-build
+  - path: ../clang/host.cfg
+    target_directory: devkit-build
+  - path: ../../scripts/packaging/check-package.py
+    target_directory: devkit-build
+
+build:
+  number: 2
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+    env:
+      DEVKIT_LLVM_PROFILE: minimal
+      SYSROOT_TRIPLET: ${{ sysroot_triplet }}
+
+# Seed builds use upstream LLVM tools; later stages rebuild this package with
+# itself. No libxml2 or zstd: LLVM needs the first for Windows manifests and
+# the second for compressed debug sections in its own tools.
+requirements:
+  build:
+    - if: sysroot_triplet == 'x86_64-conda-linux-gnu'
+      then:
+        - clang-23 ==23.1.3
+        - llvm-tools ==23.1.3
+        - lld ==23.1.2
+        - libgcc-devel_linux-64 ==16.2.0
+        - cmake ==3.31.8
+      else:
+        - clang-minimal ==23.1.3
+        - cmake-minimal ==3.31.8
+    - ninja ==1.13.2
+    - sysroot_linux-64 ==2.28
+  host:
+    - zlib ==1.3.2
+    - libcxx ==23.1.3
+    - llvm-libgcc ==23.1.3
+  run:
+    - zlib >=1.3.2,<1.4
+    - libcxx ==23.1.3
+    - llvm-libgcc ==23.1.3
+    - __glibc >=2.28
+
+tests:
+  - script:
+      - python3 devkit-build/check-package.py "${PREFIX}" --package clang-minimal
+    files:
+      source:
+        - devkit-build/check-package.py
+  - package_contents:
+      # Content package: upstream names below libexec, nothing on the public PATH.
+      files:
+        - lib/devkit/libexec/clang-minimal/bin/clang
+        - lib/devkit/libexec/clang-minimal/bin/clang++
+        - lib/devkit/libexec/clang-minimal/bin/clang.cfg
+        - lib/devkit/libexec/clang-minimal/bin/ld.lld
+        - lib/devkit/libexec/clang-minimal/bin/llvm-ar
+        - lib/devkit/libexec/clang-minimal/bin/llvm-ranlib
+        - lib/devkit/libexec/clang-minimal/bin/llvm-nm
+        - lib/devkit/libexec/clang-minimal/bin/llvm-objcopy
+        - lib/devkit/libexec/clang-minimal/bin/llvm-strip
+        - lib/devkit/libexec/clang-minimal/bin/llvm-readelf
+        - lib/devkit/libexec/clang-minimal/bin/llvm-objdump
+        - lib/devkit/libexec/clang-minimal/lib/libLLVM.so*
+        - lib/devkit/libexec/clang-minimal/lib/clang/23/lib/linux
+        - lib/devkit/libexec/clang-minimal/share/devkit/clang.cfg
+  # Reverse checks for what the minimal variant deliberately leaves out.
+  - script:
+      - MINIMAL="${PREFIX}/lib/devkit/libexec/clang-minimal"
+      - test ! -e "${PREFIX}/bin/clang"
+      - test ! -e "${PREFIX}/lib/devkit/share/devkit/clang.cfg"
+      - targets="$("${MINIMAL}/bin/clang" --print-targets | tail -n +2)"
+      - test "$(printf '%s\n' "${targets}" | wc -l)" = 1
+      - printf '%s\n' "${targets}" | grep -q 'x86_64-pc-linux-gnu'
+      - if find "${MINIMAL}" -type f \( -name '*.so*' -o -name clang -o -name ld.lld \) -exec readelf -d {} + | grep -q libxml2; then exit 1; fi
+  - script:
+      # Build recipes prepend the libexec bin directory themselves; the test
+      # does the same instead of installing an activation script.
+      - unset LD_LIBRARY_PATH LD_PRELOAD
+      - export PATH="${PREFIX}/lib/devkit/libexec/clang-minimal/bin:${PATH}"
+      - CFG="${PREFIX}/lib/devkit/libexec/clang-minimal/share/devkit/clang.cfg"
+      - clang --no-default-config --config="${CFG}" tests/probe.c -o probe-c
+      - clang++ --no-default-config --config="${CFG}" tests/probe.cpp -o probe-cxx
+      - ./probe-c
+      - ./probe-cxx
+      - "! readelf -d probe-c | grep -F libxml2"
+      - clang --version
+    files:
+      recipe:
+        - tests/probe.c
+        - tests/probe.cpp
+    requirements:
+      run:
+        - sysroot_linux-64 ==2.28
+about:
+  homepage: https://clang.llvm.org/
+  license: Apache-2.0 WITH LLVM-exception
+  license_file: llvm/LICENSE.TXT
+  summary: X86-only Clang and LLD under libexec, the compiler of the bootstrap closure
+  repository: https://github.com/llvm/llvm-project

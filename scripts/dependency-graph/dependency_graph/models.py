@@ -50,6 +50,16 @@ class DependencyGraph:
     nodes: dict[str, GraphNode] = field(default_factory=dict)
     edges: list[DependencyEdge] = field(default_factory=list)
 
+    @property
+    def scheduling_edges(self) -> list[DependencyEdge]:
+        """Edges that order builds.
+
+        A test requirement resolves against the complete channel after every
+        build, so it never orders one. Counting it would reject a package
+        whose tests use one of its own consumers.
+        """
+        return [edge for edge in self.edges if edge.kind != "test"]
+
 
 @dataclass(frozen=True)
 class RenderOptions:

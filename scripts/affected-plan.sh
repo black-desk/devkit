@@ -57,7 +57,8 @@ bash "$ROOT/scripts/dependency-graph/graph" plan --root "$ROOT" \
   --check --json "$BASE_SHA" >"$PLAN_FILE"
 
 jq --arg head "$HEAD_SHA" --arg base "$BASE_SHA" '
-  . + {
+  # The empty-selection report of the planner has no scheduling fields.
+  . + {ordinary_levels: (.ordinary_levels // [])} + {
     head_sha: $head,
     base_sha: $base,
     bootstrap_required: any(.selected[]; .bootstrap),
@@ -73,6 +74,9 @@ if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     printf 'bootstrap_required=%s\n' "$(jq -r '.bootstrap_required' "$PLAN_FILE")"
     printf 'ordinary_required=%s\n' "$(jq -r '.ordinary_recipes | length > 0' "$PLAN_FILE")"
     printf 'build_required=%s\n' "$(jq -r '.selected | length > 0' "$PLAN_FILE")"
+    # Compact JSON, one line per job output; the workflow reads them with fromJson.
+    printf 'ordinary_levels=%s\n' "$(jq -c '.ordinary_levels' "$PLAN_FILE")"
+    printf 'ordinary_recipes=%s\n' "$(jq -c '.ordinary_recipes' "$PLAN_FILE")"
   } >>"$GITHUB_OUTPUT"
 fi
 if [[ "$(jq '.selected | length' "$PLAN_FILE")" == 0 ]]; then

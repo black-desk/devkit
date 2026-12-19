@@ -1,0 +1,113 @@
+schema_version: 1
+
+context:
+  version: "3.31.8"
+
+package:
+  name: cmake-minimal
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/Kitware/CMake/releases/download/v${{ version }}/cmake-${{ version }}.tar.gz
+    sha256: e3cde3ca83dc2d3212105326b8f1b565116be808394384007e7ef1c253af6caa
+    # Sources and patches are shared with cmake. The Green Hills guard is
+    # what makes the upstream bootstrap compile.
+    patches:
+      - ../cmake/patches/bootstrap-exclude-ghs-generator.patch
+      - ../cmake/patches/curl-long-proxy-type.patch
+  - path: ../cmake/build.sh
+    target_directory: devkit-build
+  - path: ../../scripts/packaging/check-package.py
+    target_directory: devkit-build
+
+build:
+  number: 3
+  string: h${{ hash }}_${{ build_number }}
+  script:
+    file: build.sh
+    env:
+      DEVKIT_CMAKE_PROFILE: minimal
+      DEVKIT_RUN_TESTS: "0"
+      CMAKE_VERSION: ${{ version }}
+      SYSROOT_TRIPLET: ${{ sysroot_triplet }}
+  dynamic_linking:
+    binary_relocation: false
+
+# Built with upstream ./bootstrap and bundled libraries: make and the
+# closure's compiler are all it needs.
+requirements:
+  build:
+    - if: sysroot_triplet == 'x86_64-conda-linux-gnu'
+      then:
+        - clang-23 ==23.1.3
+        - llvm-tools ==23.1.3
+        - lld ==23.1.2
+        - libgcc-devel_linux-64 ==16.2.0
+      else:
+        - clang-minimal ==23.1.3
+    - make ==4.4.1
+    - sysroot_linux-64 ==2.28
+  host:
+    - libcxx ==23.1.3
+    - llvm-libgcc ==23.1.3
+  run:
+    - libcxx ==23.1.3
+    - llvm-libgcc ==23.1.3
+    - __glibc >=2.28
+
+tests:
+  - script:
+      - python3 devkit-build/check-package.py "${PREFIX}" --package cmake-minimal
+    files:
+      source:
+        - devkit-build/check-package.py
+  - package_contents:
+      # Content package: upstream names below libexec, nothing on the public PATH.
+      files:
+        - lib/devkit/libexec/cmake-minimal/bin/cmake
+        - lib/devkit/libexec/cmake-minimal/bin/ctest
+        - lib/devkit/libexec/cmake-minimal/bin/cpack
+        - lib/devkit/libexec/cmake-minimal/share/cmake-3.31/Modules/CMakeCXXCompiler.cmake.in
+        - lib/devkit/libexec/cmake-minimal/share/doc/cmake-3.31/Copyright.txt
+  # Reverse checks for what the bootstrap build deliberately leaves out.
+  - script:
+      - MINIMAL="${PREFIX}/lib/devkit/libexec/cmake-minimal"
+      - test ! -e "${PREFIX}/bin/cmake"
+      - test ! -e "${MINIMAL}/bin/ccmake"
+      - if readelf -d "${MINIMAL}/bin/cmake" "${MINIMAL}/bin/ctest" | grep -E 'NEEDED.*(libcurl|libarchive|libssl|libcrypto|libjsoncpp|libuv)'; then exit 1; fi
+  - script:
+      # Build recipes prepend the libexec bin directory themselves; the test
+      # does the same instead of installing an activation script.
+      - |
+        unset LD_LIBRARY_PATH LD_PRELOAD
+        MINIMAL="${PREFIX}/lib/devkit/libexec/cmake-minimal"
+        COMPILER="${PREFIX}/lib/devkit/libexec/clang-minimal/bin"
+        CFG="${PREFIX}/lib/devkit/libexec/clang-minimal/share/devkit/clang.cfg"
+        export PATH="${MINIMAL}/bin:${COMPILER}:${PATH}"
+        test "$(command -v cmake)" = "${MINIMAL}/bin/cmake"
+        test "$(cmake --version | head -n 1)" = "cmake version ${{ version }}"
+        flags="--no-default-config --config=${CFG} -O2"
+        for generator in "Unix Makefiles" Ninja; do
+          dir="build-$(printf '%s' "${generator}" | tr ' ' '-')"
+          cmake -S tests -B "${dir}" -G "${generator}" \
+            -D CMAKE_C_COMPILER="${COMPILER}/clang" -D CMAKE_CXX_COMPILER="${COMPILER}/clang++" \
+            -D CMAKE_C_FLAGS="${flags}" -D CMAKE_CXX_FLAGS="${flags}"
+          cmake --build "${dir}" --parallel "${CPU_COUNT}"
+          "${dir}/probe"
+          ctest --test-dir "${dir}" --output-on-failure
+        done
+    files:
+      recipe:
+        - tests/
+    requirements:
+      run:
+        - clang-minimal ==23.1.3
+        - make ==4.4.1
+        - ninja ==1.13.2
+        - sysroot_linux-64 ==2.28
+about:
+  homepage: https://cmake.org/
+  license: BSD-3-Clause
+  license_file: Copyright.txt
+  summary: Bootstrap-built CMake under libexec, the build tool of the bootstrap closure
+  repository: https://gitlab.kitware.com/cmake/cmake

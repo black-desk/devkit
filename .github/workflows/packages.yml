@@ -28,6 +28,10 @@ jobs:
       bootstrap_cache_key: ${{ steps.fingerprint.outputs.key }}
       ordinary_required: ${{ steps.plan.outputs.ordinary_required }}
       build_required: ${{ steps.plan.outputs.build_required }}
+      # Compact JSON for "fromJson": the ordinary dependency levels and the
+      # test matrix, one recipe per job.
+      ordinary_levels: ${{ steps.plan.outputs.ordinary_levels }}
+      ordinary_recipes: ${{ steps.plan.outputs.ordinary_recipes }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,6 +57,17 @@ jobs:
               || github.event.before
             }}
         run: pixi run bash scripts/affected-plan.sh "$BASE_SHA"
+
+      # packages.yml has one job per level below. A deeper graph must extend
+      # the chain here; it must not silently drop levels.
+      - name: Check ordinary level slots
+        run: |
+          levels=$(jq '.ordinary_levels | length' "$PLAN_FILE")
+          if ((levels > 11)); then
+            echo "error: plan has $levels ordinary levels, packages.yml chains 11" >&2
+            exit 1
+          fi
+          echo "Ordinary dependency levels: $levels" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Fingerprint bootstrap inputs
         if: steps.plan.outputs.bootstrap_required == 'true'
@@ -105,156 +120,52 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+  # The three bootstrap stages run through bootstrap-stage.yml: sequential
+  # slots of one driver, each with a deadline below the job timeout. A stage
+  # job succeeds when a slot completes it; its status output is "complete" or
+  # "incomplete". The next stage and the final gate require "complete".
   dirty:
     name: Dirty
     needs: [plan]
     if: needs.plan.outputs.bootstrap_build_required == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          submodules: recursive
-
-      - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@9dabb60412d3d2d967a8d682f7ce01317af40514 # v0.11.0
-        with:
-          pixi-version: v0.81.0
-          cache: true
-          run-install: true
-
-      - name: Download build plan
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: build-plan
-          path: .build-output
-
-      - name: Build dirty generation
-        run: pixi run bash scripts/bootstrap.sh dirty
-
-      - name: Archive dirty channel
-        run: >-
-          tar --create --gzip --file .build-output/dirty-channel.tar.gz
-          --directory channels dirty
-
-      - name: Upload dirty channel
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dirty-channel
-          path: .build-output/dirty-channel.tar.gz
-          retention-days: 3
-          if-no-files-found: error
+    uses: ./.github/workflows/bootstrap-stage.yml
+    with:
+      stage: dirty
+      input-artifact: ""
+      output-artifact: dirty-channel
+    permissions:
+      contents: read
+      actions: read
 
   result:
     name: Result
     needs: [plan, dirty]
-    if: needs.plan.outputs.bootstrap_build_required == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          submodules: recursive
-
-      - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@9dabb60412d3d2d967a8d682f7ce01317af40514 # v0.11.0
-        with:
-          pixi-version: v0.81.0
-          cache: true
-          run-install: true
-
-      - name: Download build plan
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: build-plan
-          path: .build-output
-
-      - name: Download dirty channel
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dirty-channel
-          path: .build-output
-
-      - name: Extract dirty channel
-        run: |
-          mkdir -p channels
-          tar --extract --gzip --file .build-output/dirty-channel.tar.gz --directory channels
-
-      - name: Build result generation
-        run: pixi run bash scripts/bootstrap.sh result
-
-      - name: Archive result channel
-        run: >-
-          tar --create --gzip --file .build-output/result-channel.tar.gz
-          --directory channels result
-
-      - name: Upload result channel
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: result-channel
-          path: .build-output/result-channel.tar.gz
-          retention-days: 3
-          if-no-files-found: error
+    if: >-
+      needs.plan.outputs.bootstrap_build_required == 'true' &&
+      needs.dirty.outputs.status == 'complete'
+    uses: ./.github/workflows/bootstrap-stage.yml
+    with:
+      stage: result
+      input-artifact: dirty-channel
+      output-artifact: result-channel
+    permissions:
+      contents: read
+      actions: read
 
   selfhost:
     name: Selfhost
     needs: [plan, result]
-    if: needs.plan.outputs.bootstrap_build_required == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          submodules: recursive
-
-      - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@9dabb60412d3d2d967a8d682f7ce01317af40514 # v0.11.0
-        with:
-          pixi-version: v0.81.0
-          cache: true
-          run-install: true
-
-      - name: Download build plan
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: build-plan
-          path: .build-output
-
-      - name: Download result channel
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: result-channel
-          path: .build-output
-
-      - name: Extract result channel
-        run: |
-          mkdir -p channels
-          tar --extract --gzip --file .build-output/result-channel.tar.gz --directory channels
-
-      - name: Build selfhost generation
-        run: pixi run bash scripts/bootstrap.sh selfhost
-
-      - name: Archive selfhost channel
-        run: >-
-          tar --create --gzip --file .build-output/selfhost-channel.tar.gz
-          --directory channels result-rebuild
-
-      - name: Upload selfhost channel
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: selfhost-channel
-          path: .build-output/selfhost-channel.tar.gz
-          retention-days: 3
-          if-no-files-found: error
+    if: >-
+      needs.plan.outputs.bootstrap_build_required == 'true' &&
+      needs.result.outputs.status == 'complete'
+    uses: ./.github/workflows/bootstrap-stage.yml
+    with:
+      stage: selfhost
+      input-artifact: result-channel
+      output-artifact: selfhost-channel
+    permissions:
+      contents: read
+      actions: read
 
   smoke:
     name: Test
@@ -262,7 +173,8 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.bootstrap_required == 'true' &&
-      (needs.plan.outputs.bootstrap_build_required == 'false' || needs.selfhost.result == 'success')
+      (needs.plan.outputs.bootstrap_build_required == 'false' ||
+       (needs.selfhost.result == 'success' && needs.selfhost.outputs.status == 'complete'))
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -307,64 +219,284 @@ jobs:
           path: .build-output/selfhost-channel.tar.gz
           key: ${{ needs.plan.outputs.bootstrap_cache_key }}
 
-  ordinary:
-    name: Build
+  # The ordinary build fans out by dependency level (plan field
+  # ordinary_levels), then one job assembles and seals the channel and one job
+  # per recipe runs the installed-package tests.
+  # One job per dependency level. A level runs only after the level before it
+  # completed: a failed or skipped level blocks every later level, so no recipe
+  # resolves against a provider that this run failed to rebuild.
+  ordinary-level-0:
+    name: Build level 0
     needs: [plan, smoke]
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
       (needs.plan.outputs.bootstrap_required == 'false' || needs.smoke.result == 'success')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-          submodules: recursive
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 0
+      # The tested selfhost channel is needed only when the plan selected bootstrap.
+      channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-0
+      archive-dir: ordinary
 
-      - name: Set up Pixi
-        uses: prefix-dev/setup-pixi@9dabb60412d3d2d967a8d682f7ce01317af40514 # v0.11.0
-        with:
-          pixi-version: v0.81.0
-          cache: true
-          run-install: true
+  # One job per dependency level. A level runs only after the level before it
+  # completed: a failed or skipped level blocks every later level, so no recipe
+  # resolves against a provider that this run failed to rebuild.
+  ordinary-level-1:
+    name: Build level 1
+    needs: [plan, smoke, ordinary-level-0]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-0.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 1
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-1
+      archive-dir: ordinary
 
-      - name: Download build plan
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: build-plan
-          path: .build-output
+  # One job per dependency level. A level runs only after the level before it
+  # completed: a failed or skipped level blocks every later level, so no recipe
+  # resolves against a provider that this run failed to rebuild.
+  ordinary-level-2:
+    name: Build level 2
+    needs: [plan, smoke, ordinary-level-1]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-1.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 2
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-2
+      archive-dir: ordinary
 
-      - name: Download selfhost channel
-        if: needs.plan.outputs.bootstrap_required == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: selfhost-channel
-          path: .build-output
+  # One job per dependency level. A level runs only after the level before it
+  # completed: a failed or skipped level blocks every later level, so no recipe
+  # resolves against a provider that this run failed to rebuild.
+  ordinary-level-3:
+    name: Build level 3
+    needs: [plan, smoke, ordinary-level-2]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-2.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 3
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-3
+      archive-dir: ordinary
 
-      - name: Extract selfhost channel
-        if: needs.plan.outputs.bootstrap_required == 'true'
-        run: |
-          mkdir -p channels
-          tar --extract --gzip --file .build-output/selfhost-channel.tar.gz --directory channels
+  # One job per dependency level. A level runs only after the level before it
+  # completed: a failed or skipped level blocks every later level, so no recipe
+  # resolves against a provider that this run failed to rebuild.
+  ordinary-level-4:
+    name: Build level 4
+    needs: [plan, smoke, ordinary-level-3]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-3.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 4
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-4
+      archive-dir: ordinary
 
-      - name: Build and test ordinary packages
-        run: pixi run bash scripts/build-ordinary.sh
+  # One job per dependency level. A level runs only after the level before it
+  # completed: a failed or skipped level blocks every later level, so no recipe
+  # resolves against a provider that this run failed to rebuild.
+  ordinary-level-5:
+    name: Build level 5
+    needs: [plan, smoke, ordinary-level-4]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-4.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 5
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-5
+      archive-dir: ordinary
 
-      - name: Archive ordinary channel
-        run: >-
-          tar --create --gzip --file .build-output/ordinary-channel.tar.gz
-          --directory channels ordinary
+  # One job per dependency level. A level runs only after the level before it
+  # completed: a failed or skipped level blocks every later level, so no recipe
+  # resolves against a provider that this run failed to rebuild.
+  ordinary-level-6:
+    name: Build level 6
+    needs: [plan, smoke, ordinary-level-5]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-5.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 6
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-6
+      archive-dir: ordinary
 
-      - name: Upload ordinary channel
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ordinary-channel
-          path: .build-output/ordinary-channel.tar.gz
-          retention-days: 3
-          if-no-files-found: error
+  # One job per dependency level. A level runs only after the level before it
+  # completed: a failed or skipped level blocks every later level, so no recipe
+  # resolves against a provider that this run failed to rebuild.
+  ordinary-level-7:
+    name: Build level 7
+    needs: [plan, smoke, ordinary-level-6]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-6.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 7
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-7
+      archive-dir: ordinary
+
+  # One job per dependency level. A level runs only after the level before it
+  # completed: a failed or skipped level blocks every later level, so no recipe
+  # resolves against a provider that this run failed to rebuild.
+  ordinary-level-8:
+    name: Build level 8
+    needs: [plan, smoke, ordinary-level-7]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-7.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 8
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-8
+      archive-dir: ordinary
+
+  ordinary-level-9:
+    name: Build level 9
+    needs: [plan, smoke, ordinary-level-8]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-8.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 9
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-9
+      archive-dir: ordinary
+
+  ordinary-level-10:
+    name: Build level 10
+    needs: [plan, smoke, ordinary-level-9]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      needs.ordinary-level-9.outputs.status == 'complete'
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh level 10
+      # Earlier levels and, when the plan selected bootstrap, the tested
+      # selfhost channel are the resolution inputs.
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-level-10
+      archive-dir: ordinary
+
+  # Merges the level artifacts into one ordinary channel and seals it. The
+  # seal checks that every selected recipe has an archive, so a level that did
+  # not run cannot publish a partial channel.
+  ordinary:
+    name: Assemble
+    needs: [plan, smoke, ordinary-level-10]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' &&
+      (needs.plan.outputs.bootstrap_required == 'false' || needs.smoke.result == 'success')
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh seal
+      timeout-minutes: 30
+      channel-artifact-pattern: ordinary-level-*
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
+      artifact-name: ordinary-channel
+      archive-dir: ordinary
+
+  # Installed-package tests, one recipe per job, against the sealed channel.
+  ordinary-test:
+    name: Test ${{ matrix.recipe }}
+    needs: [plan, ordinary]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      needs.plan.outputs.ordinary_required == 'true' && needs.ordinary.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        # An empty selection would be an empty matrix, which is an error; the
+        # placeholder recipe is skipped by the job condition.
+        recipe: ${{ fromJSON(needs.plan.outputs.ordinary_required == 'true' && needs.plan.outputs.ordinary_recipes || '["-"]') }}
+    uses: ./.github/workflows/package-job.yml
+    permissions:
+      contents: read
+    with:
+      command: pixi run bash scripts/ordinary.sh test ${{ matrix.recipe }}
+      channel-artifact: ordinary-channel
+      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
 
   publish-packages:
     name: Publish
@@ -444,7 +576,7 @@ jobs:
   packages-pass:
     name: packages-pass
     if: always()
-    needs: [plan, dirty, result, selfhost, smoke, ordinary]
+    needs: [plan, dirty, result, selfhost, smoke, ordinary, ordinary-test]
     runs-on: ubuntu-latest
     steps:
       - name: Check required stages and intentional skips
@@ -456,12 +588,22 @@ jobs:
           import os
           jobs = json.loads(os.environ["NEEDS_JSON"])
           assert jobs["plan"]["result"] == "success", "Planning failed or was cancelled"
+          # Every slot of an incomplete stage succeeded; only this check
+          # turns "no slot completed the stage" into a failure.
+          if jobs["plan"]["outputs"]["bootstrap_build_required"] == "true":
+              for job in ("dirty", "result", "selfhost"):
+                  status = jobs[job]["outputs"].get("status")
+                  assert status == "complete", f"{job}: stage ended {status}, not complete"
           outputs = jobs["plan"]["outputs"]
-          for job in ("dirty", "result", "selfhost", "smoke", "ordinary"):
-              if job in ("dirty", "result", "selfhost"):
-                  flag = "bootstrap_build_required"
-              else:
-                  flag = "ordinary_required" if job == "ordinary" else "bootstrap_required"
+          flags = {
+              "dirty": "bootstrap_build_required",
+              "result": "bootstrap_build_required",
+              "selfhost": "bootstrap_build_required",
+              "smoke": "bootstrap_required",
+              "ordinary": "ordinary_required",
+              "ordinary-test": "ordinary_required",
+          }
+          for job, flag in flags.items():
               assert outputs[flag] in ("true", "false"), f"Invalid plan output: {flag}"
               expected = "success" if outputs[flag] == "true" else "skipped"
               actual = jobs[job]["result"]

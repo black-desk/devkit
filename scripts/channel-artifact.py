@@ -53,6 +53,21 @@ def validate_plan(path):
     )
     if plan["bootstrap_required"] != bootstrap or plan["ordinary_recipes"] != ordinary:
         raise ValueError("plan control fields disagree with selected packages")
+    # Levels partition the ordinary recipes for parallel scheduling. Whether
+    # they respect the dependency edges is the planner's responsibility.
+    levels = plan.get("ordinary_levels")
+    flat = (
+        [recipe for level in levels for recipe in level]
+        if isinstance(levels, list) and all(isinstance(level, list) for level in levels)
+        else None
+    )
+    if (
+        flat is None
+        or any(not level for level in levels)
+        or len(flat) != len(set(flat))
+        or sorted(flat) != sorted(ordinary)
+    ):
+        raise ValueError("plan levels do not partition the ordinary recipes")
     for recipe in ordinary:
         if "/" in recipe or not (ROOT / "recipes" / recipe / "recipe.yaml").is_file():
             raise ValueError(f"invalid recipe in plan: {recipe}")

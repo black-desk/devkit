@@ -16,25 +16,38 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}/sysroot"
-export CC="${BUILD_PREFIX}/bin/clang"
-export CXX="${BUILD_PREFIX}/bin/clang++"
+
+# The bootstrap closure builds with clang-minimal and cmake-minimal, content
+# packages under libexec; only the seed installs them into bin/.
+if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
+  DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/bin"
+  DEVKIT_CLANG_CFG="${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+  DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/bin"
+else
+  DEVKIT_TOOLCHAIN="${BUILD_PREFIX}/lib/devkit/libexec/clang-minimal/bin"
+  DEVKIT_CLANG_CFG="${DEVKIT_TOOLCHAIN}/../share/devkit/clang.cfg"
+  DEVKIT_CMAKE_BIN="${BUILD_PREFIX}/lib/devkit/libexec/cmake-minimal/bin"
+fi
+export PATH="${DEVKIT_TOOLCHAIN}:${DEVKIT_CMAKE_BIN}:${BUILD_PREFIX}/bin:${PATH}"
+test "$(command -v cmake)" = "${DEVKIT_CMAKE_BIN}/cmake"
+export CC="${DEVKIT_TOOLCHAIN}/clang"
+export CXX="${DEVKIT_TOOLCHAIN}/clang++"
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   # Prepare the fresh seed build environment with unversioned driver names.
   ln -sfn clang-23 "${BUILD_PREFIX}/bin/clang"
   ln -sfn clang++-23 "${BUILD_PREFIX}/bin/clang++"
   DEVKIT_FLAGS="--start-no-unused-arguments --no-default-config --sysroot=${SYSROOT} --gcc-install-dir=${BUILD_PREFIX}/lib/gcc/x86_64-conda-linux-gnu/16.2.0 --rtlib=compiler-rt --unwindlib=none --end-no-unused-arguments"
 else
-  DEVKIT_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+  DEVKIT_FLAGS="--no-default-config --config=${DEVKIT_CLANG_CFG}"
 fi
-export AR="${BUILD_PREFIX}/bin/llvm-ar"
-export RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib"
-export NM="${BUILD_PREFIX}/bin/llvm-nm"
-export STRIP="${BUILD_PREFIX}/bin/llvm-strip"
-export OBJCOPY="${BUILD_PREFIX}/bin/llvm-objcopy"
-export OBJDUMP="${BUILD_PREFIX}/bin/llvm-objdump"
-export READELF="${BUILD_PREFIX}/bin/llvm-readelf"
-export LD="${BUILD_PREFIX}/bin/ld.lld"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
+export AR="${DEVKIT_TOOLCHAIN}/llvm-ar"
+export RANLIB="${DEVKIT_TOOLCHAIN}/llvm-ranlib"
+export NM="${DEVKIT_TOOLCHAIN}/llvm-nm"
+export STRIP="${DEVKIT_TOOLCHAIN}/llvm-strip"
+export OBJCOPY="${DEVKIT_TOOLCHAIN}/llvm-objcopy"
+export OBJDUMP="${DEVKIT_TOOLCHAIN}/llvm-objdump"
+export READELF="${DEVKIT_TOOLCHAIN}/llvm-readelf"
+export LD="${DEVKIT_TOOLCHAIN}/ld.lld"
 export CFLAGS="${DEVKIT_FLAGS} -O2 -fPIC"
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   export CXXFLAGS="${CFLAGS} --start-no-unused-arguments -stdlib=libc++ -nostdinc++ -isystem ${PREFIX}/lib/devkit/include/libcxx-23.1.3/c++/v1 --end-no-unused-arguments"
@@ -45,9 +58,16 @@ else
   export CXXFLAGS="${CFLAGS}"
 fi
 export CPPFLAGS="${DEVKIT_FLAGS}"
-export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${BUILD_PREFIX}/bin/ld.lld -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
+export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${DEVKIT_TOOLCHAIN}/ld.lld -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 test -d "${SYSROOT}"
 test -x "${CC}"
+
+coverage_args=()
+if [[ "${SYSROOT_TRIPLET}" != x86_64-conda-linux-gnu ]]; then
+  # clang-minimal ships no compiler-rt runtimes, so zlib's coverage test
+  # cannot link libclang_rt.profile.a. infcover still runs as a test.
+  coverage_args+=(-DZLIB_BUILD_COVERAGE=OFF)
+fi
 
 # Upstream CMake installs CONFIG exports as well as pkg-config metadata.
 # Keep build/test RUNPATH on runtime directories; install relative RUNPATH.
@@ -64,7 +84,8 @@ cmake -S "${SRC_DIR}" -B "${SRC_DIR}/build" -G Ninja \
   -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
-  -DZLIB_BUILD_SHARED=ON -DZLIB_BUILD_STATIC=ON -DZLIB_BUILD_TESTING=ON
+  -DZLIB_BUILD_SHARED=ON -DZLIB_BUILD_STATIC=ON -DZLIB_BUILD_TESTING=ON \
+  "${coverage_args[@]}"
 cmake --build "${SRC_DIR}/build" --parallel "${CPU_COUNT}"
 if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
   ctest --test-dir "${SRC_DIR}/build" --output-on-failure --parallel "${CPU_COUNT}"

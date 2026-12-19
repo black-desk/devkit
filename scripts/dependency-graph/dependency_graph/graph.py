@@ -12,7 +12,7 @@ def strongly_connected_components(graph: DependencyGraph) -> list[list[str]]:
     """
 
     adjacency: dict[str, set[str]] = {name: set() for name in graph.nodes}
-    for edge in graph.edges:
+    for edge in graph.scheduling_edges:
         adjacency[edge.provider].add(edge.consumer)
 
     index = 0
@@ -144,7 +144,7 @@ def selected_schedule(
 
     adjacency: dict[str, set[str]] = {name: set() for name in supernodes}
     indegree: dict[str, int] = {name: 0 for name in supernodes}
-    for edge in graph.edges:
+    for edge in graph.scheduling_edges:
         if edge.provider not in selected or edge.consumer not in selected:
             continue
         provider = representation[edge.provider]

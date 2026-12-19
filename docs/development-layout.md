@@ -53,6 +53,15 @@ expose them globally. Preserve upstream query interfaces and generated
 dependency lists. CMake's own public module-directory exception is explained
 [beside its recipe](../recipes/cmake/README.md).
 
+A content package is the one exception to keeping `CMAKE_INSTALL_PREFIX` at the
+environment root: a tool that other recipes build with but users must not get on
+their PATH installs its whole upstream tree under `lib/devkit/libexec/<name>/`.
+`clang-minimal` and `cmake-minimal` are the build tools of the closure; see
+[the clang-minimal README](../recipes/clang-minimal/README.md). The package
+audit accepts runtime ELF files and `$ORIGIN`-relative RUNPATH entries below
+`libexec` for this reason. Build scripts prepend the `bin` directory of such a
+package inside the build process only.
+
 Channel builds opt in with `CMAKE_PREFIX_PATH=<prefix>/lib/devkit`,
 `PKG_CONFIG_LIBDIR=<prefix>/lib/devkit/lib/pkgconfig`, and the explicit compiler
 configuration in `lib/devkit/share/devkit/clang.cfg`. Native pkg-config metadata

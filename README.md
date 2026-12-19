@@ -27,6 +27,14 @@ Bootstrap validation must cover the complete seed-free build and runtime
 dependency closure. Building an ordered list of tools or passing focused package
 tests does not establish a self-hosting fixed point.
 
+The closure is small because its build tools are content packages:
+`clang-minimal` and `cmake-minimal` are the same upstream sources as `clang` and
+`cmake`, built for this one job and installed under
+`lib/devkit/libexec/<name>/`, off the public PATH. Every recipe builds with
+them. The published `clang` and `cmake` are ordinary packages with every feature
+enabled; they are built with the closure's tools and are not part of the fixed
+point themselves.
+
 ## Design goals
 
 - Keep the bootstrap fixed-point explicit and auditable.
@@ -50,7 +58,8 @@ tests does not establish a self-hosting fixed point.
   rejected.
 - `seed-packages.tsv`: fixed seed archive manifest; update deliberately.
 - `variants/`: stage-specific recipe configuration.
-- `scripts/`: bootstrap, graph, validation and publication entry points.
+- `scripts/`: bootstrap, ordinary build, graph, validation and publication entry
+  points.
 - `.github/workflows/`: repository checks and package CI.
 - `pixi.toml` and `pixi.lock`: orchestration tools and their locked environment.
 - `channels/` and `output/`: generated channels, builds and source caches;
@@ -100,7 +109,9 @@ cannot hide an affected consumer. Scheduling uses only current edges. Selecting
 an output selects all sibling outputs in its recipe; recipes are then sorted as
 atomic build units. The explicit bootstrap generation is one unit, internally
 ordered by `bootstrap-order.json`. Cycles outside that unit and bootstrap
-dependencies on ordinary recipes are rejected.
+dependencies on ordinary recipes are rejected. Test requirements do not order
+builds: a package's tests run against the complete channel after every build, so
+a package may be tested with one of its own consumers.
 
 The existing explicit-root and audit commands remain available:
 
@@ -309,7 +320,18 @@ the dirty and result stages, reruns the result-only fixed point, and executes
 the result checks, including an actual result-only installation and both
 compiler-policy probes. These probes require host GCC development files. Every
 stage follows `bootstrap-order.json`; only its visible channels and variant
-configuration change between stages.
+configuration change between stages. Each build stage records per-recipe status
+and duration in `.build-output/stage-work/<channel>/state.json` and can be
+continued after an interruption:
+
+```bash
+pixi run bash scripts/bootstrap.sh dirty --resume
+```
+
+Without `--resume` a stage starts from scratch. `--deadline TIME` stops a stage
+with exit code 75 before a recipe whose estimate would end after the deadline.
+The options, the estimates file and the CI slots are described in the
+[package CI reference](docs/package-ci.md#resumable-bootstrap-stages).
 
 The Pixi environment provides `rattler-build`, `rattler-index`, mamba, and the
 archive tools required by the scripts. The direct script is also available when
@@ -344,12 +366,19 @@ pixi run graph-test
 ```
 
 Package builds live in `.github/workflows/packages.yml`. A planning job checks
-version/build-number revisions and calculates the affected closure once. Three
-separate bootstrap jobs build dirty, result and selfhost, followed by a job for
-independent package tests and channel smoke checks, then a job for selected
-ordinary packages. Each execution job has its own six-hour limit. Bootstrap
-stages are skipped when only ordinary recipes change; all execution jobs are
-skipped when no target packages change.
+version/build-number revisions and calculates the affected closure and the
+ordinary dependency levels once. Three bootstrap jobs build dirty, result and
+selfhost, each as up to three sequential slots of a resumable driver; a slot
+stops itself at a deadline below the six-hour job limit and uploads its state
+and channel, and the next slot resumes from that artifact. They are followed by
+a job for independent package tests and channel smoke checks, then one job per
+ordinary dependency level, a job that assembles the channel and one job per
+recipe for the installed-package tests. Bootstrap stages are skipped when only
+ordinary recipes change; all execution jobs are skipped when no target packages
+change. The
+[resumable bootstrap stages](docs/package-ci.md#resumable-bootstrap-stages) and
+[the ordinary build](docs/package-ci.md#ordinary-build-and-tests) are described
+in the package CI reference.
 
 The plan travels as an artifact and small job outputs control scheduling.
 Channel artifacts contain archives, repodata, relative package manifests and
@@ -357,7 +386,9 @@ checksums tied to the bootstrap inputs, or to the checkout and plan for ordinary
 outputs. Exact bootstrap cache hits skip the three compilation jobs and still
 run independent tests and smoke checks. Only successfully tested selfhost
 channels enter the cache; a miss rebuilds normally. Each runner creates fresh
-environments; no installed environment or build tree is transferred. Ordinary
+environments; no installed environment or build tree is transferred. The only
+state that crosses jobs for a build is the bootstrap driver's `state.json`
+together with the stage channel it published, and only within one run. Ordinary
 output remains separate from the immutable, tested selfhost input. Publication
 verifies and merges the required artifacts into channels/result. Intentional
 skips pass the final gate; failures, cancellations and unexpected skips do not.

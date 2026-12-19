@@ -1,0 +1,60 @@
+From: devkit maintainers
+Subject: Make the coverage test optional
+
+clang-minimal ships no compiler-rt runtimes, so linking the coverage test with
+-coverage fails on libclang_rt.profile.a. The inflate coverage program still
+runs as a functional test; only the instrumentation and the llvm-cov summary
+are gated behind ZLIB_BUILD_COVERAGE. The default stays ON so upstream
+behavior is unchanged.
+
+TODO: offer this option upstream.
+
+--- a/test/CMakeLists.txt
++++ b/test/CMakeLists.txt
+@@ -13,6 +13,9 @@
+     set_tests_properties(${testName} PROPERTIES ENVIRONMENT "${testEnv}")
+ endfunction()
+ 
++option(ZLIB_BUILD_COVERAGE
++       "Instrument the inflate coverage test and build its summary" ON)
++
+ if(ZLIB_BUILD_SHARED)
+     add_executable(zlib_example example.c)
+     target_link_libraries(zlib_example ZLIB::ZLIB)
+@@ -94,20 +97,25 @@
+ 
+         add_executable(infcover infcover.c)
+         target_link_libraries(infcover ZLIB::ZLIBSTATIC)
+-        target_compile_options(infcover PRIVATE -coverage)
+-        target_link_options(infcover PRIVATE -coverage)
++        if(ZLIB_BUILD_COVERAGE)
++            target_compile_options(infcover PRIVATE -coverage)
++            target_link_options(infcover PRIVATE -coverage)
++        endif()
+         target_compile_definitions(
+             infcover PRIVATE $<$<BOOL:${HAVE___ATTR__VIS_HIDDEN}>:HAVE_HIDDEN>)
+         add_test(NAME zlib_coverage COMMAND infcover)
+-        set(INFCOVER_DIR ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/infcover.dir)
+-        add_test(
+-            NAME zlib_coverage-summary
+-            COMMAND
+-                ${GCOV_EXECUTABLE} ${llvm_option}
+-                ${CMAKE_CURRENT_SOURCE_DIR}/infcover.c -o
+-                ${INFCOVER_DIR}/infcover.c.gcda)
+-        set_tests_properties(zlib_coverage-summary PROPERTIES DEPENDS
+-                                                              zlib_coverage)
++        if(ZLIB_BUILD_COVERAGE)
++            set(INFCOVER_DIR
++                ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/infcover.dir)
++            add_test(
++                NAME zlib_coverage-summary
++                COMMAND
++                    ${GCOV_EXECUTABLE} ${llvm_option}
++                    ${CMAKE_CURRENT_SOURCE_DIR}/infcover.c -o
++                    ${INFCOVER_DIR}/infcover.c.gcda)
++            set_tests_properties(zlib_coverage-summary PROPERTIES DEPENDS
++                                                                  zlib_coverage)
++        endif()
+         set(CMAKE_C_FLAGS
+             ${CFLAGS_OLD}
+             CACHE STRING "" FORCE)
