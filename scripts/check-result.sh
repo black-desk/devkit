@@ -60,8 +60,9 @@ layout_args=()
 [[ "${CHANNEL##*/}" != dirty ]] || layout_args+=(--allow-seed-runtime-aliases)
 python3 "$ROOT/scripts/check-development-layout.py" "$tmp/prefix" "${layout_args[@]}"
 export PATH="$tmp/prefix/lib/devkit/libexec/cmake-minimal/bin:${DEVKIT_CC_DIR}:$tmp/prefix/bin:${PATH}"
+# cmake-minimal installs under libexec; ninja, make and pkgconf install into bin.
 for executable in cmake ninja make pkgconf; do
-  "$tmp/prefix/bin/$executable" --version
+  "$(command -v "$executable")" --version
 done
 "$tmp/prefix/bin/perl" -MStorable -e 'print "perl runtime: OK\n"'
 test "$(command -v cmake)" = "$tmp/prefix/lib/devkit/libexec/cmake-minimal/bin/cmake"
