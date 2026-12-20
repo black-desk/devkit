@@ -18,7 +18,7 @@ source:
     target_directory: devkit-build
 
 build:
-  number: 8
+  number: 9
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh

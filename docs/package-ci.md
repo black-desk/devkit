@@ -238,7 +238,10 @@ ordinary-channel. Publishing verifies and merges those applicable artifacts into
 channels/result, rejects colliding archive names, recreates indexes and invokes
 the existing OIDC uploader. A bootstrap-only build publishes selfhost directly;
 an ordinary-only build publishes only its new packages. No placeholder artifact
-is needed for a skipped stage.
+is needed for a skipped stage. After a successful publish, the `channel-cleanup`
+job deletes superseded builds of the same version from the manifest of uploaded
+archives. The channel does not support lockfiles or exact build pins on a
+superseded build.
 
 ## Reusing completed bootstrap builds
 
