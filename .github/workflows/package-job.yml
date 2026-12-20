@@ -123,9 +123,14 @@ jobs:
         if: inputs.channel-artifact != '' || inputs.channel-artifact-pattern != '' || inputs.extra-channel-artifact != ''
         run: |
           mkdir -p channels
-          for tarball in .build-output/channels/*.tar.gz; do
-            tar --extract --gzip --file "$tarball" --directory channels
-          done
+          # Level artifacts carry a cumulative recipe map, so the highest
+          # level's map must win. Lexicographic order puts level 10 before
+          # level 2.
+          find .build-output/channels -maxdepth 1 -name '*.tar.gz' -print0 |
+            sort -zV |
+            while IFS= read -r -d '' tarball; do
+              tar --extract --gzip --file "$tarball" --directory channels
+            done
 
       # A continuation slot and a rerun of a failed slot continue from the
       # newest work artifact of the same run. The first slot of the first
