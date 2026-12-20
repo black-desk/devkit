@@ -25,6 +25,12 @@ for subdir in linux-64 noarch; do
   )
 done
 
+# Record the published set for the channel cleanup job. The manifest comes
+# from the indexed repodata, so package names are never parsed from filenames.
+python3 "$ROOT/scripts/published-manifest.py" \
+  --channel "$ROOT/channels/result" \
+  --output "$ROOT/.build-output/published-manifest.json"
+
 if ((${#archives[@]} == 0)); then
   printf 'No package archives in channels/result; upload skipped.\n'
   exit 0
