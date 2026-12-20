@@ -64,11 +64,12 @@ Per recipe, one run, in minutes:
 Consequences for the phases below:
 
 - `clang` is about two thirds of every stage. In `Dirty` and `Result`, which run
-  no upstream tests, shrinking the closure saves roughly 20 minutes per stage.
-  The `Selfhost` saving is not known yet: its other 37 recipes total 54.4
-  minutes with only `zstd` and `openssl` broken out, and most of the recipes
-  that phase 2 removes do run upstream tests there. Phase 2 is therefore decided
-  after phase 1 has recorded per-stage durations, see "Before phase 2".
+  no upstream tests, removing recipes from the closure saves roughly 20 minutes
+  per stage, but `clang` itself stays the largest cost. The `Selfhost` saving is
+  not known yet: its other 37 recipes total 54.4 minutes with only `zstd` and
+  `openssl` broken out, and most of the recipes that phase 2 would have removed
+  do run upstream tests there. Phase 2 was implemented and then abandoned; see
+  its section.
 - Eight failed or cancelled runs between 2026-10-18 and 2026-10-20 spent 63 to
   114 minutes each in `Dirty` before failing. The driver's per-recipe checkpoint
   is what turns these into partial reruns.
@@ -109,16 +110,16 @@ for the resulting behavior.
   build itself is `scripts/build-package.sh`, shared by the stage driver and the
   ordinary build. Package tests of ordinary recipes moved out of the build into
   one job per recipe against the sealed channel.
-- First complete run (2026-12-17, pull request #48): every stage finished in
-  its first slot. Dirty, result and selfhost took 86, 110 and 88 minutes of
-  build time; the whole run took 6 hours 39 minutes, of which the three
-  stages are 4 hours 48 minutes and the nine ordinary levels about 1 hour 45
-  minutes. A slot continuation has therefore still never run in CI; only the
-  pipeline tests cover it.
-- The placeholder estimates are safe upper bounds: measured clang durations
-  were 55, 72 and 42 minutes against placeholders of 85, 75 and 85. Fill the
-  entries in with the next change that touches the scripts anyway, because a
-  script change is a global input and costs a complete rebuild.
+- First complete run (2026-12-17, pull request #48): every stage finished in its
+  first slot. Dirty, result and selfhost took 86, 110 and 88 minutes of build
+  time; the whole run took 6 hours 39 minutes, of which the three stages are 4
+  hours 48 minutes and the nine ordinary levels about 1 hour 45 minutes. A slot
+  continuation has therefore still never run in CI; only the pipeline tests
+  cover it.
+- The placeholder estimates are safe upper bounds: measured clang durations were
+  55, 72 and 42 minutes against placeholders of 85, 75 and 85. Fill the entries
+  in with the next change that touches the scripts anyway, because a script
+  change is a global input and costs a complete rebuild.
 
 #### 1a. Driver state
 
@@ -163,100 +164,78 @@ for the resulting behavior.
 - Extract the single-package build into a reusable workflow so the stage jobs
   and the matrix call the same definition.
 
-### 2. Shrink the bootstrap closure with published minimal variants
+### 2. Shrink the bootstrap closure (abandoned)
 
-Dependencies: phase 1, so that validating a changed closure is cheap, and the
-measurement below.
+Status: abandoned on 2026-12-20. The phase was implemented and reached a
+complete build in pull request #48, but the result is not publishable. The
+closure stays at 39 recipes with the full `clang` and `cmake`; the code is
+archived on `archive/phase-2-clang-minimal`.
 
-The phase lands in two steps, each one pull request with a complete rebuild:
-first `clang-minimal` and the recipes that build with it; then
-`cmake-minimal` with the rewritten `bootstrap-order.json`. The first step
-changes the tool the closure builds with and shrinks nothing yet: `clang`
-stays a member and `libxml2` is still hosted by `libarchive`, which the
-full `cmake` needs. The closure shrinks in the second step. The measured
-estimates from phase 1 go into the first, since it changes the scripts
-anyway.
-
-#### Before phase 2
+#### What was measured
 
 - The first per-recipe, per-stage durations come from pull request #48
-  (2026-12-17), one run. The earlier numbers in phase 0 describe older
-  recipes and are not split again.
-- The phase has two effects and both count. The first is how often a complete
-  bootstrap runs at all: of the 68 commits since August that changed recipes
-  without touching more than twelve, 20 changed only recipes that this phase
-  removes: `cmake` 3, `perl` 6, `curl` 4 (one commit touched both), `libuv` 2
-  and one commit each for six other recipes. Those become ordinary rebuilds.
-  Thirteen changed recipes that stay in the closure and keep triggering it.
-  The second effect is the time saved each time a bootstrap does run.
+  (2026-12-17), one run. The earlier numbers in phase 0 describe older recipes
+  and are not split again.
+- The phase had two effects. The first is how often a complete bootstrap runs at
+  all: of the 68 commits since August that changed recipes without touching more
+  than twelve, 20 changed only recipes that the shrink removes: `cmake` 3,
+  `perl` 6, `curl` 4 (one commit touched both), `libuv` 2 and one commit each
+  for six other recipes. Those become ordinary rebuilds. Thirteen changed
+  recipes stay in the closure and keep triggering it. The second effect is the
+  time saved each time a bootstrap does run.
 - For the second effect, sum the time of the removed recipes over all three
-  stages, not only `Selfhost`: 20 minutes in dirty, 26 in result and 23 in
-  selfhost, 68 of 285 build minutes. Selfhost alone is 23 minutes.
-- `zstd` and `zlib` stay in the closure because `clang` hosts them, so their
-  test time is not part of the saving.
-- `clang` is 169 of the 285 build minutes. Shrinking the rest of the closure
-  cannot touch that share; `clang-minimal` and the audit split in phase 5
-  are what can.
-- `clang-minimal` was measured on one runner (run 50204640427, four cores):
-  the unchanged `clang` recipe took 68.7 minutes and an X86-only copy
-  without libxml2 took 52.6, a saving of 16 minutes or 24 percent per
-  stage, 48 over three stages. That matches a local dry run of the
-  configuration, which counts 3626 compile steps against 4618 and 301
-  links against 402: the eighteen removed backends are lighter than
-  average. One run only, and clang has varied between 42 and 72 minutes
+  stages: 20 minutes in dirty, 26 in result and 23 in selfhost, 68 of 285 build
+  minutes. `clang` is 169 of the 285; shrinking the rest cannot touch that
+  share.
+- `clang-minimal` was measured on one runner (run 50204640427, four cores): the
+  unchanged `clang` recipe took 68.7 minutes and an X86-only copy without
+  libxml2 took 52.6, a saving of 16 minutes or 24 percent per stage, 48 over
+  three stages. One run only, and clang has varied between 42 and 72 minutes
   between runs, so treat the difference, not the totals, as the result.
-- Two options do not help. `CLANG_ENABLE_STATIC_ANALYZER=OFF` changes
-  nothing because Sema needs the library. `LLVM_BUILD_TOOLS=OFF` also drops
-  `llvm-ar`, `llvm-nm` and the other tools the closure builds with.
-- With the minimal compiler the closure saves about 40 minutes per stage
-  against the current 86 to 110: 16 from `clang-minimal` and 20 to 26 from
-  the removed recipes. `clang-minimal` remains the largest single package
-  in the closure at 53 minutes; the selfhost stage removed by phase 5 is
-  the larger saving per run.
-- Decide from the two effects together. If the sum of the second effect is
-  small but the first stands, the phase is still worth doing; phase 3 then
-  starts on the smaller closure either way.
+- Two options do not help. `CLANG_ENABLE_STATIC_ANALYZER=OFF` changes nothing
+  because Sema needs the library. `LLVM_BUILD_TOOLS=OFF` also drops `llvm-ar`,
+  `llvm-nm` and the other tools the closure builds with.
 
-- Add `cmake-minimal` as its own recipe directory, built with upstream
-  `./bootstrap && make` and bundled third-party libraries. It needs only `make`
-  and `clang`, removes the `cmake` <-> `ninja` cycle and no longer depends on
-  libarchive, curl, expat, jsoncpp, libuv, rhash, cppdap, bzip2, liblzma,
-  libiconv, openssl or anything below them.
-- Add `clang-minimal` with `LLVM_TARGETS_TO_BUILD=X86` and
-  `LLVM_ENABLE_LIBXML2=OFF`. No recipe cross-compiles, so the other backends
-  serve only the published `clang`. In LLVM 23 libxml2 is used by
-  `WindowsManifest`, `llvm-mt` and the COFF flavor of LLD only; on Linux it
-  changes nothing a recipe uses. The note in `recipes/clang/README.md` that
-  the seed's XML dependency must be kept applies to Windows targets and is
-  corrected when this lands.
-- Both are content packages installed under `lib/devkit/libexec/<name>/bin`, off
-  the public PATH. Build scripts prepend that directory inside the build process
-  only; no activation script. The binaries keep their upstream names. Their
-  tests run with an explicit PATH and include a reverse check that the removed
-  features are absent.
-- `cmake` and `cmake-minimal` are separate recipes, not outputs of one recipe:
-  the graph tool treats a recipe as one unit, and the full output would pull the
-  removed dependencies back into the same node. They share sources, patches and
-  `build.sh` through `path:` references and move to new versions together.
-- Recipes inside the closure build with the minimal variants. The full variants
-  are ordinary downstream packages.
-- Rewrite `bootstrap-order.json`. Expected closure: `sysroot`, `llvm-libgcc`,
-  `libcxx`, `gnuconfig`, `make`, `pkgconf`, `ninja`, `zlib`, `zstd`,
-  `clang-minimal`, `cmake-minimal`, `clang`, plus `ncurses` and `gettext` if
-  still required. `curl`, `openssl`, `perl`, `icu`, `krb5`, `libxml2` and the
-  rest become ordinary recipes.
-- Record the libexec exception in the minimal recipes' READMEs and in
-  `docs/development-layout.md`; teach `check-package.py` the exception.
-- Resolve the "Historical CMake bootstrap patch" finding in
-  `docs/recipe-review.md`: `cmake-minimal` is the supported bootstrap path.
+#### What the implementation found
 
-The closure shrinks by removing dependencies from the build tools, not by
-disabling features users receive. If a variant turns out to need a permanent
-feature reduction, record it in the README as a deliberate exception first.
+- Both steps were implemented: `clang-minimal`, `cmake-minimal`, a twelve-recipe
+  closure and every recipe building with the minimal tools. The first complete
+  build reached the ordinary levels.
+- The removed packages are still built, once as ordinary packages instead of
+  three times in the closure. The full build saves little: `clang-minimal` is
+  almost as expensive as `clang`, and the ordinary build grows by the removed
+  recipes and its level jobs.
+- The benefit that remains is incremental: a change to a removed recipe no
+  longer invalidates the bootstrap cache, because it is outside the fingerprint.
+  That saves the three bootstrap stages, about 4.7 hours, for such a change.
+- The removed packages are user-facing, and the minimal toolchain leaks into
+  their artifacts: `curl-config --cc` and perl's `Config.pm` record
+  `clang-minimal`, which users do not install. That is a user-visible bug, not a
+  build detail.
+- Fixing the leak needs a second pass: build the removed libraries with
+  `clang-minimal` to bootstrap the full `clang` and `cmake`, then rebuild them
+  with the full `clang`. The extra pass adds about 27 builds, and changes to
+  those libraries still ripple through `clang` and `cmake` to most of the
+  channel. The phase no longer pays for its complexity.
+
+#### Decision
+
+- Keep the 39-recipe closure with the full `clang` and `cmake`, built in
+  generations as before phase 2. Do not publish packages built with the minimal
+  tools.
+- Move the rebuild-cost goal to phase 4 (output-equality pruning) and phase 5
+  (separate audit). Pruning stops a change at the package whose payload is
+  identical, and the audit takes the full closure off the daily path; neither
+  needs a smaller closure.
+- Keep the NEEDED audit from the phase 2 findings: `check-package.py` checks
+  only that RUNPATH entries stay inside the prefix, and should also require each
+  `NEEDED` entry to resolve through the RUNPATH. The clang-minimal RUNPATH
+  failure in the first build would have been caught at package time.
 
 ### 3. Reproducible builds and the comparison tool
 
-Dependencies: phase 2, so the set that must be reproducible is small.
+Dependencies: phase 1. The set that must be reproducible is the 39-recipe
+closure plus the non-leaf ordinary packages; phase 2 no longer shrinks it.
 
 - Add a comparison tool that hashes every file outside `info/` in two archives
   and reports equality. Build number and build string are excluded by
@@ -297,67 +276,64 @@ Dependencies: phase 3.
 A merge triggers a second complete build, although the pull request already
 built and tested the same inputs: for a change to the closure or to a global
 input that is about five hours on the request and five more on `main`. Today
-nothing can be reused: an artifact read with `actions/download-artifact`
-belongs to one run, an `actions/cache` entry saved from a pull request
-cannot be read by `main`, and ordinary outputs are sealed to one commit and
-plan.
+nothing can be reused: an artifact read with `actions/download-artifact` belongs
+to one run, an `actions/cache` entry saved from a pull request cannot be read by
+`main`, and ordinary outputs are sealed to one commit and plan.
 
 The artifacts of the pull request's run are the storage. They already exist,
-need no new account or quota, and keep the rule that a pull request
-publishes nothing outside the repository:
+need no new account or quota, and keep the rule that a pull request publishes
+nothing outside the repository:
 
 - The pull request uploads `selfhost-channel` and `ordinary-channel` with a
-  longer retention, and `fingerprints.json` beside them. Three days, the
-  current default, is shorter than many reviews; raise it for these two.
+  longer retention, and `fingerprints.json` beside them. Three days, the current
+  default, is shorter than many reviews; raise it for these two.
 - On a push to `main`, the plan job resolves the merged commit to its pull
-  request with `gh api repos/<repo>/commits/<sha>/pulls`, which covers merge
-  and squash commits, and finds the successful Packages run of the head
-  commit with `gh api ".../actions/runs?head_sha=<sha>"`. It downloads the
-  artifacts with `gh run download`. This needs `actions: read` and the
-  built-in token; the download action cannot cross runs.
+  request with `gh api repos/<repo>/commits/<sha>/pulls`, which covers merge and
+  squash commits, and finds the successful Packages run of the head commit with
+  `gh api ".../actions/runs?head_sha=<sha>"`. It downloads the artifacts with
+  `gh run download`. This needs `actions: read` and the built-in token; the
+  download action cannot cross runs.
 - Reuse requires three conditions: the head commit's tree equals the merge
-  commit's tree, the pull request's run succeeded, and the artifacts pass
-  the checks made with the code checked out on `main`. Otherwise the run
-  falls back to a complete build. A missing artifact, for example after its
-  retention, is the same fallback and not an error.
-- Which packages are taken follows the pruning rule: a package whose
-  fingerprint matches is taken, tested and published; every other package is
-  rebuilt, compared and published as usual.
-- Until this lands, a merge rebuilds everything. That is accepted for now:
-  it costs about five hours per merge of a change to the closure or to a
-  global input and needs nobody's attention. The selfhost channel alone
-  could be reused earlier through its existing input-hash check; it was
-  left with the rest so that there is one reuse rule.
-- The published binary then comes from the pull request's run rather than
-  from a build of the merge commit. Record this in the README. The tree
-  condition is what makes it acceptable: the workflow and scripts that built
-  it are the ones the merge contains. Relaxing it publishes binaries that
-  no reviewed code built.
+  commit's tree, the pull request's run succeeded, and the artifacts pass the
+  checks made with the code checked out on `main`. Otherwise the run falls back
+  to a complete build. A missing artifact, for example after its retention, is
+  the same fallback and not an error.
+- Which packages are taken follows the pruning rule: a package whose fingerprint
+  matches is taken, tested and published; every other package is rebuilt,
+  compared and published as usual.
+- Until this lands, a merge rebuilds everything. That is accepted for now: it
+  costs about five hours per merge of a change to the closure or to a global
+  input and needs nobody's attention. The selfhost channel alone could be reused
+  earlier through its existing input-hash check; it was left with the rest so
+  that there is one reuse rule.
+- The published binary then comes from the pull request's run rather than from a
+  build of the merge commit. Record this in the README. The tree condition is
+  what makes it acceptable: the workflow and scripts that built it are the ones
+  the merge contains. Relaxing it publishes binaries that no reviewed code
+  built.
 
-Rejected storages: a second prefix.dev channel per pull request. The free
-tier allows public channels but they would have to be created and deleted
-through an external account, and an upload from a pull request has to be
-confirmed to work with trusted publishing. Artifacts need none of that. If
-artifact retention ever becomes the limiting factor, revisit this with the
-measured numbers.
+Rejected storages: a second prefix.dev channel per pull request. The free tier
+allows public channels but they would have to be created and deleted through an
+external account, and an upload from a pull request has to be confirmed to work
+with trusted publishing. Artifacts need none of that. If artifact retention ever
+becomes the limiting factor, revisit this with the measured numbers.
 
 ### 5. Separate bootstrap audit from the daily pipeline
 
-Dependencies: phase 4. The pull-request path that this phase leaves behind
-is an affected build with pruning; without it every closure change still
-selects the complete generation.
+Dependencies: phase 4. The pull-request path that this phase leaves behind is an
+affected build with pruning; without it every closure change still selects the
+complete generation.
 
 Not moved earlier, although the selfhost stage costs 89 minutes in every run
-that builds the closure: a closure built in one generation with the
-published toolchain cannot cover every change. `clang` pins its build
-dependency to its own version and hosts the matching `libcxx`, so a toolchain
-version bump, a new member or a changed build method needs the staged path
-from the seed. Deciding per package whether the published channel suffices
-is planner work that belongs with the selection rules of phase 4. Dropping
-only the selfhost stage would save the 89 minutes and keep the staged path,
-at the price of publishing the result generation without the per-request
-proof that it rebuilds itself; it was left undone to keep one bootstrap
-policy until the audit exists.
+that builds the closure: a closure built in one generation with the published
+toolchain cannot cover every change. `clang` pins its build dependency to its
+own version and hosts the matching `libcxx`, so a toolchain version bump, a new
+member or a changed build method needs the staged path from the seed. Deciding
+per package whether the published channel suffices is planner work that belongs
+with the selection rules of phase 4. Dropping only the selfhost stage would save
+the 89 minutes and keep the staged path, at the price of publishing the result
+generation without the per-request proof that it rebuilds itself; it was left
+undone to keep one bootstrap policy until the audit exists.
 
 - Add `bootstrap.yml`: the full seed-to-selfhost build and an unpruned
   self-iteration of the closure, triggered on schedule, manually, and when the
@@ -502,5 +478,6 @@ them.
   touch most recipes at once. A reusable workflow gives per-package build
   isolation without repository boundaries.
 - Disabling features permanently in the published tools to shrink the closure.
-  The minimal variants achieve the same closure without changing what users
-  install.
+  Phase 2 tried separate minimal variants instead and was abandoned: the
+  variants leak their toolchain into user-facing packages. The full tools keep
+  their features.
