@@ -3,6 +3,7 @@
 import datetime as dt
 import importlib.util
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +28,36 @@ def variant(
         "yankedReason": yanked,
         "createdAt": created,
     }
+
+
+class VariantPagingTests(unittest.TestCase):
+    def test_variants_starts_at_page_zero(self):
+        pages = [
+            {
+                "package": {
+                    "variants": {
+                        "current": 0,
+                        "pages": 2,
+                        "page": [{"filename": "a"}],
+                    }
+                }
+            },
+            {
+                "package": {
+                    "variants": {
+                        "current": 1,
+                        "pages": 2,
+                        "page": [{"filename": "b"}],
+                    }
+                }
+            },
+        ]
+        with patch.object(CLEANUP, "graphql", side_effect=pages) as query:
+            items = CLEANUP.variants("token", "black-desk", "zlib")
+        self.assertEqual([item["filename"] for item in items], ["a", "b"])
+        self.assertEqual(
+            [call.args[2]["page"] for call in query.call_args_list], [0, 1]
+        )
 
 
 class StaleTests(unittest.TestCase):
