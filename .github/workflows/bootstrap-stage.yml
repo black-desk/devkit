@@ -36,7 +36,9 @@ env:
 
 jobs:
   # Every slot needs the input channel, not only the first: a resumed recipe
-  # resolves against it exactly like the first attempt did.
+  # resolves against it exactly like the first attempt did. On a resume the
+  # work artifact already contains that channel, so package-job.yml skips the
+  # input-channel extraction to avoid overwriting its repodata.
   slot-1:
     uses: ./.github/workflows/package-job.yml
     with:

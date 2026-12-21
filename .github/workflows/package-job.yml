@@ -119,8 +119,23 @@ jobs:
           name: ${{ inputs.extra-channel-artifact }}
           path: .build-output/channels
 
+      # A continuation slot and a rerun of a failed slot continue from the
+      # newest work artifact of the same run. The first slot of the first
+      # attempt has nothing to restore and starts from scratch.
+      - name: Restore earlier stage work
+        id: work
+        if: inputs.resume-stage != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch-stage-work.py "$RESUME_STAGE" "${{ inputs.work-slot }}"
+
+      # A resumed slot already contains the input channel in its work
+      # artifact; extracting the input channel again would overwrite the
+      # repodata that lists the partially built packages.
       - name: Extract channels
-        if: inputs.channel-artifact != '' || inputs.channel-artifact-pattern != '' || inputs.extra-channel-artifact != ''
+        if: >-
+          (inputs.channel-artifact != '' || inputs.channel-artifact-pattern != '' || inputs.extra-channel-artifact != '')
+          && (inputs.resume-stage == '' || steps.work.outputs.resume != 'true')
         run: |
           mkdir -p channels
           # Level artifacts carry a cumulative recipe map, so the highest
@@ -131,16 +146,6 @@ jobs:
             while IFS= read -r -d '' tarball; do
               tar --extract --gzip --file "$tarball" --directory channels
             done
-
-      # A continuation slot and a rerun of a failed slot continue from the
-      # newest work artifact of the same run. The first slot of the first
-      # attempt has nothing to restore and starts from scratch.
-      - name: Restore earlier stage work
-        id: work
-        if: inputs.resume-stage != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/fetch-stage-work.py "$RESUME_STAGE" "${{ inputs.work-slot }}"
 
       - name: Run command
         id: command
