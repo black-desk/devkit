@@ -256,8 +256,9 @@ unit tests cover equal archives, changed content, a missing file, ignored
 
 #### 3b. Reproducible closure
 
-Status (2026-12-22): the archive normalization is implemented; the ELF symbol
-table policy and the tier classification are open.
+Status (2026-12-22): the archive normalization is implemented and ninja is
+bit-reproducible after switching it from ThinLTO to full LTO. The tier
+classification is open.
 
 Local experiments against the CI selfhost channel (building zlib and ninja
 twice with different output directories) found two independent sources of
@@ -267,30 +268,84 @@ variation:
   build directory, in `paths.json` and in text files such as `.pc`. A different
   build directory therefore changes the archive. `scripts/normalize-prefix.py`
   rewrites every text prefix and every `paths.json` `prefix_placeholder` to a
-  fixed `/opt/devkit1anaconda2anaconda3`, the conda-build convention, and
-  normalizes tar and zip timestamps to 1980-01-01. `build-package.sh` runs it
-  after every build. Two zlib builds in different directories now compare
-  equal, and the installed `zlib.pc` still receives the install prefix at
-  installation time.
-- **ELF symbol tables.** Clang names local string-literal symbols
-  `.str.N.llvm.<hash>` after the module path. `-frandom-seed`,
-  `-fno-unique-internal-linkage-names` and `-ffile-prefix-map` do not change
-  these names. A `bin/ninja` built in two directories differs only in these
-  local symbols; `strip --strip-unneeded` makes the two binaries identical. The
-  choice is between stripping unneeded symbols from every package (smaller, but
-  loses local symbols for debugging) and normalizing the symbol table in the
-  comparison tool (no package change; a documented normalization, because local
-  symbol names do not affect the payload at runtime).
+  fixed `/opt/devkit-placeholder` and normalizes tar and zip timestamps to
+  1980-01-01. `build-package.sh` runs it after every build. Two zlib builds in
+  different directories now compare equal, and the installed `zlib.pc` still
+  receives the install prefix at installation time.
 
-With the text normalization in place, `--no-build-id` is not needed: the build
-directory may vary, matching the conda-build convention of a fixed placeholder.
+  The placeholder does not need to be long. conda-build pads the build prefix
+  only for binary prefix replacement, where the replacement must fit in the
+  original binary field; this project sets `binary_relocation: false` and the
+  script refuses binary placeholders. For text replacement any unique absolute
+  path works, so the historical `/opt/anaconda1anaconda2anaconda3` convention
+  (whose repeated "anaconda" has nothing to do with this channel) is not
+  needed.
+
+- **Info metadata.** `info/index.json` records the build time, and
+  `info/recipe/rendered_recipe.yaml` records the build directory and the build
+  timestamp. These fields are informational, but they still make two otherwise
+  equal archives differ. The normalization now rewrites the index timestamp to
+  the fixed epoch and the rendered build paths to `/opt/devkit-build` (the
+  build directory name ends in the build timestamp, so the name is normalized
+  as well). Provenance remains in the build number and the channel's upload
+  records, not in the package timestamp: the repodata timestamp is read from
+  `info/index.json` and therefore also becomes the fixed epoch.
+- **ELF symbol tables (ThinLTO).** Ninja's CMake enables interprocedural
+  optimization, and CMake's Clang support selects ThinLTO. ThinLTO promotes
+  internal-linkage symbols that are referenced from another module and renames
+  them with a `.llvm.<module hash>` suffix. That hash is the SHA-1 of the
+  module bitcode, and the bitcode contains `SOURCE_FILENAME`, the input path
+  passed to `clang -c` (CMake passes absolute paths). The symbol names therefore
+  change with the build directory, even though the payload does not.
+
+  Flags that were checked and do **not** help: `-frandom-seed` is a GCC option
+  and Clang ignores it; `-fno-unique-internal-linkage-names` controls the
+  unrelated `.__uniq.<hash>` suffix on internal functions and is off by default;
+  `-ffile-prefix-map`, `-fdebug-prefix-map`, `-fdebug-compilation-dir`,
+  `-funique-source-file-names`, `-funique-source-file-identifier` and
+  `-fmodule-name` do not change `SOURCE_FILENAME`. Only passing a relative input
+  path does, which is the approach recommended by the LLVM "Deterministic builds
+  with clang and lld" post for local determinism; CMake's Ninja generator uses
+  absolute paths for out-of-source builds, so this is a build-layout choice, not
+  a compiler flag.
+
+  Two builds of ninja from different directories are bit-identical with full
+  LTO (deterministic numeric suffixes such as `.285`) and with LTO disabled;
+  only ThinLTO varies. `strip --strip-unneeded` also makes the ThinLTO builds
+  identical, but it removes local symbols from every package. The decision is
+  to fix the affected recipe instead: `recipes/ninja/patches/full-lto.patch`
+  replaces CMake's IPO selection with full LTO. Two package builds in different
+  output directories now produce the same SHA-256 for the whole archive.
+
+  This is a package-specific fix, not a global strip. Other packages should be
+  checked for `.llvm.<hash>` local symbols when they are classified; a package
+  that uses ThinLTO and cannot switch to full LTO should either strip its
+  executables and shared libraries or record a documented comparison
+  normalization.
+
+Timestamps: ZIP entries use 1980-01-01, the ZIP epoch floor and the convention
+used by conda-build (verified on a conda-forge package: the `pkg-*.tar.zst` and
+`info-*.tar.zst` entries are 1980-01-01). The same fixed epoch is applied to
+tar members; conda-build itself preserves build-time mtimes there, while Debian
+and Fedora use `SOURCE_DATE_EPOCH` (the source commit timestamp). The fixed
+epoch is a deliberate simplification: package mtimes do not carry provenance,
+and a single value keeps the archive independent of the build time. If
+provenance is needed later, use `SOURCE_DATE_EPOCH` for tar and clamp ZIP
+entries to at least 1980-01-01. That is the Debian and Fedora scheme; it needs
+the source commit timestamp passed into the build, which the current scripts do
+not do.
+
+Build IDs: the current link flags do not request one, so there is nothing to
+normalize. If build IDs are added, use `-Wl,--build-id=sha1` (the Fedora
+default) rather than `--no-build-id`; the ID is a hash of the linked output, so
+it becomes reproducible once the output is path-independent.
 
 Remaining for 3b:
 
-- Decide the ELF symbol policy above.
 - Make the bootstrap closure bit-reproducible first: stable parallelism and
-  any remaining fixed build paths. The text prefix and timestamps are covered;
-  the symbol policy is the open item.
+  any remaining fixed build paths. The text prefix, info metadata and
+  timestamps are covered; ninja's ThinLTO is fixed. The remaining packages have
+  not yet been rebuilt twice and compared.
 - Then classify every non-leaf ordinary package as tier A (reproducible) or
   tier B (not yet) in recipe metadata, with the reason recorded beside tier B
   recipes.

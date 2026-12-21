@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rewrite the build-time prefix in a package archive to a fixed placeholder.
+"""Rewrite build-time paths and timestamps in a package archive to fixed values.
 
 Rattler-build records the host prefix, which includes the build directory, in
 paths.json and in text files, and replaces it with the install prefix at
@@ -7,18 +7,25 @@ installation time. The build directory varies between builds, so the archive
 content varies too. conda-build uses a fixed placeholder for this; this script
 applies the same idea after the build: every text file and every
 paths.json prefix_placeholder is rewritten to FIXED_PLACEHOLDER, which the
-installer then replaces with the install prefix.
+installer then replaces with the install prefix. The placeholder does not need
+to be long: conda-build pads it only for binary prefix replacement, and this
+project disables binary relocation.
+
+The info/ tar also records the build directory (rendered_recipe.yaml) and the
+build time (index.json). Those fields are informational, so they are normalized
+too; otherwise two builds in different directories produce different archives
+even though their payloads compare equal.
 
 Binary prefix placeholders are padded to the length of the original prefix;
 rewriting them to a different-length placeholder would corrupt the binary, so
-the script refuses them. The comparison tool hashes file contents, so the zip
-and tar metadata are not normalized.
+the script refuses them.
 """
 
 import argparse
 import hashlib
 import io
 import json
+import re
 import sys
 import tarfile
 import zipfile
@@ -26,7 +33,9 @@ from pathlib import Path
 
 import compression.zstd
 
-FIXED_PLACEHOLDER = "/opt/devkit1anaconda2anaconda3"
+FIXED_PLACEHOLDER = "/opt/devkit-placeholder"
+FIXED_BUILD_DIR = "/opt/devkit-build"
+FIXED_TIMESTAMP = "1980-01-01T00:00:00Z"
 FIXED_MTIME = 315532800  # 1980-01-01, the ZIP epoch
 ZIP_DATE_TIME = (1980, 1, 1, 0, 0, 0)
 ZIP_EXTERNAL_ATTR = 0o20151000000
@@ -68,12 +77,32 @@ def rewrite_tar(raw: bytes, replacements: dict[str, str]) -> tuple[bytes, dict]:
     return output.getvalue(), hashes
 
 
-def normalize(archive: Path) -> dict:
+def rewrite_info(name: str, data: bytes, output_dir: Path) -> bytes:
+    """Normalize the informational build directory and timestamp in info/."""
+    text = data.decode()
+    if name == "info/index.json":
+        text = re.sub(r'"timestamp":\s*\d+', f'"timestamp": {FIXED_MTIME * 1000}', text)
+    elif name == "info/recipe/rendered_recipe.yaml":
+        text = text.replace(str(output_dir), FIXED_BUILD_DIR)
+        # The build directory name ends in the build timestamp.
+        text = re.sub(r"rattler-build_[^/\s]+", "rattler-build", text)
+        text = re.sub(
+            r"^  timestamp: .*$", f"  timestamp: {FIXED_TIMESTAMP}", text, flags=re.M
+        )
+    return text.encode()
+
+
+def normalize(archive: Path, output_dir: Path | None = None) -> dict:
     with archive.open("rb") as stream:
         if stream.read(4) != b"PK\x03\x04":
             # Test fixtures and legacy .tar.bz2 archives are not .conda zips.
             print(f"warning: not a .conda zip, skipped: {archive}", file=sys.stderr)
             return {"archive": str(archive), "rewritten": 0, "skipped": True}
+    if output_dir is None:
+        # Archives live at <output-dir>/<subdir>/<archive>.
+        output_dir = archive.resolve().parent.parent
+    else:
+        output_dir = output_dir.resolve()
     with zipfile.ZipFile(archive) as package:
         metadata = package.read("metadata.json")
         pkg_name = next(n for n in package.namelist() if n.startswith("pkg-"))
@@ -82,6 +111,9 @@ def normalize(archive: Path) -> dict:
         info_raw = compression.zstd.decompress(package.read(info_name))
 
     info_members = read_members(info_raw)
+    for name in ("info/index.json", "info/recipe/rendered_recipe.yaml"):
+        if name in info_members:
+            info_members[name] = rewrite_info(name, info_members[name], output_dir)
     paths = json.loads(info_members["info/paths.json"])
     replacements = {}
     for entry in paths["paths"]:
@@ -141,9 +173,14 @@ def normalize(archive: Path) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path, nargs="+")
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        help="build output directory (default: the archive's grandparent)",
+    )
     args = parser.parse_args()
     for archive in args.archive:
-        print(json.dumps(normalize(archive)))
+        print(json.dumps(normalize(archive, args.output_dir)))
 
 
 if __name__ == "__main__":

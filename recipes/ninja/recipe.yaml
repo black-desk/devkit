@@ -10,6 +10,8 @@ package:
 source:
   - url: https://github.com/ninja-build/ninja/archive/refs/tags/v${{ version }}.tar.gz
     sha256: 974d6b2f4eeefa25625d34da3cb36bdcebe7fbce40f4c16ac0835fd1c0cbae17
+    patches:
+      - patches/full-lto.patch
 
   # Test-only GoogleTest source matches Ninja's upstream FetchContent pin.
   - url: https://github.com/google/googletest/releases/download/v1.16.0/googletest-1.16.0.tar.gz
