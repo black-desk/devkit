@@ -76,6 +76,7 @@ if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     printf 'build_required=%s\n' "$(jq -r '.selected | length > 0' "$PLAN_FILE")"
     # Compact JSON, one line per job output; the workflow reads them with fromJson.
     printf 'ordinary_levels=%s\n' "$(jq -c '.ordinary_levels' "$PLAN_FILE")"
+    printf 'ordinary_level_count=%s\n' "$(jq '.ordinary_levels | length' "$PLAN_FILE")"
     printf 'ordinary_recipes=%s\n' "$(jq -c '.ordinary_recipes' "$PLAN_FILE")"
   } >>"$GITHUB_OUTPUT"
 fi

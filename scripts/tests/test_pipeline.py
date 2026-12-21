@@ -970,6 +970,7 @@ else:
                 "ordinary_required=true",
                 "build_required=true",
                 'ordinary_levels=[["first"],["second"]]',
+                "ordinary_level_count=2",
                 'ordinary_recipes=["first","second"]',
             ],
         )
@@ -984,6 +985,7 @@ else:
                 "ordinary_required=false",
                 "build_required=false",
                 "ordinary_levels=[]",
+                "ordinary_level_count=0",
                 "ordinary_recipes=[]",
             ],
         )

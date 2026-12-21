@@ -18,7 +18,7 @@ source:
 
 build:
   noarch: generic
-  number: 6
+  number: 7
   string: h${{ hash }}_${{ build_number }}
   script:
     - mkdir -p "${PREFIX}/lib/devkit/etc/ssl/certs"
