@@ -49,6 +49,14 @@ make -j"${CPU_COUNT}" "${args[@]}"
 # in package builders. Validate the library's userspace ABI without keyring writes.
 make "${args[@]}" install
 
+# The sbin tools live one level below bin. The Makefile's RUNPATH is relative
+# to bin and resolves to a nonexistent lib/devkit/lib/devkit/lib from sbin, so
+# key.dns_resolver and request-key could not find libkeyutils.
+for tool in "${PREFIX}/lib/devkit/sbin/"*; do
+  [[ -f "${tool}" ]] || continue
+  patchelf --set-rpath '$ORIGIN:$ORIGIN/../lib' "${tool}"
+done
+
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then

@@ -227,10 +227,12 @@ archived on `archive/phase-2-clang-minimal`.
   (separate audit). Pruning stops a change at the package whose payload is
   identical, and the audit takes the full closure off the daily path; neither
   needs a smaller closure.
-- Keep the NEEDED audit from the phase 2 findings: `check-package.py` checks
-  only that RUNPATH entries stay inside the prefix, and should also require each
-  `NEEDED` entry to resolve through the RUNPATH. The clang-minimal RUNPATH
-  failure in the first build would have been caught at package time.
+- The NEEDED audit from the phase 2 findings is implemented: `check-package.py`
+  requires each `NEEDED` entry to resolve through the ELF's RUNPATH or a sysroot
+  library directory, allowing the virtual DSOs, the loader and the host glibc.
+  The clang-minimal RUNPATH failure would have been caught at package time, and
+  the audit found the same class of bug in `keyutils`: its sbin tools carried a
+  bin-relative RUNPATH and could not find `libkeyutils.so.1`.
 
 ### 3. Reproducible builds and the comparison tool
 

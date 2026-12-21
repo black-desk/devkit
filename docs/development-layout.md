@@ -101,10 +101,14 @@ without exposing ordinary channel C/C++ development interfaces.
 
 `scripts/packaging/check-package.py` checks package-owned installed files and
 ELF properties. It rejects public development interfaces, public runtime DSOs,
-DT_RPATH, absolute/escaping runtime paths, invalid private links and ELF files
-placed in development metadata directories. Dirty tests explicitly allow public
-SONAME symlinks to private runtime libraries; normal tests do not. Imported
-binaries retain their existing `--skip-runpath-check` exceptions.
+DT_RPATH, absolute/escaping runtime paths, unresolved `NEEDED` entries, invalid
+private links and ELF files placed in development metadata directories. The
+`NEEDED` audit resolves each entry through the ELF's RUNPATH and the sysroot
+library directories; the virtual DSOs, the loader and the host glibc are allowed
+by name because a package test does not install the sysroot. Dirty tests
+explicitly allow public SONAME symlinks to private runtime libraries; normal
+tests do not. Imported binaries retain their existing `--skip-runpath-check`
+exceptions.
 
 Bootstrap recipes are built with package tests skipped. Run all installed recipe
 tests after selfhost completes; earlier stages receive stage closure and runtime

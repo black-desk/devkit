@@ -18,6 +18,24 @@ SYSROOTS = tuple(
     PurePosixPath(triplet) / "sysroot"
     for triplet in ("x86_64-pc-linux-gnu", "x86_64-conda-linux-gnu")
 )
+# The virtual DSOs, the loader and the host glibc are provided by the runtime
+# rather than the channel; a package test does not install the sysroot. Every
+# other NEEDED entry must resolve through the ELF's RUNPATH or a sysroot.
+HOST_LIBRARIES = frozenset(
+    {
+        "linux-vdso.so.1",
+        "linux-vdso64.so.1",
+        "ld-linux-x86-64.so.2",
+        "ld64.so.2",
+        "libc.so.6",
+        "libm.so.6",
+        "libpthread.so.0",
+        "libdl.so.2",
+        "librt.so.1",
+        "libutil.so.1",
+        "libresolv.so.2",
+    }
+)
 
 
 def package_files(prefix, package):
@@ -64,6 +82,44 @@ def runpath_errors(path, prefix, dynamic):
                 or target.is_relative_to(prefix / "lib/devkit/sbin")
             ):
                 errors.append(f"metadata runtime search path in {path}: {entry}")
+    return errors
+
+
+def needed_errors(path, prefix, dynamic):
+    """Require every NEEDED entry to resolve like the dynamic loader would.
+
+    The search covers the ELF's $ORIGIN-relative RUNPATH and the sysroot
+    library directories. runpath_errors reports non-runtime or escaping RUNPATH
+    entries, so they are skipped here rather than reported twice.
+    """
+    needed = re.findall(r"Shared library: \[(.*?)\]", dynamic)
+    if not needed:
+        return []
+    search_dirs = []
+    for match in re.finditer(r"\((?:RUNPATH|RPATH)\).*?\[(.*?)\]", dynamic):
+        for entry in match[1].split(":"):
+            if entry == "$ORIGIN" or entry == "${ORIGIN}":
+                suffix = ""
+            elif entry.startswith("$ORIGIN/"):
+                suffix = entry[len("$ORIGIN/") :]
+            elif entry.startswith("${ORIGIN}/"):
+                suffix = entry[len("${ORIGIN}/") :]
+            else:
+                continue
+            if "$" in suffix:
+                continue
+            search_dirs.append((path.parent / suffix).resolve())
+    for triplet in ("x86_64-pc-linux-gnu", "x86_64-conda-linux-gnu"):
+        root = prefix / triplet / "sysroot"
+        for relative in ("lib", "lib64", "usr/lib", "usr/lib64"):
+            search_dirs.append(root / relative)
+    errors = []
+    for name in needed:
+        if name in HOST_LIBRARIES:
+            continue
+        if any((directory / name).exists() for directory in search_dirs):
+            continue
+        errors.append(f"unresolved NEEDED entry in {path}: {name}")
     return errors
 
 
@@ -133,6 +189,7 @@ def check_prefix(
         ).stdout
         if check_runpath:
             errors.extend(runpath_errors(path, prefix, dynamic))
+            errors.extend(needed_errors(path, prefix, dynamic))
         if (
             relative.is_relative_to(DEVELOPMENT)
             and any(
