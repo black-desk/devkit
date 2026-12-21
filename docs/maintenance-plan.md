@@ -236,18 +236,31 @@ archived on `archive/phase-2-clang-minimal`.
 
 ### 3. Reproducible builds and the comparison tool
 
-Dependencies: phase 1. The set that must be reproducible is the 39-recipe
-closure plus the non-leaf ordinary packages; phase 2 no longer shrinks it.
+Status (2026-12-22): 3a is implemented; 3b is not. The set that must be
+reproducible is the 39-recipe closure plus the non-leaf ordinary packages;
+phase 2 no longer shrinks it.
 
-- Add a comparison tool that hashes every file outside `info/` in two archives
-  and reports equality. Build number and build string are excluded by
-  construction because an identical rebuild is never published.
+#### 3a. Comparison tool
+
+Dependencies: none.
+
+`scripts/compare-archives.py` takes two package archives (`.conda` or
+`.tar.bz2`), hashes every payload member outside `info/` and reports equality.
+Build number and build string live in `info/`, so an identical rebuild compares
+equal without normalization. Symlink and hardlink targets are compared;
+directory entries are ignored. `--json` prints the report; the exit status is 0
+when equal and 1 when different. The comparison is strict: normalization
+beyond build metadata needs a written reason next to the comparison rule. Five
+unit tests cover equal archives, changed content, a missing file, ignored
+`info/` and symlink targets.
+
+#### 3b. Reproducible closure
+
 - Make the bootstrap closure bit-reproducible first: fixed archive timestamps,
-  deterministic `-frandom-seed`, stable parallelism, fixed build paths. Then
-  classify every non-leaf ordinary package as tier A (reproducible) or tier B
-  (not yet) in recipe metadata, with the reason recorded beside tier B recipes.
-- Comparison is strict. Normalization beyond build metadata needs a written
-  reason next to the comparison rule.
+  deterministic `-frandom-seed`, stable parallelism, fixed build paths.
+- Then classify every non-leaf ordinary package as tier A (reproducible) or
+  tier B (not yet) in recipe metadata, with the reason recorded beside tier B
+  recipes.
 
 ### 4. Output-equality pruning
 
