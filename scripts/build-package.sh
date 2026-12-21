@@ -60,3 +60,14 @@ DEVKIT_RUN_TESTS="${DEVKIT_RUN_TESTS:-0}" "$RBT" build \
   "${variant_args[@]}" \
   --output-dir "$OUTPUT_DIR" \
   "$@"
+
+# Rattler-build embeds the build directory in text files and paths.json. The
+# build directory varies between builds, so rewrite the prefix to a fixed
+# placeholder and normalize archive timestamps; a rebuild of the same inputs
+# then produces the same archive. The .conda format is the only one built.
+mapfile -d '' -t archives < <(
+  find "$OUTPUT_DIR" -maxdepth 2 -type f -name '*.conda' -print0
+)
+if ((${#archives[@]})); then
+  python3 "$ROOT/scripts/normalize-prefix.py" "${archives[@]}"
+fi

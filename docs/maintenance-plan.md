@@ -256,8 +256,41 @@ unit tests cover equal archives, changed content, a missing file, ignored
 
 #### 3b. Reproducible closure
 
-- Make the bootstrap closure bit-reproducible first: fixed archive timestamps,
-  deterministic `-frandom-seed`, stable parallelism, fixed build paths.
+Status (2026-12-22): the archive normalization is implemented; the ELF symbol
+table policy and the tier classification are open.
+
+Local experiments against the CI selfhost channel (building zlib and ninja
+twice with different output directories) found two independent sources of
+variation:
+
+- **Text prefixes.** Rattler-build records the host prefix, which includes the
+  build directory, in `paths.json` and in text files such as `.pc`. A different
+  build directory therefore changes the archive. `scripts/normalize-prefix.py`
+  rewrites every text prefix and every `paths.json` `prefix_placeholder` to a
+  fixed `/opt/devkit1anaconda2anaconda3`, the conda-build convention, and
+  normalizes tar and zip timestamps to 1980-01-01. `build-package.sh` runs it
+  after every build. Two zlib builds in different directories now compare
+  equal, and the installed `zlib.pc` still receives the install prefix at
+  installation time.
+- **ELF symbol tables.** Clang names local string-literal symbols
+  `.str.N.llvm.<hash>` after the module path. `-frandom-seed`,
+  `-fno-unique-internal-linkage-names` and `-ffile-prefix-map` do not change
+  these names. A `bin/ninja` built in two directories differs only in these
+  local symbols; `strip --strip-unneeded` makes the two binaries identical. The
+  choice is between stripping unneeded symbols from every package (smaller, but
+  loses local symbols for debugging) and normalizing the symbol table in the
+  comparison tool (no package change; a documented normalization, because local
+  symbol names do not affect the payload at runtime).
+
+With the text normalization in place, `--no-build-id` is not needed: the build
+directory may vary, matching the conda-build convention of a fixed placeholder.
+
+Remaining for 3b:
+
+- Decide the ELF symbol policy above.
+- Make the bootstrap closure bit-reproducible first: stable parallelism and
+  any remaining fixed build paths. The text prefix and timestamps are covered;
+  the symbol policy is the open item.
 - Then classify every non-leaf ordinary package as tier A (reproducible) or
   tier B (not yet) in recipe metadata, with the reason recorded beside tier B
   recipes.
