@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as directory:
         "[user]\nname=Devkit Test\nprimary_email=devkit@example.invalid\n"
         "[new]\ntags=inbox;\n"
     )
-    subprocess.run(["notmuch", "new"], env=env, check=True)
+    subprocess.run(["notmuch", "new"], env=env, check=True, timeout=60)
     config = root / "config/aerc"
     config.mkdir(parents=True)
     (config / "accounts.conf").write_text(
@@ -87,6 +87,11 @@ with tempfile.TemporaryDirectory() as directory:
             print(log.read_text())
         raise
     finally:
-        os.kill(pid, signal.SIGTERM)
+        # aerc does not always exit on SIGTERM; a stuck child would otherwise
+        # block waitpid until the job timeout. SIGKILL keeps the test bounded.
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
         os.waitpid(pid, 0)
         os.close(terminal)

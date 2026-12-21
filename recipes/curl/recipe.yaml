@@ -24,7 +24,7 @@ outputs:
   - package:
       name: curl
     build:
-      number: 14
+      number: 15
       # Native compiler paths use the prefix tracked by Conda text relocation.
       merge_build_and_host_envs: true
       string: h${{ hash }}_${{ build_number }}
@@ -246,7 +246,7 @@ outputs:
   - package:
       name: libcurl
     build:
-      number: 14
+      number: 15
       string: meta_h${{ hash }}_${{ build_number }}
       noarch: generic
       script: "true"

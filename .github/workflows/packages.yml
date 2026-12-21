@@ -31,6 +31,7 @@ jobs:
       # Compact JSON for "fromJson": the ordinary dependency levels and the
       # test matrix, one recipe per job.
       ordinary_levels: ${{ steps.plan.outputs.ordinary_levels }}
+      ordinary_level_count: ${{ steps.plan.outputs.ordinary_level_count }}
       ordinary_recipes: ${{ steps.plan.outputs.ordinary_recipes }}
     steps:
       - name: Check out repository
@@ -231,7 +232,8 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
-      (needs.plan.outputs.bootstrap_required == 'false' || needs.smoke.result == 'success')
+      (needs.plan.outputs.bootstrap_required == 'false' || needs.smoke.result == 'success') &&
+      0 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
     permissions:
       contents: read
@@ -251,7 +253,8 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-0.outputs.status == 'complete'
+      needs.ordinary-level-0.outputs.status == 'complete' &&
+      1 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
     permissions:
       contents: read
@@ -273,7 +276,8 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-1.outputs.status == 'complete'
+      needs.ordinary-level-1.outputs.status == 'complete' &&
+      2 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
     permissions:
       contents: read
@@ -295,7 +299,8 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-2.outputs.status == 'complete'
+      needs.ordinary-level-2.outputs.status == 'complete' &&
+      3 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
     permissions:
       contents: read
@@ -317,7 +322,8 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-3.outputs.status == 'complete'
+      needs.ordinary-level-3.outputs.status == 'complete' &&
+      4 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
     permissions:
       contents: read
@@ -339,7 +345,8 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-4.outputs.status == 'complete'
+      needs.ordinary-level-4.outputs.status == 'complete' &&
+      5 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
     permissions:
       contents: read
@@ -361,7 +368,8 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-5.outputs.status == 'complete'
+      needs.ordinary-level-5.outputs.status == 'complete' &&
+      6 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
     permissions:
       contents: read
@@ -383,7 +391,8 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-6.outputs.status == 'complete'
+      needs.ordinary-level-6.outputs.status == 'complete' &&
+      7 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
     permissions:
       contents: read
@@ -405,7 +414,8 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-7.outputs.status == 'complete'
+      needs.ordinary-level-7.outputs.status == 'complete' &&
+      8 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
     permissions:
       contents: read
