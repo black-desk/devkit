@@ -230,6 +230,7 @@ class PipelineTests(unittest.TestCase):
             "channel-artifact.py",
             "bootstrap-fingerprint.py",
             "clean-build-outputs.py",
+            "normalize-prefix.py",
             "stage-state.py",
             "fetch-stage-work.py",
             "build-package.sh",
