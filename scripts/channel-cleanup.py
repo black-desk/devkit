@@ -91,8 +91,9 @@ def graphql(token_value: str, query: str, variables: dict) -> dict:
 
 
 def variants(token_value: str, channel: str, name: str) -> list[dict]:
+    # The API's page parameter is zero-based; page 1 is past a one-page result.
     result: list[dict] = []
-    page = 1
+    page = 0
     while True:
         data = graphql(
             token_value,
@@ -104,7 +105,7 @@ def variants(token_value: str, channel: str, name: str) -> list[dict]:
             return result
         page_result = package["variants"]
         result.extend(page_result["page"])
-        if page >= page_result["pages"]:
+        if page + 1 >= page_result["pages"]:
             return result
         page += 1
 
