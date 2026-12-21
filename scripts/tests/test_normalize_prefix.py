@@ -20,7 +20,7 @@ NORMALIZE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(NORMALIZE)
 
 
-def make_package(path, files, placeholders):
+def make_package(path, files, placeholders, info_files=None):
     pkg = io.BytesIO()
     with tarfile.open(fileobj=pkg, mode="w") as tar:
         for name, data in files.items():
@@ -47,6 +47,10 @@ def make_package(path, files, placeholders):
         member = tarfile.TarInfo("info/paths.json")
         member.size = len(data)
         tar.addfile(member, io.BytesIO(data))
+        for name, data in (info_files or {}).items():
+            member = tarfile.TarInfo(name)
+            member.size = len(data)
+            tar.addfile(member, io.BytesIO(data))
     with zipfile.ZipFile(path, "w") as package:
         package.writestr("metadata.json", '{"conda_pkg_format_version": 2}')
         package.writestr(
@@ -103,6 +107,45 @@ class NormalizeTests(unittest.TestCase):
         NORMALIZE.normalize(archive)
         _, mtimes, _ = read_package(archive)
         self.assertEqual(mtimes["lib/data"], NORMALIZE.FIXED_MTIME)
+
+    def test_info_build_dir_and_timestamp_are_normalized(self):
+        archive = self.root / "linux-64" / "test.conda"
+        archive.parent.mkdir()
+        build_dir = str(archive.resolve().parent.parent)
+        rendered = (
+            "directories:\n"
+            f"  build_dir: {build_dir}/bld/rattler-build_test_1797875948\n"
+            "channels:\n"
+            "  timestamp: 2026-12-21T17:59:08.024126058Z\n"
+        ).encode()
+        index = f'{{"timestamp": 1797875948024, "build": "h1_0"}}'.encode()
+        make_package(
+            archive,
+            {"lib/data": b"x"},
+            {},
+            {
+                "info/index.json": index,
+                "info/recipe/rendered_recipe.yaml": rendered,
+            },
+        )
+        NORMALIZE.normalize(archive)
+        with zipfile.ZipFile(archive) as package:
+            info_name = next(n for n in package.namelist() if n.startswith("info-"))
+            info_raw = compression.zstd.decompress(package.read(info_name))
+        with tarfile.open(fileobj=io.BytesIO(info_raw)) as tar:
+            normalized_index = tar.extractfile("info/index.json").read()
+            normalized_recipe = tar.extractfile(
+                "info/recipe/rendered_recipe.yaml"
+            ).read()
+        self.assertIn(
+            f'"timestamp": {NORMALIZE.FIXED_MTIME * 1000}'.encode(), normalized_index
+        )
+        self.assertNotIn(build_dir.encode(), normalized_recipe)
+        self.assertIn(NORMALIZE.FIXED_BUILD_DIR.encode(), normalized_recipe)
+        self.assertIn(b"/bld/rattler-build\n", normalized_recipe)
+        self.assertIn(
+            f"  timestamp: {NORMALIZE.FIXED_TIMESTAMP}".encode(), normalized_recipe
+        )
 
     def test_binary_placeholder_is_refused(self):
         archive = self.root / "test.conda"

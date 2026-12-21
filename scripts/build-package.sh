@@ -69,5 +69,6 @@ mapfile -d '' -t archives < <(
   find "$OUTPUT_DIR" -maxdepth 2 -type f -name '*.conda' -print0
 )
 if ((${#archives[@]})); then
-  python3 "$ROOT/scripts/normalize-prefix.py" "${archives[@]}"
+  python3 "$ROOT/scripts/normalize-prefix.py" \
+    --output-dir "$OUTPUT_DIR" "${archives[@]}"
 fi
