@@ -237,8 +237,8 @@ archived on `archive/phase-2-clang-minimal`.
 ### 3. Reproducible builds and the comparison tool
 
 Status (2026-12-22): 3a is implemented; 3b is not. The set that must be
-reproducible is the 39-recipe closure plus the non-leaf ordinary packages;
-phase 2 no longer shrinks it.
+reproducible is the 39-recipe closure plus the non-leaf ordinary packages; phase
+2 no longer shrinks it.
 
 #### 3a. Comparison tool
 
@@ -249,10 +249,10 @@ Dependencies: none.
 Build number and build string live in `info/`, so an identical rebuild compares
 equal without normalization. Symlink and hardlink targets are compared;
 directory entries are ignored. `--json` prints the report; the exit status is 0
-when equal and 1 when different. The comparison is strict: normalization
-beyond build metadata needs a written reason next to the comparison rule. Five
-unit tests cover equal archives, changed content, a missing file, ignored
-`info/` and symlink targets.
+when equal and 1 when different. The comparison is strict: normalization beyond
+build metadata needs a written reason next to the comparison rule. Five unit
+tests cover equal archives, changed content, a missing file, ignored `info/` and
+symlink targets.
 
 #### 3b. Reproducible closure
 
@@ -260,9 +260,8 @@ Status (2026-12-22): the archive normalization is implemented and ninja is
 bit-reproducible after switching it from ThinLTO to full LTO. The tier
 classification is open.
 
-Local experiments against the CI selfhost channel (building zlib and ninja
-twice with different output directories) found two independent sources of
-variation:
+Local experiments against the CI selfhost channel (building zlib and ninja twice
+with different output directories) found two independent sources of variation:
 
 - **Text prefixes.** Rattler-build records the host prefix, which includes the
   build directory, in `paths.json` and in text files such as `.pc`. A different
@@ -278,25 +277,24 @@ variation:
   original binary field; this project sets `binary_relocation: false` and the
   script refuses binary placeholders. For text replacement any unique absolute
   path works, so the historical `/opt/anaconda1anaconda2anaconda3` convention
-  (whose repeated "anaconda" has nothing to do with this channel) is not
-  needed.
+  (whose repeated "anaconda" has nothing to do with this channel) is not needed.
 
 - **Info metadata.** `info/index.json` records the build time, and
   `info/recipe/rendered_recipe.yaml` records the build directory and the build
   timestamp. These fields are informational, but they still make two otherwise
   equal archives differ. The normalization now rewrites the index timestamp to
-  the fixed epoch and the rendered build paths to `/opt/devkit-build` (the
-  build directory name ends in the build timestamp, so the name is normalized
-  as well). Provenance remains in the build number and the channel's upload
+  the fixed epoch and the rendered build paths to `/opt/devkit-build` (the build
+  directory name ends in the build timestamp, so the name is normalized as
+  well). Provenance remains in the build number and the channel's upload
   records, not in the package timestamp: the repodata timestamp is read from
   `info/index.json` and therefore also becomes the fixed epoch.
 - **ELF symbol tables (ThinLTO).** Ninja's CMake enables interprocedural
   optimization, and CMake's Clang support selects ThinLTO. ThinLTO promotes
   internal-linkage symbols that are referenced from another module and renames
-  them with a `.llvm.<module hash>` suffix. That hash is the SHA-1 of the
-  module bitcode, and the bitcode contains `SOURCE_FILENAME`, the input path
-  passed to `clang -c` (CMake passes absolute paths). The symbol names therefore
-  change with the build directory, even though the payload does not.
+  them with a `.llvm.<module hash>` suffix. That hash is the SHA-1 of the module
+  bitcode, and the bitcode contains `SOURCE_FILENAME`, the input path passed to
+  `clang -c` (CMake passes absolute paths). The symbol names therefore change
+  with the build directory, even though the payload does not.
 
   Flags that were checked and do **not** help: `-frandom-seed` is a GCC option
   and Clang ignores it; `-fno-unique-internal-linkage-names` controls the
@@ -309,11 +307,11 @@ variation:
   absolute paths for out-of-source builds, so this is a build-layout choice, not
   a compiler flag.
 
-  Two builds of ninja from different directories are bit-identical with full
-  LTO (deterministic numeric suffixes such as `.285`) and with LTO disabled;
-  only ThinLTO varies. `strip --strip-unneeded` also makes the ThinLTO builds
-  identical, but it removes local symbols from every package. The decision is
-  to fix the affected recipe instead: `recipes/ninja/patches/full-lto.patch`
+  Two builds of ninja from different directories are bit-identical with full LTO
+  (deterministic numeric suffixes such as `.285`) and with LTO disabled; only
+  ThinLTO varies. `strip --strip-unneeded` also makes the ThinLTO builds
+  identical, but it removes local symbols from every package. The decision is to
+  fix the affected recipe instead: `recipes/ninja/patches/full-lto.patch`
   replaces CMake's IPO selection with full LTO. Two package builds in different
   output directories now produce the same SHA-256 for the whole archive.
 
@@ -325,15 +323,14 @@ variation:
 
 Timestamps: ZIP entries use 1980-01-01, the ZIP epoch floor and the convention
 used by conda-build (verified on a conda-forge package: the `pkg-*.tar.zst` and
-`info-*.tar.zst` entries are 1980-01-01). The same fixed epoch is applied to
-tar members; conda-build itself preserves build-time mtimes there, while Debian
-and Fedora use `SOURCE_DATE_EPOCH` (the source commit timestamp). The fixed
-epoch is a deliberate simplification: package mtimes do not carry provenance,
-and a single value keeps the archive independent of the build time. If
-provenance is needed later, use `SOURCE_DATE_EPOCH` for tar and clamp ZIP
-entries to at least 1980-01-01. That is the Debian and Fedora scheme; it needs
-the source commit timestamp passed into the build, which the current scripts do
-not do.
+`info-*.tar.zst` entries are 1980-01-01). The same fixed epoch is applied to tar
+members; conda-build itself preserves build-time mtimes there, while Debian and
+Fedora use `SOURCE_DATE_EPOCH` (the source commit timestamp). The fixed epoch is
+a deliberate simplification: package mtimes do not carry provenance, and a
+single value keeps the archive independent of the build time. If provenance is
+needed later, use `SOURCE_DATE_EPOCH` for tar and clamp ZIP entries to at least
+1980-01-01. That is the Debian and Fedora scheme; it needs the source commit
+timestamp passed into the build, which the current scripts do not do.
 
 Build IDs: the current link flags do not request one, so there is nothing to
 normalize. If build IDs are added, use `-Wl,--build-id=sha1` (the Fedora
@@ -342,12 +339,12 @@ it becomes reproducible once the output is path-independent.
 
 Remaining for 3b:
 
-- Make the bootstrap closure bit-reproducible first: stable parallelism and
-  any remaining fixed build paths. The text prefix, info metadata and
-  timestamps are covered; ninja's ThinLTO is fixed. The remaining packages have
-  not yet been rebuilt twice and compared.
-- Then classify every non-leaf ordinary package as tier A (reproducible) or
-  tier B (not yet) in recipe metadata, with the reason recorded beside tier B
+- Make the bootstrap closure bit-reproducible first: stable parallelism and any
+  remaining fixed build paths. The text prefix, info metadata and timestamps are
+  covered; ninja's ThinLTO is fixed. The remaining packages have not yet been
+  rebuilt twice and compared.
+- Then classify every non-leaf ordinary package as tier A (reproducible) or tier
+  B (not yet) in recipe metadata, with the reason recorded beside tier B
   recipes.
 
 ### 4. Output-equality pruning
