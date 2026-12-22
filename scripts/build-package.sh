@@ -55,10 +55,12 @@ variant_args=()
 # Build in a fixed absolute path. Every build then sees the same build prefix
 # and the same SOURCE_FILENAME, so ThinLTO module hashes do not depend on the
 # output directory. A mount namespace gives each build its own storage at that
-# path, so concurrent builds of the same recipe do not collide.
+# path, so concurrent builds of the same recipe do not collide. The namespace
+# maps the calling user to itself; the mount capabilities are dropped before
+# the build runs, so build-tree tests see normal file permissions.
 FIXED_BUILD_PATH="${DEVKIT_FIXED_BUILD_PATH:-/tmp/devkit-build/out}"
 FIXED_BUILD_PATH="$(realpath -m "$FIXED_BUILD_PATH")"
-if ! unshare --user --map-root-user --mount --propagation private true 2>/dev/null; then
+if ! unshare --user --map-current-user --keep-caps --mount --propagation private true 2>/dev/null; then
   printf 'error: unprivileged user namespaces are unavailable\n' >&2
   printf '       on Ubuntu 24.04 run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\n' >&2
   exit 1
@@ -81,7 +83,7 @@ cleanup() {
 trap cleanup EXIT
 
 set +e
-unshare --user --map-root-user --mount --propagation private -- \
+unshare --user --map-current-user --keep-caps --mount --propagation private -- \
   bash "$ROOT/scripts/build-in-namespace.sh" \
   "$FIXED_BUILD_PATH" "$WORK" "$OUTPUT_DIR" -- \
   "$RBT" build \

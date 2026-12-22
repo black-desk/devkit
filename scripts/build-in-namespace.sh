@@ -4,10 +4,10 @@ set -euo pipefail
 # Set up the fixed build path in a mount namespace and run the build.
 #
 # The caller creates a per-build work directory and runs this script through
-# "unshare --user --map-root-user --mount". The fixed path is the same for
-# every build, so the compiler sees the same SOURCE_FILENAME and build prefix.
-# The bind mount gives each build its own storage at that path, so concurrent
-# builds of the same recipe do not collide.
+# "unshare --user --map-current-user --keep-caps --mount". The fixed path is the
+# same for every build, so the compiler sees the same SOURCE_FILENAME and build
+# prefix. The bind mount gives each build its own storage at that path, so
+# concurrent builds of the same recipe do not collide.
 
 if (($# < 5)); then
   echo "usage: build-in-namespace.sh FIXED_PATH WORK_DIR REAL_OUTPUT_DIR -- command..." >&2
@@ -36,4 +36,8 @@ export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 export TMPDIR="$WORK_DIR/tmp"
 export HOME="$WORK_DIR/home"
 
-exec "$@"
+# The capabilities are needed only for the bind mounts above. Drop them so the
+# build runs as a normal user and permission checks keep their behavior; as
+# fake root, for example, a build test that expects a non-writable TMPDIR to
+# fail would succeed instead.
+exec setpriv --bounding-set=-all --inh-caps=-all -- "$@"

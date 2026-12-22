@@ -125,7 +125,9 @@ providers resolve from the public channel.
   compiler's `SOURCE_FILENAME` do not depend on the real output directory. The
   real output directory is only the export target. `package-job.yml` enables
   unprivileged user namespaces on Ubuntu 24.04 with
-  `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+  `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. The namespace maps
+  the calling user to itself and drops the mount capabilities before the build,
+  so build-tree tests see normal file permissions.
 - Each level uploads its partial channel. The Assemble job merges all levels,
   re-indexes, completes `stage-packages.txt` and seals the channel. The seal
   fails when any selected recipe has no archive, so a level that did not run
