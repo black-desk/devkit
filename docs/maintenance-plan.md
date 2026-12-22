@@ -279,35 +279,25 @@ with different output directories) found the following sources of variation:
   `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
 - **Text prefixes.** Rattler-build records the host prefix in `paths.json` and
-  in text files such as `.pc`. With the fixed build path the prefix is already
-  the same for every build, but it still contains `/tmp/devkit-build/out`, so
-  `scripts/normalize-prefix.py` rewrites every text prefix and every
-  `paths.json` `prefix_placeholder` to `/opt/devkit-placeholder` and normalizes
-  tar and zip timestamps to 1980-01-01. `build-package.sh` runs it after every
-  build. The installed `zlib.pc` still receives the install prefix at
-  installation time.
-
-  The placeholder does not need to be long for text files: any unique absolute
-  path works, so the historical `/opt/anaconda1anaconda2anaconda3` convention
-  (whose repeated "anaconda" has nothing to do with this channel) is not needed.
-  Binary files are different. Rattler-build records the 255-byte build prefix as
-  a binary `prefix_placeholder`, and the installer replaces it with the install
-  prefix padded with null bytes, so the replacement must keep the same length.
-  The script rewrites each binary placeholder to `/opt/devkit-placeholder`
-  padded with `/` to the original length and updates the recorded SHA-256 and
-  size. The package stays relocatable at install time.
+  in text files such as `.pc`. With the fixed build path that prefix is already
+  the same 255-byte value for every build, and it is a valid install-time
+  placeholder: the installer replaces it with the install prefix. This was
+  verified by installing an unnormalized archive into a test prefix, where
+  `zlib.pc` showed that prefix. No post-build path rewriting is needed.
   `binary_relocation: false` only disables rattler-build's RUNPATH relinking; it
-  does not disable this prefix substitution.
+  does not disable this prefix substitution. The historical
+  `/opt/anaconda1anaconda2anaconda3` convention is not needed either: the
+  placeholder only has to be unique and absolute, and the fixed build path
+  already provides that.
 
 - **Info metadata.** `info/index.json` records the build time, and
-  `info/recipe/rendered_recipe.yaml` records the build directory and the build
-  timestamp. These fields are informational, but they still make two otherwise
-  equal archives differ. The normalization rewrites the index timestamp to the
-  fixed epoch and the rendered build paths from `/tmp/devkit-build/out` to
-  `/opt/devkit-build` (the build directory name is normalized as well).
-  Provenance remains in the build number and the channel's upload records, not
-  in the package timestamp: the repodata timestamp is read from
-  `info/index.json` and therefore also becomes the fixed epoch.
+  `info/recipe/rendered_recipe.yaml` records the build timestamp. These fields
+  are informational, but they still make two otherwise equal archives differ.
+  `scripts/normalize-timestamps.py` rewrites them to the fixed epoch after every
+  build. The rendered build directory is already fixed by the mount namespace
+  and is left unchanged. Provenance remains in the build number and the
+  channel's upload records, not in the package timestamp: the repodata timestamp
+  is read from `info/index.json` and therefore also becomes the fixed epoch.
 - **ELF symbol tables (ThinLTO).** Ninja's CMake enables interprocedural
   optimization, and CMake's Clang support selects ThinLTO. ThinLTO promotes
   internal-linkage symbols that are referenced from another module and renames
@@ -338,13 +328,21 @@ with different output directories) found the following sources of variation:
 Timestamps: ZIP entries use 1980-01-01, the ZIP epoch floor and the convention
 used by conda-build (verified on a conda-forge package: the `pkg-*.tar.zst` and
 `info-*.tar.zst` entries are 1980-01-01). The same fixed epoch is applied to tar
-members; conda-build itself preserves build-time mtimes there, while Debian and
-Fedora use `SOURCE_DATE_EPOCH` (the source commit timestamp). The fixed epoch is
-a deliberate simplification: package mtimes do not carry provenance, and a
-single value keeps the archive independent of the build time. If provenance is
-needed later, use `SOURCE_DATE_EPOCH` for tar and clamp ZIP entries to at least
-1980-01-01. That is the Debian and Fedora scheme; it needs the source commit
-timestamp passed into the build, which the current scripts do not do.
+members. Rattler-build sets every member's mtime and the `info/index.json`
+timestamp to the current build time and exports `SOURCE_DATE_EPOCH` to the build
+script from that value; it does not read `SOURCE_DATE_EPOCH` as an input, so
+setting it outside `rattler-build` does not change the package timestamp.
+`scripts/normalize-timestamps.py` therefore rewrites the archive after the
+build. Build tools can still honor `SOURCE_DATE_EPOCH` themselves, for example
+clang uses it for `__DATE__` and `__TIME__`.
+
+The fixed epoch is a deliberate simplification: package mtimes do not carry
+provenance, and a single value keeps the archive independent of the build time.
+Debian and Fedora instead use `SOURCE_DATE_EPOCH` (the source commit timestamp).
+If provenance is needed later, use `SOURCE_DATE_EPOCH` for tar and clamp ZIP
+entries to at least 1980-01-01. That is the Debian and Fedora scheme; it needs
+the source commit timestamp passed into the build, which the current scripts do
+not do.
 
 Build IDs: the current link flags do not request one, so there is nothing to
 normalize. If build IDs are added, use `-Wl,--build-id=sha1` (the Fedora
@@ -354,9 +352,9 @@ it becomes reproducible once the output is path-independent.
 Remaining for 3b:
 
 - Make the bootstrap closure bit-reproducible first: stable parallelism and any
-  remaining fixed build paths. The text prefix, info metadata and timestamps are
-  covered; ninja's ThinLTO is fixed. The remaining packages have not yet been
-  rebuilt twice and compared.
+  remaining fixed build paths. Timestamps are covered and the fixed build path
+  makes the prefix identical; ninja's ThinLTO is fixed. The remaining packages
+  have not yet been rebuilt twice and compared.
 - Then classify every non-leaf ordinary package as tier A (reproducible) or tier
   B (not yet) in recipe metadata, with the reason recorded beside tier B
   recipes.

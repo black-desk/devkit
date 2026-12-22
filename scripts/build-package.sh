@@ -112,14 +112,14 @@ for subdir in linux-64 noarch; do
   cp "$WORK/out/$subdir/"*.conda "$OUTPUT_DIR/$subdir/"
 done
 
-# Rattler-build embeds the build directory in text files and paths.json. The
-# fixed path is already independent of the real output directory, but the
-# archive still contains build timestamps and the install-time prefix
-# placeholder, so normalize both. The .conda format is the only one built.
+# Rattler-build records the build time in the archive; normalize it to a fixed
+# epoch. The build prefix is already the same for every build because the build
+# runs at a fixed path, and it is the placeholder that the installer replaces
+# with the install prefix, so no path rewriting is needed. The .conda format is
+# the only one built.
 mapfile -d '' -t archives < <(
   find "$OUTPUT_DIR" -maxdepth 2 -type f -name '*.conda' -print0
 )
 if ((${#archives[@]})); then
-  python3 "$ROOT/scripts/normalize-prefix.py" \
-    --output-dir "$OUTPUT_DIR" --build-dir "$FIXED_BUILD_PATH" "${archives[@]}"
+  python3 "$ROOT/scripts/normalize-timestamps.py" "${archives[@]}"
 fi

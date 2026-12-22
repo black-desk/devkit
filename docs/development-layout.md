@@ -74,6 +74,11 @@ A per-build work directory backs the bind mount, so concurrent builds of the
 same recipe do not collide. The workflow enables the namespace on Ubuntu 24.04
 with `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
+The fixed build prefix is also the install-time placeholder that rattler-build
+records in `info/paths.json` and in text files. It is identical for every build,
+so no post-build path rewriting is needed; `scripts/normalize-timestamps.py`
+only normalizes timestamps.
+
 ## Runtime paths
 
 Use build-system support for distinct build/install paths where available.
