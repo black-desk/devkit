@@ -20,7 +20,7 @@ NORMALIZE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(NORMALIZE)
 
 
-def make_package(path, files, placeholders, info_files=None):
+def make_package(path, files, placeholders, info_files=None, file_modes=None):
     pkg = io.BytesIO()
     with tarfile.open(fileobj=pkg, mode="w") as tar:
         for name, data in files.items():
@@ -35,7 +35,7 @@ def make_package(path, files, placeholders, info_files=None):
             {
                 "_path": name,
                 "path_type": "hardlink",
-                "file_mode": "text",
+                "file_mode": (file_modes or {}).get(name, "text"),
                 "prefix_placeholder": placeholder,
                 "sha256": hashlib.sha256(data).hexdigest(),
                 "size_in_bytes": len(data),
@@ -147,43 +147,34 @@ class NormalizeTests(unittest.TestCase):
             f"  timestamp: {NORMALIZE.FIXED_TIMESTAMP}".encode(), normalized_recipe
         )
 
-    def test_binary_placeholder_is_refused(self):
+    def test_binary_placeholder_is_rewritten_same_length(self):
         archive = self.root / "test.conda"
-        make_package(archive, {"lib/data": b"x"}, {})
-        with zipfile.ZipFile(archive) as package:
-            pkg_name = next(n for n in package.namelist() if n.startswith("pkg-"))
-            info_name = next(n for n in package.namelist() if n.startswith("info-"))
-            pkg_raw = compression.zstd.decompress(package.read(pkg_name))
-            info_raw = compression.zstd.decompress(package.read(info_name))
-        paths = json.loads(
-            tarfile.open(fileobj=io.BytesIO(info_raw))
-            .extractfile("info/paths.json")
-            .read()
+        build_prefix = "/tmp/build/bld/rattler-build_test/host_env_placehold"
+        content = b"\x00" + build_prefix.encode() + b"/lib\x00"
+        make_package(
+            archive,
+            {"lib/data": content},
+            {"lib/data": build_prefix},
+            file_modes={"lib/data": "binary"},
         )
-        paths["paths"].append(
-            {
-                "_path": "lib/data",
-                "path_type": "hardlink",
-                "file_mode": "binary",
-                "prefix_placeholder": "/tmp/build",
-                "sha256": "0" * 64,
-                "size_in_bytes": 1,
-            }
+        NORMALIZE.normalize(archive)
+        files, _, paths = read_package(archive)
+        fixed = NORMALIZE.fixed_binary_placeholder(len(build_prefix))
+        expected = b"\x00" + fixed + b"/lib\x00"
+        self.assertEqual(files["lib/data"], expected)
+        entry = paths["paths"][0]
+        self.assertEqual(entry["prefix_placeholder"], fixed.decode())
+        self.assertEqual(entry["sha256"], hashlib.sha256(expected).hexdigest())
+        self.assertEqual(entry["size_in_bytes"], len(expected))
+
+    def test_short_binary_placeholder_is_refused(self):
+        archive = self.root / "test.conda"
+        make_package(
+            archive,
+            {"lib/data": b"/tmp/lib"},
+            {"lib/data": "/tmp"},
+            file_modes={"lib/data": "binary"},
         )
-        info = io.BytesIO()
-        with tarfile.open(fileobj=info, mode="w") as tar:
-            data = json.dumps(paths).encode()
-            member = tarfile.TarInfo("info/paths.json")
-            member.size = len(data)
-            tar.addfile(member, io.BytesIO(data))
-        with zipfile.ZipFile(archive, "w") as package:
-            package.writestr("metadata.json", '{"conda_pkg_format_version": 2}')
-            package.writestr(
-                "pkg-test-1.0-0.tar.zst", compression.zstd.compress(pkg_raw)
-            )
-            package.writestr(
-                "info-test-1.0-0.tar.zst", compression.zstd.compress(info.getvalue())
-            )
         with self.assertRaises(SystemExit):
             NORMALIZE.normalize(archive)
 
