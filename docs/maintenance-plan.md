@@ -334,7 +334,11 @@ script from that value; it does not read `SOURCE_DATE_EPOCH` as an input, so
 setting it outside `rattler-build` does not change the package timestamp.
 `scripts/normalize-timestamps.py` therefore rewrites the archive after the
 build. Build tools can still honor `SOURCE_DATE_EPOCH` themselves, for example
-clang uses it for `__DATE__` and `__TIME__`.
+clang uses it for `__DATE__` and `__TIME__`. Because rattler-build exports the
+current build time there, payload-embedded build dates are still not
+deterministic; they are a remaining risk to check when packages are classified,
+and they would need a fixed `SOURCE_DATE_EPOCH` exported by the build script or
+a rattler-build change.
 
 The fixed epoch is a deliberate simplification: package mtimes do not carry
 provenance, and a single value keeps the archive independent of the build time.
