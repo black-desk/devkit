@@ -127,7 +127,9 @@ providers resolve from the public channel.
   unprivileged user namespaces on Ubuntu 24.04 with
   `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`. The namespace maps
   the calling user to itself and drops the mount capabilities before the build,
-  so build-tree tests see normal file permissions.
+  so file permission checks behave normally. Only the calling uid is mapped, so
+  `setuid`/`chown` to uid 0 fail with `EINVAL` instead of `EPERM`; libuv's tests
+  are patched to accept that.
 - Each level uploads its partial channel. The Assemble job merges all levels,
   re-indexes, completes `stage-packages.txt` and seals the channel. The seal
   fails when any selected recipe has no archive, so a level that did not run

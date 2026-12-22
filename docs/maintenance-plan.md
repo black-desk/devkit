@@ -280,7 +280,9 @@ with different output directories) found the following sources of variation:
   the calling user to itself and drops the mount capabilities before the build
   runs. Mapping to root instead broke GNU make's build-tree test suite: its
   non-writable `TMPDIR` test succeeds as root because root bypasses the
-  permission check.
+  permission check. The single-uid mapping also makes `setuid`/`chown` to uid 0
+  fail with `EINVAL` instead of `EPERM`; libuv's test suite is patched to accept
+  that, with a TODO to upstream the fix.
 
 - **Text prefixes.** Rattler-build records the host prefix in `paths.json` and
   in text files such as `.pc`. With the fixed build path that prefix is already
