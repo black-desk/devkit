@@ -42,7 +42,7 @@ requirements:
     - tzdata
 
 build:
-  number: 12
+  number: 13
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
