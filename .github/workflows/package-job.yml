@@ -89,6 +89,12 @@ jobs:
           cache: true
           run-install: true
 
+      # build-package.sh runs every build in a user + mount namespace so that
+      # the fixed build path is the same while each build gets its own storage.
+      # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Download build plan
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

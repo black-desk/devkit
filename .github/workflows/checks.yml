@@ -54,6 +54,11 @@ jobs:
           cache: true
           run-install: true
 
+      # The pipeline tests run build-package.sh, which needs a user + mount
+      # namespace for its fixed build path.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Run dependency graph tests
         run: pixi run graph-test
 

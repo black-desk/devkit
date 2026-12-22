@@ -61,6 +61,19 @@ retains the environment root as `prefix`; consumers must not request pkgconf's
 location as the environment root. Conda performs recorded text-prefix
 substitution at installation, including the upstream-generated metadata.
 
+## Build paths
+
+Every package is built in a fixed absolute path. `scripts/build-package.sh` runs
+the build through `scripts/build-in-namespace.sh` in a user + mount namespace,
+with the real output directory bind-mounted at `/tmp/devkit-build/out` and
+`--no-build-id`. The build directory is therefore
+`/tmp/devkit-build/out/bld/rattler-build_<recipe>` for every build, so the
+compiler sees the same `SOURCE_FILENAME` and the same build prefix. The real
+output directory is only the export target; its path does not enter the package.
+A per-build work directory backs the bind mount, so concurrent builds of the
+same recipe do not collide. The workflow enables the namespace on Ubuntu 24.04
+with `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+
 ## Runtime paths
 
 Use build-system support for distinct build/install paths where available.

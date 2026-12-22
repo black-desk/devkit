@@ -261,13 +261,14 @@ The bootstrap uses locked source archives, locked build tools, explicit stage
 channels, and deterministic recipe ordering. This provides reproducible inputs
 and a repeatable bootstrap process.
 
-It is not yet a claim of byte-for-byte `.conda` reproducibility. Conda archive
-timestamps, embedded recipe timestamps, build-directory paths, and channel URLs
-can differ between builds. Prefix relocation and `info/paths.json` still make
-installed payload hashes useful for future logical comparisons.
-
-Any later output-equivalence mechanism must normalize those differences and must
-not rely on archive-level SHA equality alone.
+Every build runs at a fixed path inside a mount namespace
+(`/tmp/devkit-build/out`), so build-directory paths do not leak into the
+compiler or the package. `scripts/normalize-prefix.py` normalizes archive
+timestamps, `info/index.json`, `info/recipe/rendered_recipe.yaml`, and the
+install-time prefix placeholders in `paths.json`. zlib and ninja have been
+rebuilt twice and compared equal; the remaining packages are classified in phase
+3b. Prefix relocation and `info/paths.json` still make installed payload hashes
+useful for logical comparisons.
 
 ## Bootstrap generation model
 

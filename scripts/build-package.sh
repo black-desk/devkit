@@ -51,24 +51,75 @@ python3 "$ROOT/scripts/clean-build-outputs.py" "$OUTPUT_DIR"
 
 variant_args=()
 [[ -z "$VARIANT_CONFIG" ]] || variant_args=(--variant-config "$VARIANT_CONFIG")
-DEVKIT_RUN_TESTS="${DEVKIT_RUN_TESTS:-0}" "$RBT" build \
+
+# Build in a fixed absolute path. Every build then sees the same build prefix
+# and the same SOURCE_FILENAME, so ThinLTO module hashes do not depend on the
+# output directory. A mount namespace gives each build its own storage at that
+# path, so concurrent builds of the same recipe do not collide.
+FIXED_BUILD_PATH="${DEVKIT_FIXED_BUILD_PATH:-/tmp/devkit-build/out}"
+FIXED_BUILD_PATH="$(realpath -m "$FIXED_BUILD_PATH")"
+if ! unshare --user --map-root-user --mount --propagation private true 2>/dev/null; then
+  printf 'error: unprivileged user namespaces are unavailable\n' >&2
+  printf '       on Ubuntu 24.04 run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\n' >&2
+  exit 1
+fi
+
+mkdir -p "$OUTPUT_DIR/src_cache"
+OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
+mkdir -p "$FIXED_BUILD_PATH"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/devkit-build-XXXXXX")"
+
+cleanup() {
+  local code=$?
+  if ((code != 0)) || [[ "${DEVKIT_KEEP_BUILD:-0}" == 1 ]]; then
+    printf 'build work directory kept: %s\n' "$WORK" >&2
+  else
+    rm -rf "$WORK"
+  fi
+  exit "$code"
+}
+trap cleanup EXIT
+
+set +e
+unshare --user --map-root-user --mount --propagation private -- \
+  bash "$ROOT/scripts/build-in-namespace.sh" \
+  "$FIXED_BUILD_PATH" "$WORK" "$OUTPUT_DIR" -- \
+  "$RBT" build \
   --recipe "$ROOT/recipes/$RECIPE/recipe.yaml" \
   --target-platform linux-64 \
   --no-config \
   --test skip \
   --channel-priority strict \
+  --no-build-id \
   "${variant_args[@]}" \
-  --output-dir "$OUTPUT_DIR" \
+  --output-dir "$FIXED_BUILD_PATH" \
   "$@"
+code=$?
+set -e
+
+# Export the build log and archives from the per-build directory to the real
+# output directory. The build directory and the package cache stay in the
+# per-build directory and are removed with it.
+if [[ -f "$WORK/out/rattler-build-log.txt" ]]; then
+  cp "$WORK/out/rattler-build-log.txt" "$OUTPUT_DIR/rattler-build-log.txt"
+fi
+if ((code != 0)); then
+  exit "$code"
+fi
+for subdir in linux-64 noarch; do
+  compgen -G "$WORK/out/$subdir/*.conda" >/dev/null || continue
+  mkdir -p "$OUTPUT_DIR/$subdir"
+  cp "$WORK/out/$subdir/"*.conda "$OUTPUT_DIR/$subdir/"
+done
 
 # Rattler-build embeds the build directory in text files and paths.json. The
-# build directory varies between builds, so rewrite the prefix to a fixed
-# placeholder and normalize archive timestamps; a rebuild of the same inputs
-# then produces the same archive. The .conda format is the only one built.
+# fixed path is already independent of the real output directory, but the
+# archive still contains build timestamps and the install-time prefix
+# placeholder, so normalize both. The .conda format is the only one built.
 mapfile -d '' -t archives < <(
   find "$OUTPUT_DIR" -maxdepth 2 -type f -name '*.conda' -print0
 )
 if ((${#archives[@]})); then
   python3 "$ROOT/scripts/normalize-prefix.py" \
-    --output-dir "$OUTPUT_DIR" "${archives[@]}"
+    --output-dir "$OUTPUT_DIR" --build-dir "$FIXED_BUILD_PATH" "${archives[@]}"
 fi
