@@ -1,0 +1,49 @@
+From: devkit maintainers
+Subject: Accept EINVAL for uid 0 operations in a user namespace
+
+TODO: upstream this. A user namespace that maps only the calling user has
+no uid 0, so setuid(0), setgid(0) and chown(0, 0) fail with EINVAL instead
+of EPERM. Accept the environment's failure code, as the existing Cygwin
+branch does. The tests still verify that the operation fails.
+
+diff --git a/test/test-fs.c b/test/test-fs.c
+index 2a20baf67cdf..a39c68b83941 100644
+--- a/test/test-fs.c
++++ b/test/test-fs.c
+@@ -342,7 +342,9 @@ static void chown_root_cb(uv_fs_t* req) {
+      */
+     ASSERT(req->result == 0 || req->result == UV_EPERM);
+ #   else
+-    ASSERT_EQ(req->result, UV_EPERM);
++    /* A user namespace that maps only the calling user has no uid 0, so
++     * chown(0, 0) fails with EINVAL instead of EPERM. */
++    ASSERT(req->result == UV_EPERM || req->result == UV_EINVAL);
+ #   endif
+ #endif
+   chown_cb_count++;
+diff --git a/test/test-spawn.c b/test/test-spawn.c
+index eaaa8bbeac3d..07e5b1e0db75 100644
+--- a/test/test-spawn.c
++++ b/test/test-spawn.c
+@@ -1541,7 +1541,9 @@ TEST_IMPL(spawn_setuid_fails) {
+ #if defined(__CYGWIN__)
+   ASSERT_EQ(r, UV_EINVAL);
+ #else
+-  ASSERT_EQ(r, UV_EPERM);
++  /* A user namespace that maps only the calling user has no uid 0, so
++   * setuid(0) fails with EINVAL instead of EPERM. */
++  ASSERT(r == UV_EPERM || r == UV_EINVAL);
+ #endif
+ 
+   r = uv_run(uv_default_loop(), UV_RUN_DEFAULT);
+@@ -1586,7 +1588,9 @@ TEST_IMPL(spawn_setgid_fails) {
+ #if defined(__CYGWIN__) || defined(__MVS__)
+   ASSERT_EQ(r, UV_EINVAL);
+ #else
+-  ASSERT_EQ(r, UV_EPERM);
++  /* A user namespace that maps only the calling user has no gid 0, so
++   * setgid(0) fails with EINVAL instead of EPERM. */
++  ASSERT(r == UV_EPERM || r == UV_EINVAL);
+ #endif
+ 
+   r = uv_run(uv_default_loop(), UV_RUN_DEFAULT);

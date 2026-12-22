@@ -75,8 +75,10 @@ same recipe do not collide. The workflow enables the namespace on Ubuntu 24.04
 with `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
 The namespace maps the calling user to itself, not to root. The capabilities
-kept for the bind mounts are dropped before the build command runs, so
-permission checks in build-tree tests behave as they do outside the namespace.
+kept for the bind mounts are dropped before the build command runs, so file
+permission checks behave as they do outside the namespace. Only the calling uid
+is mapped, so setuid or chown to uid 0 fails with EINVAL instead of EPERM;
+libuv's test suite is patched to accept that, with a TODO to upstream the fix.
 
 The fixed build prefix is also the install-time placeholder that rattler-build
 records in `info/paths.json` and in text files. It is identical for every build,
