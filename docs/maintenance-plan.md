@@ -272,12 +272,17 @@ with different output directories) found two independent sources of variation:
   different directories now compare equal, and the installed `zlib.pc` still
   receives the install prefix at installation time.
 
-  The placeholder does not need to be long. conda-build pads the build prefix
-  only for binary prefix replacement, where the replacement must fit in the
-  original binary field; this project sets `binary_relocation: false` and the
-  script refuses binary placeholders. For text replacement any unique absolute
+  The placeholder does not need to be long for text files: any unique absolute
   path works, so the historical `/opt/anaconda1anaconda2anaconda3` convention
   (whose repeated "anaconda" has nothing to do with this channel) is not needed.
+  Binary files are different. Rattler-build records the 255-byte build prefix as
+  a binary `prefix_placeholder`, and the installer replaces it with the install
+  prefix padded with null bytes, so the replacement must keep the same length.
+  The script rewrites each binary placeholder to `/opt/devkit-placeholder`
+  padded with `/` to the original length and updates the recorded SHA-256 and
+  size. The package stays relocatable at install time.
+  `binary_relocation: false` only disables rattler-build's RUNPATH relinking; it
+  does not disable this prefix substitution.
 
 - **Info metadata.** `info/index.json` records the build time, and
   `info/recipe/rendered_recipe.yaml` records the build directory and the build

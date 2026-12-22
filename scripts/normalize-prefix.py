@@ -16,9 +16,9 @@ build time (index.json). Those fields are informational, so they are normalized
 too; otherwise two builds in different directories produce different archives
 even though their payloads compare equal.
 
-Binary prefix placeholders are padded to the length of the original prefix;
-rewriting them to a different-length placeholder would corrupt the binary, so
-the script refuses them.
+Binary prefix placeholders are replaced with a fixed placeholder of the same
+length. The installer replaces the placeholder with the install prefix and pads
+it with null bytes to the placeholder length, so the length must not change.
 """
 
 import argparse
@@ -41,6 +41,14 @@ ZIP_DATE_TIME = (1980, 1, 1, 0, 0, 0)
 ZIP_EXTERNAL_ATTR = 0o20151000000
 
 
+def fixed_binary_placeholder(length: int) -> bytes:
+    """Return a same-length placeholder for a binary prefix."""
+    base = FIXED_PLACEHOLDER.encode()
+    if length < len(base):
+        raise ValueError(f"binary placeholder is shorter than {FIXED_PLACEHOLDER!r}")
+    return base + b"/" * (length - len(base))
+
+
 def read_members(raw: bytes) -> dict[str, bytes]:
     members = {}
     with tarfile.open(fileobj=io.BytesIO(raw)) as tar:
@@ -50,9 +58,17 @@ def read_members(raw: bytes) -> dict[str, bytes]:
     return members
 
 
-def rewrite_tar(raw: bytes, replacements: dict[str, str]) -> tuple[bytes, dict]:
-    """Copy a tar, replacing the build prefix in the listed text files."""
+def rewrite_tar(
+    raw: bytes, replacements: dict[str, tuple[bytes, bytes]]
+) -> tuple[bytes, dict]:
+    """Copy a tar, replacing the build prefix in the listed files.
+
+    Text replacements change the file length. Binary replacements keep the
+    original length so that the installer can pad the install prefix to the
+    placeholder length.
+    """
     hashes = {}
+    hardlinks = {}
     output = io.BytesIO()
     with (
         tarfile.open(fileobj=io.BytesIO(raw), mode="r|") as source,
@@ -64,16 +80,25 @@ def rewrite_tar(raw: bytes, replacements: dict[str, str]) -> tuple[bytes, dict]:
             member.uid = member.gid = 0
             member.uname = member.gname = ""
             if member.name in replacements and member.isfile():
+                old, new = replacements[member.name]
                 data = content.read()
-                old = replacements[member.name].encode()
-                data = data.replace(old, FIXED_PLACEHOLDER.encode())
+                if old not in data:
+                    raise SystemExit(
+                        f"error: prefix placeholder not found in {member.name}"
+                    )
+                data = data.replace(old, new)
                 member.size = len(data)
                 hashes[member.name] = (
                     hashlib.sha256(data).hexdigest(),
                     len(data),
                 )
                 content = io.BytesIO(data)
+            elif member.islnk():
+                hardlinks[member.name] = member.linkname
             target.addfile(member, content)
+    for name, target_name in hardlinks.items():
+        if target_name in hashes:
+            hashes[name] = hashes[target_name]
     return output.getvalue(), hashes
 
 
@@ -121,16 +146,23 @@ def normalize(archive: Path, output_dir: Path | None = None) -> dict:
         if not placeholder:
             continue
         if entry.get("file_mode") != "text":
-            raise SystemExit(
-                f"error: binary prefix placeholder in {archive}: {entry['_path']}"
-            )
-        replacements[entry["_path"]] = placeholder
+            try:
+                new_placeholder = fixed_binary_placeholder(
+                    len(placeholder.encode())
+                ).decode()
+            except ValueError as exc:
+                raise SystemExit(
+                    f"error: {exc} in {archive}: {entry['_path']}"
+                ) from exc
+        else:
+            new_placeholder = FIXED_PLACEHOLDER
+        replacements[entry["_path"]] = (placeholder.encode(), new_placeholder.encode())
 
     pkg_out, hashes = rewrite_tar(pkg_raw, replacements)
     for entry in paths["paths"]:
         path = entry["_path"]
         if path in hashes:
-            entry["prefix_placeholder"] = FIXED_PLACEHOLDER
+            entry["prefix_placeholder"] = replacements[path][1].decode()
             entry["sha256"], entry["size_in_bytes"] = hashes[path]
 
     info_members["info/paths.json"] = (json.dumps(paths, indent=2) + "\n").encode()

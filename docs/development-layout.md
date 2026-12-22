@@ -66,11 +66,14 @@ substitution at installation, including the upstream-generated metadata.
 Use build-system support for distinct build/install paths where available.
 Installed ELF uses DT_RUNPATH with paths relative to `$ORIGIN`; automatic
 rattler-build binary relocation remains disabled so it cannot convert RUNPATH to
-DT_RPATH. A public executable typically uses `$ORIGIN/../lib/devkit/lib`; a
-library in the private libdir uses `$ORIGIN`. Private helpers and plugins need
-paths appropriate to their actual depth. Symlinked executables require the
-executable's real installation location; shared objects loaded through aliases
-can use the alias directory as ORIGIN.
+DT_RPATH. That setting controls relinking only: prefix substitution from
+`info/paths.json` at installation time is separate and stays enabled, because
+binaries such as `make` embed their build-time `LOCALEDIR`. A public executable
+typically uses `$ORIGIN/../lib/devkit/lib`; a library in the private libdir uses
+`$ORIGIN`. Private helpers and plugins need paths appropriate to their actual
+depth. Symlinked executables require the executable's real installation
+location; shared objects loaded through aliases can use the alias directory as
+ORIGIN.
 
 Document existing post-link exceptions in their recipes. The shared
 `scripts/packaging/finalize-elf.py` computes paths to the private libdir only
