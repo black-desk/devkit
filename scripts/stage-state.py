@@ -268,7 +268,11 @@ def pack(args):
 
 def unpack(args):
     state_file = state_path(args.state_dir)
-    populated = args.channel_dir.is_dir() and any(args.channel_dir.iterdir())
+    # The repository tracks a .gitkeep in every channel directory. It is not
+    # stage work, so it must not make a fresh checkout look populated.
+    populated = args.channel_dir.is_dir() and any(
+        path.name != ".gitkeep" for path in args.channel_dir.iterdir()
+    )
     if state_file.exists() or populated:
         raise StateError("stage work is unpacked into an empty location only")
     args.state_dir.mkdir(parents=True, exist_ok=True)

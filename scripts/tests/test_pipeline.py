@@ -640,6 +640,9 @@ PY
 
         moved_state = self.root / "elsewhere/state"
         moved_channel = self.root / "elsewhere/channels/dirty"
+        # The repository tracks a .gitkeep in every channel directory.
+        moved_channel.mkdir(parents=True)
+        (moved_channel / ".gitkeep").touch()
         restored = self.state_tool(
             "unpack",
             "--tarball",
