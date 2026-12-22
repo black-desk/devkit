@@ -256,21 +256,36 @@ symlink targets.
 
 #### 3b. Reproducible closure
 
-Status (2026-12-22): the archive normalization is implemented and ninja is
-bit-reproducible after switching it from ThinLTO to full LTO. The tier
-classification is open.
+Status (2026-12-22): builds run in a fixed path inside a mount namespace, the
+archive normalization is implemented, and zlib and ninja are bit-reproducible
+with ThinLTO. The tier classification is open.
 
 Local experiments against the CI selfhost channel (building zlib and ninja twice
-with different output directories) found two independent sources of variation:
+with different output directories) found the following sources of variation:
 
-- **Text prefixes.** Rattler-build records the host prefix, which includes the
-  build directory, in `paths.json` and in text files such as `.pc`. A different
-  build directory therefore changes the archive. `scripts/normalize-prefix.py`
-  rewrites every text prefix and every `paths.json` `prefix_placeholder` to a
-  fixed `/opt/devkit-placeholder` and normalizes tar and zip timestamps to
-  1980-01-01. `build-package.sh` runs it after every build. Two zlib builds in
-  different directories now compare equal, and the installed `zlib.pc` still
-  receives the install prefix at installation time.
+- **Fixed build path.** `build-package.sh` now runs every build through
+  `scripts/build-in-namespace.sh` in a user + mount namespace. A per-build work
+  directory is bind-mounted at `/tmp/devkit-build/out`, the real output
+  directory's source cache is bind-mounted inside it, and rattler-build gets
+  `--no-build-id`, so the build directory is
+  `/tmp/devkit-build/out/bld/rattler-build_<recipe>` for every build. The
+  compiler therefore sees the same `SOURCE_FILENAME` and the same build prefix,
+  and ThinLTO module hashes do not depend on the real output directory. A
+  per-build work directory backs the bind mount, so concurrent builds of the
+  same recipe do not collide. The source cache is bind-mounted from the real
+  output directory and stays shared; rattler-build's source cache uses file
+  locks. The archives are copied back to the real output directory. The workflow
+  enables unprivileged user namespaces on Ubuntu 24.04 with
+  `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+
+- **Text prefixes.** Rattler-build records the host prefix in `paths.json` and
+  in text files such as `.pc`. With the fixed build path the prefix is already
+  the same for every build, but it still contains `/tmp/devkit-build/out`, so
+  `scripts/normalize-prefix.py` rewrites every text prefix and every
+  `paths.json` `prefix_placeholder` to `/opt/devkit-placeholder` and normalizes
+  tar and zip timestamps to 1980-01-01. `build-package.sh` runs it after every
+  build. The installed `zlib.pc` still receives the install prefix at
+  installation time.
 
   The placeholder does not need to be long for text files: any unique absolute
   path works, so the historical `/opt/anaconda1anaconda2anaconda3` convention
@@ -287,19 +302,19 @@ with different output directories) found two independent sources of variation:
 - **Info metadata.** `info/index.json` records the build time, and
   `info/recipe/rendered_recipe.yaml` records the build directory and the build
   timestamp. These fields are informational, but they still make two otherwise
-  equal archives differ. The normalization now rewrites the index timestamp to
-  the fixed epoch and the rendered build paths to `/opt/devkit-build` (the build
-  directory name ends in the build timestamp, so the name is normalized as
-  well). Provenance remains in the build number and the channel's upload
-  records, not in the package timestamp: the repodata timestamp is read from
+  equal archives differ. The normalization rewrites the index timestamp to the
+  fixed epoch and the rendered build paths from `/tmp/devkit-build/out` to
+  `/opt/devkit-build` (the build directory name is normalized as well).
+  Provenance remains in the build number and the channel's upload records, not
+  in the package timestamp: the repodata timestamp is read from
   `info/index.json` and therefore also becomes the fixed epoch.
 - **ELF symbol tables (ThinLTO).** Ninja's CMake enables interprocedural
   optimization, and CMake's Clang support selects ThinLTO. ThinLTO promotes
   internal-linkage symbols that are referenced from another module and renames
   them with a `.llvm.<module hash>` suffix. That hash is the SHA-1 of the module
   bitcode, and the bitcode contains `SOURCE_FILENAME`, the input path passed to
-  `clang -c` (CMake passes absolute paths). The symbol names therefore change
-  with the build directory, even though the payload does not.
+  `clang -c` (CMake passes absolute paths). The symbol names therefore depend on
+  the build directory, even though the payload does not.
 
   Flags that were checked and do **not** help: `-frandom-seed` is a GCC option
   and Clang ignores it; `-fno-unique-internal-linkage-names` controls the
@@ -307,23 +322,17 @@ with different output directories) found two independent sources of variation:
   `-ffile-prefix-map`, `-fdebug-prefix-map`, `-fdebug-compilation-dir`,
   `-funique-source-file-names`, `-funique-source-file-identifier` and
   `-fmodule-name` do not change `SOURCE_FILENAME`. Only passing a relative input
-  path does, which is the approach recommended by the LLVM "Deterministic builds
-  with clang and lld" post for local determinism; CMake's Ninja generator uses
-  absolute paths for out-of-source builds, so this is a build-layout choice, not
-  a compiler flag.
+  path does; CMake's Ninja generator uses absolute paths for out-of-source
+  builds. The fixed build path is the alternative used here: it keeps the
+  absolute path but makes it the same for every build.
 
-  Two builds of ninja from different directories are bit-identical with full LTO
-  (deterministic numeric suffixes such as `.285`) and with LTO disabled; only
-  ThinLTO varies. `strip --strip-unneeded` also makes the ThinLTO builds
-  identical, but it removes local symbols from every package. The decision is to
-  fix the affected recipe instead: `recipes/ninja/patches/full-lto.patch`
-  replaces CMake's IPO selection with full LTO. Two package builds in different
-  output directories now produce the same SHA-256 for the whole archive.
-
-  This is a package-specific fix, not a global strip. Other packages should be
-  checked for `.llvm.<hash>` local symbols when they are classified; a package
-  that uses ThinLTO and cannot switch to full LTO should either strip its
-  executables and shared libraries or record a documented comparison
+  Two builds of ninja with ThinLTO (CMake's default) in different output
+  directories produce the same SHA-256 for the whole archive; the 91
+  `.llvm.<hash>` local symbols are identical. The earlier full-LTO patch is
+  removed because it is no longer needed. Other packages should still be checked
+  for `.llvm.<hash>` local symbols when they are classified: the fixed path
+  removes the build-directory dependence, but a package that embeds the build
+  path in another way may still need a recipe fix or a documented comparison
   normalization.
 
 Timestamps: ZIP entries use 1980-01-01, the ZIP epoch floor and the convention

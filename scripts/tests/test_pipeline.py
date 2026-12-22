@@ -234,6 +234,7 @@ class PipelineTests(unittest.TestCase):
             "stage-state.py",
             "fetch-stage-work.py",
             "build-package.sh",
+            "build-in-namespace.sh",
             "ordinary.sh",
             "test-bootstrap-stage.sh",
         ):

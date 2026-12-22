@@ -102,13 +102,15 @@ def rewrite_tar(
     return output.getvalue(), hashes
 
 
-def rewrite_info(name: str, data: bytes, output_dir: Path) -> bytes:
+def rewrite_info(name: str, data: bytes, output_dir: Path, build_dir: Path) -> bytes:
     """Normalize the informational build directory and timestamp in info/."""
     text = data.decode()
     if name == "info/index.json":
         text = re.sub(r'"timestamp":\s*\d+', f'"timestamp": {FIXED_MTIME * 1000}', text)
     elif name == "info/recipe/rendered_recipe.yaml":
-        text = text.replace(str(output_dir), FIXED_BUILD_DIR)
+        # Replace the longer path first when one is a prefix of the other.
+        for old in sorted({str(build_dir), str(output_dir)}, key=len, reverse=True):
+            text = text.replace(old, FIXED_BUILD_DIR)
         # The build directory name ends in the build timestamp.
         text = re.sub(r"rattler-build_[^/\s]+", "rattler-build", text)
         text = re.sub(
@@ -117,7 +119,9 @@ def rewrite_info(name: str, data: bytes, output_dir: Path) -> bytes:
     return text.encode()
 
 
-def normalize(archive: Path, output_dir: Path | None = None) -> dict:
+def normalize(
+    archive: Path, output_dir: Path | None = None, build_dir: Path | None = None
+) -> dict:
     with archive.open("rb") as stream:
         if stream.read(4) != b"PK\x03\x04":
             # Test fixtures and legacy .tar.bz2 archives are not .conda zips.
@@ -128,6 +132,7 @@ def normalize(archive: Path, output_dir: Path | None = None) -> dict:
         output_dir = archive.resolve().parent.parent
     else:
         output_dir = output_dir.resolve()
+    build_dir = build_dir.resolve() if build_dir is not None else output_dir
     with zipfile.ZipFile(archive) as package:
         metadata = package.read("metadata.json")
         pkg_name = next(n for n in package.namelist() if n.startswith("pkg-"))
@@ -138,7 +143,9 @@ def normalize(archive: Path, output_dir: Path | None = None) -> dict:
     info_members = read_members(info_raw)
     for name in ("info/index.json", "info/recipe/rendered_recipe.yaml"):
         if name in info_members:
-            info_members[name] = rewrite_info(name, info_members[name], output_dir)
+            info_members[name] = rewrite_info(
+                name, info_members[name], output_dir, build_dir
+            )
     paths = json.loads(info_members["info/paths.json"])
     replacements = {}
     for entry in paths["paths"]:
@@ -210,9 +217,14 @@ def main() -> None:
         type=Path,
         help="build output directory (default: the archive's grandparent)",
     )
+    parser.add_argument(
+        "--build-dir",
+        type=Path,
+        help="fixed build directory used inside the namespace (default: --output-dir)",
+    )
     args = parser.parse_args()
     for archive in args.archive:
-        print(json.dumps(normalize(archive, args.output_dir)))
+        print(json.dumps(normalize(archive, args.output_dir, args.build_dir)))
 
 
 if __name__ == "__main__":

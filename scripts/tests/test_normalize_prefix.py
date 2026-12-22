@@ -167,6 +167,35 @@ class NormalizeTests(unittest.TestCase):
         self.assertEqual(entry["sha256"], hashlib.sha256(expected).hexdigest())
         self.assertEqual(entry["size_in_bytes"], len(expected))
 
+    def test_info_build_dir_is_normalized(self):
+        archive = self.root / "linux-64" / "test.conda"
+        archive.parent.mkdir()
+        build_dir = "/tmp/devkit-build/out"
+        rendered = (
+            "directories:\n"
+            f"  build_dir: {build_dir}/bld/rattler-build_test\n"
+            "channels:\n"
+            "  timestamp: 2026-12-21T17:59:08.024126058Z\n"
+        ).encode()
+        make_package(
+            archive,
+            {"lib/data": b"x"},
+            {},
+            {"info/recipe/rendered_recipe.yaml": rendered},
+        )
+        NORMALIZE.normalize(
+            archive, Path(archive).resolve().parent.parent, Path(build_dir)
+        )
+        with zipfile.ZipFile(archive) as package:
+            info_name = next(n for n in package.namelist() if n.startswith("info-"))
+            info_raw = compression.zstd.decompress(package.read(info_name))
+        with tarfile.open(fileobj=io.BytesIO(info_raw)) as tar:
+            normalized_recipe = tar.extractfile(
+                "info/recipe/rendered_recipe.yaml"
+            ).read()
+        self.assertNotIn(build_dir.encode(), normalized_recipe)
+        self.assertIn(NORMALIZE.FIXED_BUILD_DIR.encode(), normalized_recipe)
+
     def test_short_binary_placeholder_is_refused(self):
         archive = self.root / "test.conda"
         make_package(

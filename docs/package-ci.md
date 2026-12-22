@@ -120,6 +120,12 @@ providers resolve from the public channel.
   `scripts/build-package.sh`, which is the single place that calls
   `rattler-build build`. Package tests (`tests:` sections) are always skipped
   during the build; source build-tree tests stay with the build.
+- `build-package.sh` runs each build in a user + mount namespace at the fixed
+  path `/tmp/devkit-build/out` with `--no-build-id`, so the build prefix and the
+  compiler's `SOURCE_FILENAME` do not depend on the real output directory. The
+  real output directory is only the export target. `package-job.yml` enables
+  unprivileged user namespaces on Ubuntu 24.04 with
+  `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 - Each level uploads its partial channel. The Assemble job merges all levels,
   re-indexes, completes `stage-packages.txt` and seals the channel. The seal
   fails when any selected recipe has no archive, so a level that did not run

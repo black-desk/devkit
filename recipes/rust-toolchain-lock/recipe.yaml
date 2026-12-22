@@ -12,7 +12,7 @@ source:
 
 build:
   noarch: generic
-  number: 8
+  number: 9
   string: h${{ hash }}_${{ build_number }}
   script:
     - mkdir -p "${PREFIX}/lib/devkit/share/rust-toolchain"
