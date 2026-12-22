@@ -263,12 +263,14 @@ and a repeatable bootstrap process.
 
 Every build runs at a fixed path inside a mount namespace
 (`/tmp/devkit-build/out`), so build-directory paths do not leak into the
-compiler or the package. `scripts/normalize-prefix.py` normalizes archive
-timestamps, `info/index.json`, `info/recipe/rendered_recipe.yaml`, and the
-install-time prefix placeholders in `paths.json`. zlib and ninja have been
-rebuilt twice and compared equal; the remaining packages are classified in phase
-3b. Prefix relocation and `info/paths.json` still make installed payload hashes
-useful for logical comparisons.
+compiler or the package. The fixed build prefix is the placeholder that the
+installer replaces with the install prefix, so `paths.json` needs no rewriting;
+`scripts/normalize-timestamps.py` normalizes archive timestamps and the
+informational timestamps in `info/index.json` and
+`info/recipe/rendered_recipe.yaml`. zlib and ninja have been rebuilt twice and
+compared equal; the remaining packages are classified in phase 3b. Prefix
+relocation and `info/paths.json` still make installed payload hashes useful for
+logical comparisons.
 
 ## Bootstrap generation model
 
