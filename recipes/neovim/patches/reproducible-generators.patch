@@ -1,0 +1,99 @@
+Make the code generators independent of Lua table iteration order.
+
+LuaJIT randomizes its string hash seed per process, so `pairs()` order over
+string-keyed tables changes from build to build. Three generator outputs
+depended on it: hashy's element tables, whose order follows the caller's
+`vim.tbl_keys()` result; the msgpack metadata written with
+`vim.mpack.encode`, whose map keys follow `pairs()`; and the constants of the
+bytecode produced by `string.dump`. The first two are fixed here: hashy sorts
+its input, and the generator preload encodes maps with sorted keys using the
+same array-or-map rule as libmpack. The bytecode case is handled by the recipe
+with `-DCOMPILE_LUA=OFF`, which embeds the Lua source instead.
+
+Upstream documents `LUA_GEN_PRG` with a fixed-seed LuaJIT as a workaround
+(runtime/doc/dev_tools.txt) and notes that the generators should be fixed
+instead; this is that fix.
+
+TODO: propose these two changes upstream.
+
+diff --git a/src/gen/hashy.lua b/src/gen/hashy.lua
+index 382ba480b032..f648f0539943 100644
+--- a/src/gen/hashy.lua
++++ b/src/gen/hashy.lua
+@@ -110,6 +110,12 @@ end
+ --- @param icase? boolean generate a case-insensitive hash function.
+ ---                       `strings` must not have mixed case when using this.
+ function M.hashy_hash(name, strings, access, icase)
++  -- The generated element table keeps `strings` order within each bucket, and
++  -- callers pass `vim.tbl_keys()` results whose order follows `pairs()`.
++  -- LuaJIT randomizes its string hash seed per process, so sort a copy to keep
++  -- the generated code reproducible.
++  strings = vim.list_extend({}, strings)
++  table.sort(strings)
+   local stats = {}
+   local put = function(str)
+     table.insert(stats, str)
+diff --git a/src/gen/preload_nlua.lua b/src/gen/preload_nlua.lua
+index 89809847381a..08b051564e24 100644
+--- a/src/gen/preload_nlua.lua
++++ b/src/gen/preload_nlua.lua
+@@ -14,5 +14,59 @@ package.cpath = package.cpath .. ';' .. nlualib
+ require 'nlua0'
+ vim.NIL = vim.mpack.NIL -- WOW BOB WOW
+ 
++-- libmpack writes map keys in `pairs()` order. LuaJIT randomizes its string
++-- hash seed per process, so the generated msgpack metadata would differ from
++-- build to build. Encode maps with sorted keys instead; arrays and other
++-- values are encoded by libmpack as before. The array test mirrors libmpack:
++-- a table is an array only if its keys are exactly 1..n.
++do
++  local encode = vim.mpack.encode
++  local function sorted_keys(t)
++    local keys = {}
++    for k in pairs(t) do
++      keys[#keys + 1] = k
++    end
++    table.sort(keys, function(a, b)
++      -- Sort numbers before strings: `<` only compares same-typed keys.
++      if type(a) ~= type(b) then
++        return type(a) < type(b)
++      end
++      return a < b
++    end)
++    return keys
++  end
++  local function header(fix, size16, size32, n)
++    if n < 16 then
++      return string.char(fix + n)
++    end
++    if n < 0x10000 then
++      return string.char(size16, math.floor(n / 0x100), n % 0x100)
++    end
++    local hi, lo = math.floor(n / 0x10000), n % 0x10000
++    return string.char(size32, math.floor(hi / 0x100), hi % 0x100, math.floor(lo / 0x100), lo % 0x100)
++  end
++  vim.mpack.encode = function(value)
++    if type(value) ~= 'table' or getmetatable(value) ~= nil then
++      return encode(value)
++    end
++    local keys = sorted_keys(value)
++    for i, k in ipairs(keys) do
++      if k ~= i then
++        local parts = { header(0x80, 0xde, 0xdf, #keys) } -- map
++        for _, key in ipairs(keys) do
++          parts[#parts + 1] = vim.mpack.encode(key)
++          parts[#parts + 1] = vim.mpack.encode(value[key])
++        end
++        return table.concat(parts)
++      end
++    end
++    local parts = { header(0x90, 0xdc, 0xdd, #keys) } -- array
++    for i = 1, #keys do
++      parts[#parts + 1] = vim.mpack.encode(value[i])
++    end
++    return table.concat(parts)
++  end
++end
++
+ arg[0] = table.remove(arg, 1)
+ return loadfile(arg[0])()

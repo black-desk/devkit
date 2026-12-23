@@ -27,6 +27,10 @@ cmake -S . -B build -G Ninja \
 	-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
 	"-DCMAKE_INSTALL_RPATH=\$ORIGIN/../lib/devkit/lib" \
 	-DBUILD_SHARED_LIBS=ON \
+	# Embed the Lua sources instead of string.dump() bytecode: the order of
+	# bytecode constants follows LuaJIT's per-process string hash, so the
+	# precompiled modules differ from build to build.
+	-DCOMPILE_LUA=OFF \
 	-DCMAKE_INSTALL_MANDIR=lib/devkit/share/man \
 	-DDEPS_PREFIX="${SRC_DIR}/no-bundled-deps" \
 	-DLUA_PRG="${BUILD_PREFIX}/bin/luajit" \
