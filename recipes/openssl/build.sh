@@ -49,6 +49,11 @@ export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${BUILD_PREFIX}/bin/ld.lld -L${PREFIX}
 test -d "${SYSROOT}"
 test -x "${CC}"
 
+# OpenSSL records the build time in the "built on" string of libcrypto unless
+# SOURCE_DATE_EPOCH is set, and rattler-build exports the current build time
+# there. Pin it to the epoch the archive normalization uses.
+export SOURCE_DATE_EPOCH=315532800
+
 # OpenSSL's Configure and build machinery is Perl-based.
 "${BUILD_PREFIX}/bin/perl" ./Configure \
   linux-x86_64 \
