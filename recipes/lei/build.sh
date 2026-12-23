@@ -36,6 +36,11 @@ done
 perl Makefile.PL INSTALL_BASE="${private}"
 make -j"${CPU_COUNT}"
 make install
+# MakeMaker appends the install time to perllocal.pod for every module, so the
+# file differs from build to build. Debian's Perl policy drops it as well; it
+# only documents local installs and nothing reads it.
+find "${private}" -name perllocal.pod -delete
+
 # The public package promises lei; server commands remain private.
 mkdir -p "${PREFIX}/bin"
 sed "1c\\#!${PREFIX}/bin/perl" "${RECIPE_DIR}/lei" >"${PREFIX}/bin/lei"
