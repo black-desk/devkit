@@ -43,6 +43,12 @@ test -x "${CC}"
 export LDFLAGS="${LDFLAGS} -lgcc_s -Wl,--undefined-version"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.guess" config.guess
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.sub" config.sub
+# ncurses probes ar flags and prefers -curvU; U keeps the real member
+# timestamps, so the static archives differ from build to build. A preset
+# ARFLAGS that names one of the probed choices is kept as is, and llvm-ar
+# writes zero timestamps without U.
+export ARFLAGS=-curv
+
 for mode in narrow wide; do
   wide_option=--disable-widec
   [[ "$mode" == narrow ]] || wide_option=--enable-widec
