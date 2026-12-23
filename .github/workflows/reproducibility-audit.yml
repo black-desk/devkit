@@ -1,0 +1,143 @@
+name: Reproducibility audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Published channel URL used for every dependency
+        type: string
+        default: https://prefix.dev/black-desk
+      recipes:
+        description: Space-separated recipe names; empty selects every recipe
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reproducibility-audit
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build matrix
+        id: plan
+        env:
+          RECIPES: ${{ inputs.recipes }}
+        run: |
+          matrix="$(python3 scripts/reproducibility/audit-matrix.py --recipes "$RECIPES")"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  audit:
+    name: Audit ${{ matrix.recipe }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Pixi
+        uses: prefix-dev/setup-pixi@9dabb60412d5d2d967a8d682f7ce01317af40514 # v0.11.0
+        with:
+          pixi-version: v0.81.0
+          cache: true
+          run-install: true
+
+      # build-package.sh runs every build in a user + mount namespace so that
+      # the fixed build path is the same. Ubuntu 24.04 restricts unprivileged
+      # user namespaces through AppArmor.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Rebuild and compare
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          pixi run python scripts/reproducibility/repro-audit.py \
+            --recipe "${{ matrix.recipe }}" \
+            --channel "$CHANNEL" \
+            --output-dir "$RUNNER_TEMP/out" \
+            --result "$RUNNER_TEMP/results/${{ matrix.recipe }}.json"
+
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repro-result-${{ matrix.recipe }}
+          path: |
+            ${{ runner.temp }}/results/${{ matrix.recipe }}.json
+            ${{ runner.temp }}/results/${{ matrix.recipe }}.build.log
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Upload rebuilt archives
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: repro-rebuild-${{ matrix.recipe }}
+          path: |
+            ${{ runner.temp }}/out/linux-64/*.conda
+            ${{ runner.temp }}/out/noarch/*.conda
+          retention-days: 3
+          if-no-files-found: ignore
+
+  report:
+    name: Report
+    needs: [plan, audit]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Pixi
+        uses: prefix-dev/setup-pixi@9dabb60412d5d2d967a8d682f7ce01317af40514 # v0.11.0
+        with:
+          pixi-version: v0.81.0
+          cache: true
+          run-install: true
+
+      - name: Download results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: repro-result-*
+          merge-multiple: true
+          path: results
+
+      - name: Aggregate results
+        env:
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          pixi run python scripts/reproducibility/repro-report.py \
+            --results results --output report --matrix "$MATRIX"
+
+      - name: Upload report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reproducibility-report
+          path: report/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Write job summary
+        run: cat report/report.md >> "$GITHUB_STEP_SUMMARY"

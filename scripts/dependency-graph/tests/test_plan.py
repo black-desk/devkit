@@ -196,6 +196,10 @@ class PlanTests(unittest.TestCase):
                 "scripts/dependency-graph/dependency_graph/plan.py",
                 "scripts/dependency-graph/tests/test_plan.py",
             ),
+            (
+                "scripts/reproducibility/repro-audit.py",
+                "scripts/reproducibility/tests/test_repro_audit.py",
+            ),
         ):
             with self.subTest(tracked=tracked, untracked=untracked), patch(
                 "dependency_graph.plan.git", side_effect=["base", tracked, untracked]

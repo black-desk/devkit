@@ -352,11 +352,16 @@ Repository checks live in `.github/workflows/checks.yml`. That workflow runs on
 pushes to `main`, pull requests, a weekly schedule, and manual dispatch. It runs
 the shared generic checks (cleanliness, dependency-update coverage, REUSE
 metadata, secret scanning, and PR commit linting), formatting checks backed by
-`.format`, and the dependency-graph unit tests:
+`.format`, the dependency-graph unit tests and the reproducibility audit tests:
 
 ```text
 pixi run graph-test
+pixi run python -m unittest discover -s scripts/reproducibility/tests -p 'test_*.py' -v
 ```
+
+The audit tests cover `scripts/reproducibility/`, the tooling behind the manual
+audit workflow described in the
+[package CI reference](docs/package-ci.md#reproducibility-audit).
 
 Package builds live in `.github/workflows/packages.yml`. A planning job checks
 version/build-number revisions and calculates the affected closure and the
