@@ -1,0 +1,18 @@
+#!/bin/sh
+
+# Reproducible build metadata, following the config.over hook that Debian and
+# Fedora use. Configure overwrites cf_time, myuname and osvers while probing,
+# but sources config.over after the probes and before writing config.sh.
+# Keep the epoch in sync with PERL_BUILD_DATE in build.sh.
+osvers=6.8.0
+osdesc="#1 smp devkit $osvers"
+os=gnulinux
+
+cf_time='Tue Jan  1 00:00:00 UTC 1980'
+
+myhostname=devkit
+mydomain=.invalid
+machine_uname=x86_64
+
+myarchname="${machine_uname}-${osname}"
+myuname="$osname $myhostname $osvers $osdesc $machine_uname $os "

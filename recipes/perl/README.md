@@ -16,6 +16,15 @@ or libcrypt outside the selected sysroot. Supported discovery and preprocessor
 overrides keep those probes on the same policy as compilation, preserving crypt
 through channel libxcrypt without accidentally enabling host DBM libraries.
 
+Configure records the build host's uname and the configure time in
+`Config_heavy.pl` and in the comments of `config.h`; `perl.c` compiles
+`__DATE__` and `__TIME__` into `PERL_BUILD_DATE`. Upstream `Configure` has no
+`SOURCE_DATE_EPOCH` support and overwrites `-Dcf_time` and `-Dmyuname`, so the
+recipe ships a `config.over` file, the documented override point that runs after
+the probes and that Debian and Fedora use. `build.sh` appends `PERL_BUILD_DATE`
+to the generated `config.h`, as Debian and OpenEmbedded do. The fixed epoch
+matches the archive timestamp normalization.
+
 Libxcrypt itself uses Perl to generate headers and symbol maps. The previous
 bootstrap generation supplies that Perl, breaking the build cycle before the
 current generation's Perl is built against channel libxcrypt. Both inputs belong
