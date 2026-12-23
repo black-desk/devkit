@@ -9,6 +9,7 @@ source:
     sha256: 8629fdc5eb951daf89a76f68cad12f2f1e03fab0d539150ba3fe6d177d254b7f
     patches:
       - patches/private-runtime.patch
+      - patches/reproducible-generators.patch
   - path: ../../scripts/packaging/check-package.py
     target_directory: devkit-build
 build:
