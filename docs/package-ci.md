@@ -166,6 +166,9 @@ scheduling tools:
   recipe.
 - The planner and its tests under `scripts/dependency-graph/` do not select
   builds. Changes still run dependency-graph tests in the Checks workflow.
+- The reproducibility audit under `scripts/reproducibility/` does not select
+  builds either. It rebuilds and compares through the existing build scripts and
+  produces no package payload; its unit tests run in the Checks workflow.
 - Global inputs select every recipe: `bootstrap-order.json`,
   `seed-packages.tsv`, `retired-packages.json`, `pixi.toml`, `pixi.lock`,
   `.gitignore`, `.gitmodules`, `.github/workflows/packages.yml`, all variants
@@ -201,6 +204,32 @@ must be brought up to date before merge.
 The `h<hash>` part of a build string identifies variant parameters, rather than
 source contents or the complete resolved dependency set. Changing a dependency
 constraint need not change that hash and does not replace a build-number bump.
+
+## Reproducibility audit
+
+`reproducibility-audit.yml` is a manual audit of the published channel. It is
+triggered only by `workflow_dispatch` and does not publish or change the
+channel. The inputs are the published channel URL (default
+`https://prefix.dev/black-desk`) and an optional space-separated recipe list; an
+empty list selects every recipe.
+
+- The plan job writes one matrix entry per recipe.
+- Each audit job checks out the repository, runs
+  `scripts/reproducibility/repro-audit.py` for one recipe and uploads its result
+  and rebuilt archives. The script builds with the published channel as the only
+  channel, using the same variant selection as the pipeline: closure recipes use
+  `variants/result.yaml`, noarch closure packages and ordinary recipes use no
+  variant config. It then downloads the newest published archive with the same
+  name and version and compares it with `scripts/compare-archives.py`.
+- A build failure, a missing published archive or a payload difference is a
+  recorded result, not a job failure. The matrix runs to the end of the
+  repository; the report job aggregates the result artifacts into `summary.json`
+  and `report.md`, uploads them as `reproducibility-report` and writes the
+  report to the job summary.
+
+The audit's scripts and tests live under `scripts/reproducibility/`. The planner
+does not treat them as global inputs, so a change to the audit does not select a
+package rebuild; the Checks workflow runs their unit tests.
 
 ## Portable handoffs
 

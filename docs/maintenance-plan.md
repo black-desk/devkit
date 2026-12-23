@@ -368,37 +368,54 @@ Remaining for 3b:
 - Make the bootstrap closure bit-reproducible first: stable parallelism and any
   remaining fixed build paths. Timestamps are covered and the fixed build path
   makes the prefix identical; ninja's ThinLTO is fixed. The remaining packages
-  have not yet been rebuilt twice and compared.
+  have not yet been rebuilt twice and compared; the audit in 3c provides the
+  first per-package comparison against the published channel.
 - Then classify every non-leaf ordinary package as tier A (reproducible) or tier
   B (not yet) in recipe metadata, with the reason recorded beside tier B
   recipes.
 
 #### 3c. Manual published-channel rebuild audit
 
-Status (2026-12-23): planned; not implemented.
+Status (2026-12-23): implemented in
+`.github/workflows/reproducibility-audit.yml`.
 
 The comparison in 3b checks two builds of the same recipe against the same
 channel. It does not answer whether a published package can be rebuilt from the
 published channel, which is the self-hosting property the audit needs. The same
-run produces the tier classification that 3b still owes.
+run produces the data for the tier classification that 3b still owes.
 
-- Add `.github/workflows/reproducibility-audit.yml`, triggered only by
-  `workflow_dispatch`. The dispatch input selects the channel (default
-  `https://prefix.dev/black-desk`) and may restrict the recipe set.
+- The workflow is triggered only by `workflow_dispatch`. The inputs select the
+  channel (default `https://prefix.dev/black-desk`) and may restrict the recipe
+  set. `scripts/reproducibility/audit-matrix.py` writes one matrix entry per
+  recipe.
 - One matrix job per recipe, `fail-fast: false`. Each job runs
-  `scripts/build-package.sh` with `variants/result.yaml` and the published
-  channel as the only channel, so every dependency resolves from the published
-  generation.
-- The job fetches the latest published archive with the same name and version
-  from the channel's repodata and compares it with
-  `scripts/compare-archives.py`. A mismatch or a build failure is recorded as a
-  result, not a job failure: the matrix finishes the whole repository and a
-  final job aggregates the results into a JSON and Markdown report.
-- Each job uploads its rebuilt archives as a workflow artifact. The final job
-  uploads the report as `reproducibility-report`.
+  `scripts/reproducibility/repro-audit.py`, which calls
+  `scripts/build-package.sh` with the published channel as the only channel.
+  Closure recipes build with `variants/result.yaml`; noarch closure packages and
+  ordinary recipes build without a variant config, matching `bootstrap.sh` and
+  the ordinary stage.
+- `scripts/reproducibility/fetch-published.py` reads the rebuilt archive's
+  `info/index.json`, fetches the channel's repodata and downloads the newest
+  published build with the same name and version. The job compares the two
+  archives with `scripts/compare-archives.py`.
+- A mismatch, a build failure or a missing published archive is recorded as a
+  result, not a job failure. The matrix finishes the whole repository and
+  `scripts/reproducibility/repro-report.py` aggregates the results into
+  `summary.json` and `report.md`.
+- Each job uploads `repro-result-<recipe>` and `repro-rebuild-<recipe>`; the
+  report job uploads the report as `reproducibility-report` and writes it to the
+  job summary.
 - The workflow does not publish and does not change the channel. Package tests
   stay with the pull-request pipeline; the audit checks payload equality, not
   whether the package works.
+- The planner excludes `scripts/reproducibility/` from global inputs, like
+  `scripts/dependency-graph/`: the audit rebuilds and compares through the
+  existing build scripts and does not produce package payloads. Its unit tests
+  run in the Checks workflow.
+
+The audit is manual and compares against the newest published build. Run it
+after a publish that contains the current build method; an audit before that
+publish reports the older build method as a difference.
 
 ### 4. Output-equality pruning
 
