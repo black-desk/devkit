@@ -365,11 +365,10 @@ it becomes reproducible once the output is path-independent.
 
 Remaining for 3b:
 
-- Make the bootstrap closure bit-reproducible first: stable parallelism and any
-  remaining fixed build paths. Timestamps are covered and the fixed build path
-  makes the prefix identical; ninja's ThinLTO is fixed. The remaining packages
-  have not yet been rebuilt twice and compared; the audit in 3c provides the
-  first per-package comparison against the published channel.
+- Make the bootstrap closure bit-reproducible first. Timestamps are covered, the
+  fixed build path makes the prefix identical, ninja's ThinLTO is fixed, and the
+  audit in 3d found only `openssl` and `ncurses` differing inside the closure;
+  both are fixed there.
 - Then classify every non-leaf ordinary package as tier A (reproducible) or tier
   B (not yet) in recipe metadata, with the reason recorded beside tier B
   recipes.
@@ -416,6 +415,79 @@ run produces the data for the tier classification that 3b still owes.
 The audit is manual and compares against the newest published build. Run it
 after a publish that contains the current build method; an audit before that
 publish reports the older build method as a difference.
+
+#### 3d. Audit findings
+
+Status (2026-12-24): audit run `51408317134` on main `9f1ad07f65c7` rebuilt all
+98 recipes against the published channel: 82 equal, 16 different. Each fix below
+was checked by building the recipe twice against the published channel and
+comparing the payloads with `scripts/compare-archives.py`; the next audit after
+a publish that contains them is the final check.
+
+| Cause                                          | Recipes                                                                                             | Fix                                   |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Lua table iteration order in nvim's generators | `neovim`                                                                                            | generator patch and `COMPILE_LUA=OFF` |
+| vergen build date                              | `tinymist`, `typstyle`                                                                              | `SOURCE_DATE_EPOCH` pinned            |
+| OpenSSL "built on" date                        | `openssl`                                                                                           | `SOURCE_DATE_EPOCH` pinned            |
+| `ar` member timestamps                         | `ncurses`                                                                                           | `ARFLAGS=-curv`                       |
+| MakeMaker install date in `perllocal.pod`      | `lei`                                                                                               | file removed                          |
+| `.pyc` source mtimes                           | `aerc`, `b4`, `black`, `cmake-format`, `cmake-language-server`, `glib`, `lieer`, `pynvim`, `python` | open                                  |
+| Layout differs between build hosts             | `yazi`                                                                                              | open                                  |
+
+**Build dates.** rattler-build exports `SOURCE_DATE_EPOCH` with the current
+build time, so a tool that honors it still records when the package was built.
+The recipes above set it to 315532800 (1980-01-01), the epoch
+`normalize-timestamps.py` uses, before running the build. vergen and OpenSSL's
+`util/mkbuildinf.pl` read it there. Any other recipe whose build embeds
+`SOURCE_DATE_EPOCH` needs the same line.
+
+**neovim.** `.text` of `bin/nvim` was identical between builds; the `.rodata`
+string order and the pointer tables in `.data.rel.ro` differed. Three generated
+files changed from build to build: `options_map.generated.h` (hashy keeps the
+caller's `vim.tbl_keys()` order within each bucket), `api_metadata.generated.h`
+(libmpack writes map keys in `pairs()` order) and `vim_module.generated.h` (the
+constants of `string.dump()` bytecode follow the hash order). LuaJIT randomizes
+its string hash seed per process. Upstream's documented workaround is
+`LUA_GEN_PRG` pointing at a LuaJIT built with `LUAJIT_SECURITY_PRNG=0`
+(`runtime/doc/dev_tools.txt`). It was tried and ruled out: the metadata and the
+bytecode became stable, but `options_map.generated.h` still differed between two
+builds. This LuaJIT hashes table keys by string ID (the interning order) rather
+than by content, so `pairs()` order follows the interning history of the
+process, which differs between build environments. The recipe therefore patches
+the generators: hashy sorts its input, and the generator preload encodes msgpack
+maps with sorted keys under the same array-or-map rule as libmpack. The bytecode
+is avoided with `-DCOMPILE_LUA=OFF`, an upstream option that embeds the Lua
+source instead; `bin/nvim` grows by about 150 KB and the modules are compiled at
+startup. The patches are meant to go upstream.
+
+**ncurses.** `CF_AR_FLAGS` probes `-curvU` first, and `U` keeps the real member
+timestamps. A preset `ARFLAGS=-curv` names one of the probed choices, so
+configure keeps it, and `llvm-ar` writes zero timestamps without `U`. The member
+order is the command-line order and was already stable.
+
+**lei.** `ExtUtils::MakeMaker` appends the install time to `perllocal.pod` for
+every module it installs. The file only documents local installs; Debian's Perl
+policy drops it as well.
+
+**Python bytecode (open).** A timestamp-based `.pyc` stores the mtime and size
+of its source, and the sources get their mtime at install time; `RECORD` and
+`uv_cache.json` hash the `.pyc` files and change with them. The fix is either
+hash-based invalidation (`compileall --invalidation-mode unchecked-hash`) or
+normalizing the source mtimes before bytecode is compiled. It has to be checked
+per recipe against what `uv` supports.
+
+**yazi (open).** Five local builds are byte-identical: two jobs versus
+`CARGO_BUILD_JOBS=1`, and `taskset` restricted to 16, 4 and 2 CPUs. The
+published package, the CI audit rebuild and the local build all differ from each
+other. The differences are layout only: every function of one binary exists
+byte-identically in the other except for rip-relative displacements, `.rodata`
+strings from the `cc`-built native libraries (Lua, jemalloc) appear in a
+different order, and the `.dynsym` order differs. The build is therefore
+reproducible on one host but depends on the build host. Ruled out: cargo's
+build-script completion order and the CPU count. The host property that matters
+(kernel, glibc, runner image, something a build script detects) is still
+unknown; the next step is to compare the verbose final `rustc` link command of a
+CI build with the local one.
 
 ### 4. Output-equality pruning
 
