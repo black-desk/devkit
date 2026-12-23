@@ -98,6 +98,12 @@ PERL_CFLAGS="${COMMON_CFLAGS} -D_REENTRANT -D_GNU_SOURCE -fwrapv -fno-strict-ali
   -Dman1dir=none \
   -Dman3dir=none
 
+# Perl embeds __DATE__ and __TIME__ in PERL_BUILD_DATE. config.over fixes the
+# configure-time metadata; this fixes the compiled-in string the same way
+# Debian and OpenEmbedded do. Configure has already generated config.h, and
+# make does not regenerate it because it is newer than config_h.SH.
+sed -i '$i #define PERL_BUILD_DATE "Jan  1 1980 00:00:00"' config.h
+
 make -j"${CPU_COUNT}"
 
 # GNU env 9.12 quotes values containing shell metacharacters, while Perl's

@@ -342,9 +342,13 @@ setting it outside `rattler-build` does not change the package timestamp.
 build. Build tools can still honor `SOURCE_DATE_EPOCH` themselves, for example
 clang uses it for `__DATE__` and `__TIME__`. Because rattler-build exports the
 current build time there, payload-embedded build dates are still not
-deterministic; they are a remaining risk to check when packages are classified,
-and they would need a fixed `SOURCE_DATE_EPOCH` exported by the build script or
-a rattler-build change.
+deterministic in general; they are a remaining risk to check when packages are
+classified, and they would need a fixed `SOURCE_DATE_EPOCH` exported by the
+build script or a rattler-build change. Perl is the one known case: its
+`Configure` overwrites `-Dcf_time` and `-Dmyuname`, and `perl.c` compiles
+`__DATE__` and `__TIME__` into `PERL_BUILD_DATE`. The recipe now uses the
+`config.over` hook that Debian and Fedora use for the configure-time metadata
+and appends `PERL_BUILD_DATE` to `config.h` as Debian and OpenEmbedded do.
 
 The fixed epoch is a deliberate simplification: package mtimes do not carry
 provenance, and a single value keeps the archive independent of the build time.
@@ -368,6 +372,33 @@ Remaining for 3b:
 - Then classify every non-leaf ordinary package as tier A (reproducible) or tier
   B (not yet) in recipe metadata, with the reason recorded beside tier B
   recipes.
+
+#### 3c. Manual published-channel rebuild audit
+
+Status (2026-12-23): planned; not implemented.
+
+The comparison in 3b checks two builds of the same recipe against the same
+channel. It does not answer whether a published package can be rebuilt from the
+published channel, which is the self-hosting property the audit needs. The same
+run produces the tier classification that 3b still owes.
+
+- Add `.github/workflows/reproducibility-audit.yml`, triggered only by
+  `workflow_dispatch`. The dispatch input selects the channel (default
+  `https://prefix.dev/black-desk`) and may restrict the recipe set.
+- One matrix job per recipe, `fail-fast: false`. Each job runs
+  `scripts/build-package.sh` with `variants/result.yaml` and the published
+  channel as the only channel, so every dependency resolves from the published
+  generation.
+- The job fetches the latest published archive with the same name and version
+  from the channel's repodata and compares it with
+  `scripts/compare-archives.py`. A mismatch or a build failure is recorded as a
+  result, not a job failure: the matrix finishes the whole repository and a
+  final job aggregates the results into a JSON and Markdown report.
+- Each job uploads its rebuilt archives as a workflow artifact. The final job
+  uploads the report as `reproducibility-report`.
+- The workflow does not publish and does not change the channel. Package tests
+  stay with the pull-request pipeline; the audit checks payload equality, not
+  whether the package works.
 
 ### 4. Output-equality pruning
 

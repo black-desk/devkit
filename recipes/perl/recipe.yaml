@@ -13,13 +13,18 @@ source:
     patches:
       - patches/deterministic-remote-debugger-port.patch
 
+  # Configure overwrites -Dcf_time and -Dmyuname; config.over is the
+  # documented override point that Debian and Fedora use.
+  - path: config.over
+    target_directory: .
+
   - path: ../../scripts/packaging/finalize-elf.py
     target_directory: devkit-build
   - path: ../../scripts/packaging/check-package.py
     target_directory: devkit-build
 
 build:
-  number: 16
+  number: 17
   string: h${{ hash }}_${{ build_number }}
   # Native builds record compiler and library paths under one relocatable prefix.
   merge_build_and_host_envs: true
