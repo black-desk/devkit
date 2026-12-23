@@ -15,6 +15,7 @@ import hashlib
 import io
 import json
 import tarfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -78,13 +79,22 @@ def newest(repodata: dict, name: str, version: str) -> tuple[str, dict] | None:
     return best
 
 
+def repodata_url(base: str, subdir: str) -> str:
+    """Return a repodata URL that bypasses the CDN cache.
+
+    Prefix.dev can serve a stale repodata for a while after a publish. A unique
+    query parameter makes the request a distinct cache key.
+    """
+    return f"{base}/{subdir}/repodata.json?audit={time.time_ns()}"
+
+
 def fetch(channel: str, archive: Path, output_dir: Path) -> Path:
     """Download the newest published archive for the rebuilt archive."""
     index = read_index(archive)
     name, version = index["name"], index["version"]
     base = channel.rstrip("/")
     for subdir in SUBDIRS:
-        repodata = fetch_json(f"{base}/{subdir}/repodata.json")
+        repodata = fetch_json(repodata_url(base, subdir))
         found = newest(repodata, name, version)
         if found is None:
             continue

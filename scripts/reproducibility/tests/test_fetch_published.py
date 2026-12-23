@@ -84,13 +84,18 @@ class FetchTests(unittest.TestCase):
             }
         }
         with (
-            patch.object(FETCH, "fetch_json", return_value=repodata),
+            patch.object(FETCH, "fetch_json", return_value=repodata) as fetch_json,
             patch.object(FETCH, "download") as download,
         ):
             target = FETCH.fetch(
                 "https://example.test/channel", archive, self.root / "pub"
             )
         self.assertEqual(target, self.root / "pub/linux-64/x-1.0-h1_3.conda")
+        fetch_json.assert_called_once()
+        self.assertIn(
+            "https://example.test/channel/linux-64/repodata.json?audit=",
+            fetch_json.call_args.args[0],
+        )
         download.assert_called_once_with(
             "https://example.test/channel/linux-64/x-1.0-h1_3.conda",
             target,
