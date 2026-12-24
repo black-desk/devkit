@@ -201,6 +201,14 @@ Multiple variants of one package name remain unsupported. Revision checks
 compare against Git rather than reserving published filenames; concurrent PRs
 must be brought up to date before merge.
 
+A change under `scripts/` or `variants/`, or to one of the global input files
+the planner lists, selects every output and changes the bootstrap cache key. The
+exception is `scripts/packaging/`: those scripts are recipe inputs that a recipe
+uses only by declaring the file as a local source, so a change selects the
+recipes that declare it, and the bootstrap fingerprint counts a packaging file
+only when a closure recipe declares it. Do not read a packaging script from a
+recipe without declaring it.
+
 The `h<hash>` part of a build string identifies variant parameters, rather than
 source contents or the complete resolved dependency set. Changing a dependency
 constraint need not change that hash and does not replace a build-number bump.
