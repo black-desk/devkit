@@ -13,6 +13,7 @@ source:
     patches:
       - patches/cmake-test-fixture.patch
       - patches/cmake-test-install-layout.patch
+      - patches/cmake-test-example-files.patch
 
   - path: ../../scripts/packaging/check-package.py
     target_directory: devkit-build
