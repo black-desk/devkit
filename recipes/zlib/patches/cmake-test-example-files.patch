@@ -1,0 +1,48 @@
+Give each example test its own gzip file.
+
+example.c writes and then reads its file in the working directory, and the
+four example tests share that directory. A parallel CTest run can truncate the
+file between one test's write and another test's read; the test then fails
+with "gzread err:" and an empty message, as a selfhost build did. example.c
+already takes the file name as its first argument.
+
+TODO: upstream this.
+
+--- a/test/CMakeLists.txt	2026-12-24 08:49:18.016436814 +0800
++++ b/test/CMakeLists.txt	2026-12-24 08:49:18.035308976 +0800
+@@ -17,7 +17,7 @@
+     add_executable(zlib_example example.c)
+     target_link_libraries(zlib_example ZLIB::ZLIB)
+     target_compile_definitions(zlib_example PRIVATE ZLIB_BUILD)
+-    add_test(NAME zlib_example COMMAND zlib_example)
++    add_test(NAME zlib_example COMMAND zlib_example zlib_example.gz)
+ 
+     add_executable(minigzip minigzip.c)
+     target_compile_definitions(
+@@ -42,7 +42,7 @@
+             PRIVATE ZLIB_BUILD
+                     $<$<BOOL:${HAVE___ATTR__VIS_HIDDEN}>:HAVE_HIDDEN>)
+         target_link_libraries(zlib_example64 ZLIB::ZLIB)
+-        add_test(NAME zlib_example64 COMMAND zlib_example64)
++        add_test(NAME zlib_example64 COMMAND zlib_example64 zlib_example64.gz)
+ 
+         if(MSVC
+            OR MSYS
+@@ -64,7 +64,7 @@
+         zlib_static_example
+         PRIVATE ZLIB_BUILD
+                 $<$<BOOL:${HAVE___ATTR__VIS_HIDDEN}>:HAVE_HIDDEN>)
+-    add_test(NAME zlib_static_example COMMAND zlib_static_example)
++    add_test(NAME zlib_static_example COMMAND zlib_static_example zlib_static_example.gz)
+ 
+     add_executable(static_minigzip minigzip.c)
+     target_link_libraries(static_minigzip ZLIB::ZLIBSTATIC)
+@@ -121,7 +121,7 @@
+             PRIVATE ZLIB_BUILD
+                     $<$<BOOL:${HAVE___ATTR__VIS_HIDDEN}>:HAVE_HIDDEN>)
+         target_link_libraries(zlib_static_example64 ZLIB::ZLIBSTATIC)
+-        add_test(NAME zlib_static_example64 COMMAND zlib_static_example64)
++        add_test(NAME zlib_static_example64 COMMAND zlib_static_example64 zlib_static_example64.gz)
+     endif(HAVE_OFF64_T)
+ endif(ZLIB_BUILD_STATIC)
+ 
