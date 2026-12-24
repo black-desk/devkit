@@ -10,11 +10,16 @@ package:
 source:
   - url: https://github.com/sxyazi/yazi/archive/refs/tags/v${{ version }}.tar.gz
     sha256: 66857f1b670469daf258edd0bb2ea51d9ad3e2cab4eea9684028c80059fd6862
+  # The vendored Lua that mlua-sys builds. Cargo.lock pins its checksum; the
+  # recipe patches it and overrides the crates.io copy, see build.sh.
+  - url: https://static.crates.io/crates/lua-src/lua-src-551.0.1.crate
+    sha256: 087097f9936a7d819bda525b32d6e96f9c54f3d35ff23ff72fc0c1697d2127db
+    file_name: lua-src-551.0.1.crate
   - path: ../../scripts/packaging/check-package.py
     target_directory: devkit-build
 
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh

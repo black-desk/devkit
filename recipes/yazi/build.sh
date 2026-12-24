@@ -67,8 +67,19 @@ devkit_rustup toolchain install "${RUST_TOOLCHAIN}" \
 export RUSTC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustc)"
 export RUSTDOC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustdoc)"
 
+# mlua-sys builds Lua from the vendored lua-src crate, which enumerates the C
+# sources with read_dir. The order follows the build host's directory order,
+# and through the member order of liblua5.5.a it changes the layout of the
+# binary. Override the crate with a patched copy of the same version. Cargo
+# records the override by dropping the package's crates.io source and
+# checksum from Cargo.lock; --locked cannot make that change itself, so the
+# same edit is applied as a patch first.
+tar -xzf "${SRC_DIR}/lua-src-551.0.1.crate" -C "${SRC_DIR}"
+patch -d "${SRC_DIR}/lua-src-551.0.1" -p1 <"${RECIPE_DIR}/patches/lua-src-sort-sources.patch"
+patch -d "${SRC_DIR}" -p1 <"${RECIPE_DIR}/patches/cargo-lock-lua-src.patch"
 devkit_rustup run "${RUST_TOOLCHAIN}" cargo build \
-  --locked --release --package yazi-fm --package yazi-cli
+  --locked --release --package yazi-fm --package yazi-cli \
+  --config "patch.crates-io.lua-src.path='${SRC_DIR}/lua-src-551.0.1'"
 
 for binary in yazi ya; do
   install -m 0755 "${CARGO_TARGET_DIR}/release/${binary}" "${PREFIX}/bin/${binary}"
