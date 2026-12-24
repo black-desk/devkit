@@ -13,7 +13,12 @@ from dataclasses import replace
 from pathlib import Path
 
 from dependency_graph.models import RenderOptions, RenderedOutput
-from dependency_graph.plan import calculate_plan, ordinary_levels, repository_plan
+from dependency_graph.plan import (
+    calculate_plan,
+    classify_changes,
+    ordinary_levels,
+    repository_plan,
+)
 from dependency_graph.rattler import RenderError, _requirements, build_graph
 
 
@@ -404,6 +409,33 @@ class PlanTests(unittest.TestCase):
                 build_graph([a, replace(b, requirements={"host": ["a", "c"]}), c]),
                 {"a", "b", "c"},
                 set(),
+            )
+
+    def test_packaging_library_selects_only_declaring_recipes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tool = Path(directory, "recipes", "tool")
+            tool.mkdir(parents=True)
+            (tool / "recipe.yaml").write_text(
+                "source:\n  - path: ../../scripts/packaging/helper.py\n"
+            )
+            Path(directory, "recipes", "other").mkdir()
+            Path(directory, "recipes", "other", "recipe.yaml").write_text(
+                "name: other\n"
+            )
+            cases = {
+                "scripts/packaging/helper.py": ({"recipes/tool"}, False),
+                "scripts/packaging/unused.py": (set(), True),
+                "scripts/build-package.sh": (set(), True),
+                "recipes/tool/build.sh": ({"recipes/tool"}, False),
+                "recipes/tool/README.md": (set(), False),
+                "docs/guide.md": (set(), False),
+            }
+            for path, expected in cases.items():
+                with self.subTest(path=path):
+                    self.assertEqual(classify_changes(directory, [path]), expected)
+            self.assertEqual(
+                classify_changes(directory, ["recipes/packaging/recipe.yaml"]),
+                ({"recipes/packaging"}, False),
             )
 
     def test_global_change_checks_every_package(self):

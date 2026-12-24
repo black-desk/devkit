@@ -16,6 +16,9 @@ from .rattler import (
     render_outputs,
 )
 
+# Scripts that recipes use only by declaring them as local sources.
+RECIPE_INPUT_SCRIPTS = "scripts/packaging/"
+
 GLOBAL_INPUTS = {
     "bootstrap-order.json",
     "seed-packages.tsv",
@@ -47,6 +50,61 @@ def load_retired_packages(root: str) -> frozenset[str]:
 
 def git(root: str, *args: str) -> str:
     return subprocess.check_output(["git", "-C", root, *args], text=True).strip()
+
+
+def declaring_recipes(root: str, script: str) -> set[str]:
+    """Return the recipes that declare the script as a local source."""
+    declared = f"../../{script}"
+    recipes = set()
+    for recipe in sorted(Path(root, "recipes").glob("*/recipe.yaml")):
+        try:
+            text = recipe.read_text()
+        except OSError:
+            continue
+        if declared in text:
+            recipes.add(f"recipes/{recipe.parent.name}")
+    return recipes
+
+
+def classify_changes(root: str, paths: list[str]) -> tuple[set[str], bool]:
+    """Map changed paths to recipes; the flag marks a change of every output.
+
+    The planner, its tests and the reproducibility audit schedule and compare
+    builds; they do not produce package payloads, and their own CI tests
+    validate changes without a channel rebuild. Only a recipe's root README is
+    documentation by convention: a README under source/ or tests/ can be a real
+    build or test input.
+
+    scripts/packaging is a library of recipe inputs. A recipe uses a file from
+    it only by declaring the file as a local source, so a change selects the
+    recipes that declare it. Every other script is build tooling and changes
+    every output.
+    """
+    changed: set[str] = set()
+    full = False
+    for path in filter(None, paths):
+        if path.startswith(("scripts/dependency-graph/", "scripts/reproducibility/")):
+            continue
+        parts = path.split("/")
+        if len(parts) == 3 and parts[0] == "recipes" and parts[2] == "README.md":
+            continue
+        if path in GLOBAL_INPUTS or path.startswith("variants/"):
+            full = True
+        elif path.startswith("scripts/"):
+            consumers = (
+                declaring_recipes(root, path)
+                if path.startswith(RECIPE_INPUT_SCRIPTS)
+                else set()
+            )
+            if consumers:
+                changed |= consumers
+            else:
+                full = True
+        if path.startswith("recipes/"):
+            if len(parts) < 3:
+                raise RenderError(f"unexpected file directly below recipes/: {path}")
+            changed.add("/".join(parts[:2]))
+    return changed, full
 
 
 def revision_error(old: Any, new: Any) -> str | None:
@@ -199,25 +257,7 @@ def repository_plan(options: RenderOptions, base: str) -> dict[str, Any]:
     paths += git(
         options.root, "ls-files", "--others", "--exclude-standard", "-z"
     ).split("\0")
-    changed = set()
-    full = False
-    for path in filter(None, paths):
-        # The planner, its tests and the reproducibility audit schedule and
-        # compare builds; they do not produce package payloads. Their own CI
-        # tests validate changes without a channel rebuild.
-        if path.startswith(("scripts/dependency-graph/", "scripts/reproducibility/")):
-            continue
-        # Only the recipe's root README is documentation by convention. A README
-        # under source/ or tests/ can be a real build or test input.
-        parts = path.split("/")
-        if len(parts) == 3 and parts[0] == "recipes" and parts[2] == "README.md":
-            continue
-        if path in GLOBAL_INPUTS or path.startswith(("variants/", "scripts/")):
-            full = True
-        if path.startswith("recipes/"):
-            if len(parts) < 3:
-                raise RenderError(f"unexpected file directly below recipes/: {path}")
-            changed.add("/".join(parts[:2]))
+    changed, full = classify_changes(options.root, paths)
     if not changed and not full:
         return {
             "schema": "devkit-affected-build-plan-v2",

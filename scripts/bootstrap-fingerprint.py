@@ -91,9 +91,19 @@ def fingerprint(root=ROOT):
         .split("\0")
     )
     selected = set(REQUIRED) | local_files
+    scripts = root / "scripts"
+    # scripts/packaging is a library of recipe inputs: a recipe uses a file from
+    # it only by declaring the file as a local source, which is a scope above.
+    # Every other script is build tooling and affects the closure.
+    library = scripts / "packaging"
     for name in filter(None, names):
         path = root / name
-        if any(path == scope or path.is_relative_to(scope) for scope in scopes):
+        covering = [
+            scope for scope in scopes if path == scope or path.is_relative_to(scope)
+        ]
+        if covering == [scripts] and path.is_relative_to(library):
+            continue
+        if covering:
             selected.add(name)
     checksum = hashlib.sha256(DOMAIN)
     for name in sorted(selected):

@@ -80,7 +80,6 @@ class FingerprintTests(unittest.TestCase):
             "recipes/compiler/fix.patch",
             "shared/input",
             "scripts/bootstrap.sh",
-            "scripts/packaging/check.py",
             "variants/dirty.yaml",
             ".github/workflows/packages.yml",
         ):
@@ -91,6 +90,20 @@ class FingerprintTests(unittest.TestCase):
                 path.write_text(original + "\n")
                 self.assertNotEqual(self.digest(), before)
                 path.write_text(original)
+
+    def test_packaging_library_counts_through_closure_sources_only(self):
+        before = self.digest()
+        path = self.root / "scripts/packaging/check.py"
+        path.write_text("audit changed")
+        self.assertEqual(self.digest(), before)
+        self.write(
+            "recipes/compiler/recipe.yaml",
+            "source:\n  - path: ../../shared\n  - path: ../../scripts/packaging/check.py\n",
+        )
+        declared = self.digest()
+        self.assertNotEqual(declared, before)
+        path.write_text("audit changed again")
+        self.assertNotEqual(self.digest(), declared)
 
     def test_new_removed_and_executable_inputs_invalidate(self):
         before = self.digest()
