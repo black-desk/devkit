@@ -35,3 +35,9 @@ MARKER
 
 # Shared manager bookkeeping is build-local state, not part of the runtime.
 rm -f "${UV_PYTHON_INSTALL_DIR}/.lock" "${UV_PYTHON_INSTALL_DIR}/.gitignore"
+
+# rattler-build compiles unpackaged .py files on a temporary copy with the
+# current time and a random path in the bytecode. Compile the tree here with
+# checked hash invalidation so packaging finds every .pyc and adds none.
+python3 "${SRC_DIR}/devkit-build/normalize-python-install.py" \
+  --python "${PREFIX}/bin/python" "${PREFIX}"

@@ -36,3 +36,9 @@ meson install -C build
 # Normalize newly installed ELF to relative channel RUNPATH.
 # TODO: upstream separate build/install RUNPATH support.
 python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+
+# rattler-build compiles unpackaged .py files on a temporary copy with the
+# current time and a random path in the bytecode. Compile the tree here with
+# checked hash invalidation so packaging finds every .pyc and adds none.
+python3 "${SRC_DIR}/devkit-build/normalize-python-install.py" \
+  --python "${PREFIX}/bin/python" "${PREFIX}"

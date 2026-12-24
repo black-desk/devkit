@@ -7,6 +7,8 @@ package:
 source:
   - path: ../../scripts/packaging/check-package.py
     target_directory: devkit-build
+  - path: ../../scripts/packaging/normalize-python-install.py
+    target_directory: devkit-build
 build:
   number: 10
   string: h${{ hash }}_${{ build_number }}

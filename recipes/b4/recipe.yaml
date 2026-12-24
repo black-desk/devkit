@@ -74,6 +74,8 @@ source:
     target_directory: artifacts
   - path: ../../scripts/packaging/check-package.py
     target_directory: devkit-build
+  - path: ../../scripts/packaging/normalize-python-install.py
+    target_directory: devkit-build
 
 build:
   number: 15

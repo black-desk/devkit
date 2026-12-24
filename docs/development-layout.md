@@ -105,6 +105,20 @@ for newly installed ELF files; installed dependency ownership records protect
 build inputs. Installing a Conda package may substitute recorded prefixes, but
 does not replace our RUNPATH policy with automatic patchelf relinking.
 
+## Python bytecode
+
+rattler-build compiles every new `.py` file that has no `.pyc` while packaging,
+running `py_compile` on a temporary copy of the prefix, so the bytecode records
+a random temporary path and the current time. A recipe that installs `.py` files
+therefore ends its build script with
+`scripts/packaging/normalize-python-install.py --python "${PREFIX}/bin/python" "${PREFIX}"`.
+The script compiles the recipe's own sources in place, using the interpreter
+that will run them and checked hash invalidation, so packaging finds every
+`.pyc` and compiles nothing; files that installed packages own are left alone.
+It also pins the install time in uv's `uv_cache.json` files and updates their
+RECORD lines. Without it, two builds of the same recipe differ in every `.pyc`
+file.
+
 ## Bootstrap compatibility
 
 Seed GNU libgcc remains in public `lib`, while channel LLVM-libgcc installs in
