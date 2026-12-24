@@ -1,0 +1,36 @@
+Sort the C sources that lua-src hands to cc.
+
+add_files_by_ext enumerates the directory with read_dir, so the order of the
+objects, the member order of liblua5.5.a and the layout of the binary that
+links it follow the build host's directory order. GitHub's runners returned a
+different order on every runner type, so two builds of yazi differed in the
+order of Lua's strings and functions while every function stayed identical.
+
+TODO: propose this upstream.
+
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -312,12 +312,18 @@
+ 
+ impl AddFilesByExt for cc::Build {
+     fn add_files_by_ext(&mut self, dir: &Path, ext: &str) -> Result<&mut Self, Box<dyn Error>> {
+-        for entry in fs::read_dir(dir)
++        // Sort the files: read_dir yields them in the filesystem's directory
++        // order, which differs between hosts, and the order decides the member
++        // order of the archive and with it the layout of the linked binary.
++        let mut paths: Vec<PathBuf> = fs::read_dir(dir)
+             .context(|| format!("Cannot read '{}'", dir.display()))?
+             .filter_map(|e| e.ok())
+-            .filter(|e| e.path().extension() == Some(ext.as_ref()))
+-        {
+-            self.file(entry.path());
++            .map(|e| e.path())
++            .filter(|path| path.extension() == Some(ext.as_ref()))
++            .collect();
++        paths.sort();
++        for path in paths {
++            self.file(path);
+         }
+         Ok(self)
+     }
+

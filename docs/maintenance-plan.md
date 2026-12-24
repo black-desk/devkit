@@ -432,7 +432,7 @@ a publish that contains them is the final check.
 | `ar` member timestamps                             | `ncurses`                                                                                           | `ARFLAGS=-curv`                       |
 | MakeMaker install date in `perllocal.pod`          | `lei`                                                                                               | file removed                          |
 | `.pyc` and `uv_cache.json` written while packaging | `aerc`, `b4`, `black`, `cmake-format`, `cmake-language-server`, `glib`, `lieer`, `pynvim`, `python` | `normalize-python-install.py`         |
-| Layout differs between build hosts                 | `yazi`                                                                                              | open                                  |
+| Lua source order in the vendored `lua-src` crate   | `yazi`                                                                                              | `lua-src` patched to sort its sources |
 
 **Build dates.** rattler-build exports `SOURCE_DATE_EPOCH` with the current
 build time, so a tool that honors it still records when the package was built.
@@ -483,18 +483,26 @@ built twice against the published channel and compared equal. Checked hash
 invalidation is the mode CPython selects when `SOURCE_DATE_EPOCH` is set; it
 keeps the files valid under whatever mtimes the installer writes.
 
-**yazi (open).** Five local builds are byte-identical: two jobs versus
-`CARGO_BUILD_JOBS=1`, and `taskset` restricted to 16, 4 and 2 CPUs. The
-published package, the CI audit rebuild and the local build all differ from each
-other. The differences are layout only: every function of one binary exists
-byte-identically in the other except for rip-relative displacements, `.rodata`
-strings from the `cc`-built native libraries (Lua, jemalloc) appear in a
-different order, and the `.dynsym` order differs. The build is therefore
-reproducible on one host but depends on the build host. Ruled out: cargo's
-build-script completion order and the CPU count. The host property that matters
-(kernel, glibc, runner image, something a build script detects) is still
-unknown; the next step is to compare the verbose final `rustc` link command of a
-CI build with the local one.
+**yazi.** The differences were layout only, and the input was not the same on
+every host after all: `mlua-sys` builds Lua from the vendored `lua-src` crate,
+whose build script enumerates the C sources with `read_dir`. The order is the
+filesystem's directory order, which every GitHub runner type returned
+differently; it became the member order of `liblua5.5.a`, which rustc bundles
+into the `mlua-sys` rlib, and the layout of the binary followed it. An
+experiment that built the same recipe three times in one job with the archive
+members in natural, sorted and reversed order gave three different binaries on
+both runner types, and the natural orders of the two types reproduce the two
+layouts seen on the channel. Fingerprinting every link input confirmed it: three
+runs on one runner type had identical inputs, and a local build differed in
+exactly the Lua archive and its rlib. Ruled out along the way: the cargo job
+count, the CPU count, ASLR, the linker thread count and call-graph section
+sorting. Sorting the members at the archiver level does not help, because `cc`
+assembles long archives in several host-dependent `ar` calls and sorting
+within each call leaves the global order host-dependent. The recipe now
+overrides `lua-src` with a patched copy that sorts the sources before handing
+them to `cc`; the only `Cargo.lock` change is the one cargo itself records for
+an override, the `lua-src` entry losing its crates.io source and checksum,
+applied as a patch because `--locked` rejects a lockfile it has to edit.
 
 ### 4. Output-equality pruning
 

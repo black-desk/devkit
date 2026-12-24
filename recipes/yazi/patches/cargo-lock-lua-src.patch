@@ -1,0 +1,19 @@
+Record the lua-src override in the lockfile.
+
+The build overrides lua-src with a patched copy of the same version, see
+lua-src-sort-sources.patch. Cargo represents the override by dropping the
+crates.io source and checksum of the package, and --locked refuses to make
+that change itself. This is the same change cargo makes, applied before the
+build, so the lockfile stays pinned.
+
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2180,8 +2180,6 @@
+ [[package]]
+ name = "lua-src"
+ version = "551.0.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "087097f9936a7d819bda525b32d6e96f9c54f3d35ff23ff72fc0c1697d2127db"
+ dependencies = [
+  "cc",
+ ]
