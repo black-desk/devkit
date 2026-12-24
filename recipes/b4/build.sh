@@ -32,3 +32,9 @@ done
 # A relative public entrypoint survives relocation alongside the environment.
 ln -sfn ../lib/devkit/share/devkit/python-tools/b4/bin/b4 "${PREFIX}/bin/b4"
 rm -f "${UV_TOOL_DIR}/.lock" "${UV_TOOL_DIR}/.gitignore"
+
+# rattler-build compiles unpackaged .py files on a temporary copy with the
+# current time and a random path in the bytecode. Compile the tree here with
+# checked hash invalidation so packaging finds every .pyc and adds none.
+python3 "${SRC_DIR}/devkit-build/normalize-python-install.py" \
+  --python "${PREFIX}/bin/python" "${PREFIX}"

@@ -424,15 +424,15 @@ was checked by building the recipe twice against the published channel and
 comparing the payloads with `scripts/compare-archives.py`; the next audit after
 a publish that contains them is the final check.
 
-| Cause                                          | Recipes                                                                                             | Fix                                   |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Lua table iteration order in nvim's generators | `neovim`                                                                                            | generator patch and `COMPILE_LUA=OFF` |
-| vergen build date                              | `tinymist`, `typstyle`                                                                              | `SOURCE_DATE_EPOCH` pinned            |
-| OpenSSL "built on" date                        | `openssl`                                                                                           | `SOURCE_DATE_EPOCH` pinned            |
-| `ar` member timestamps                         | `ncurses`                                                                                           | `ARFLAGS=-curv`                       |
-| MakeMaker install date in `perllocal.pod`      | `lei`                                                                                               | file removed                          |
-| `.pyc` source mtimes                           | `aerc`, `b4`, `black`, `cmake-format`, `cmake-language-server`, `glib`, `lieer`, `pynvim`, `python` | open                                  |
-| Layout differs between build hosts             | `yazi`                                                                                              | open                                  |
+| Cause                                              | Recipes                                                                                             | Fix                                   |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Lua table iteration order in nvim's generators     | `neovim`                                                                                            | generator patch and `COMPILE_LUA=OFF` |
+| vergen build date                                  | `tinymist`, `typstyle`                                                                              | `SOURCE_DATE_EPOCH` pinned            |
+| OpenSSL "built on" date                            | `openssl`                                                                                           | `SOURCE_DATE_EPOCH` pinned            |
+| `ar` member timestamps                             | `ncurses`                                                                                           | `ARFLAGS=-curv`                       |
+| MakeMaker install date in `perllocal.pod`          | `lei`                                                                                               | file removed                          |
+| `.pyc` and `uv_cache.json` written while packaging | `aerc`, `b4`, `black`, `cmake-format`, `cmake-language-server`, `glib`, `lieer`, `pynvim`, `python` | `normalize-python-install.py`         |
+| Layout differs between build hosts                 | `yazi`                                                                                              | open                                  |
 
 **Build dates.** rattler-build exports `SOURCE_DATE_EPOCH` with the current
 build time, so a tool that honors it still records when the package was built.
@@ -469,12 +469,19 @@ order is the command-line order and was already stable.
 every module it installs. The file only documents local installs; Debian's Perl
 policy drops it as well.
 
-**Python bytecode (open).** A timestamp-based `.pyc` stores the mtime and size
-of its source, and the sources get their mtime at install time; `RECORD` and
-`uv_cache.json` hash the `.pyc` files and change with them. The fix is either
-hash-based invalidation (`compileall --invalidation-mode unchecked-hash`) or
-normalizing the source mtimes before bytecode is compiled. It has to be checked
-per recipe against what `uv` supports.
+**Python bytecode.** The `.pyc` files did not come from the installers:
+rattler-build compiles every new `.py` file that has no `.pyc` while packaging,
+running `py_compile` on a temporary copy of the prefix, so the bytecode recorded
+the temporary path as `co_filename` and, with timestamp invalidation, the
+current time as the source mtime. uv also wrote the install time into
+`uv_cache.json`, whose hash in RECORD changed with it.
+`scripts/packaging/normalize-python-install.py`, called at the end of the nine
+recipes, compiles the recipe's own sources in place with checked hash
+invalidation before packaging, so rattler-build finds every `.pyc` and compiles
+nothing, and pins the `uv_cache.json` timestamps. Each of the nine recipes was
+built twice against the published channel and compared equal. Checked hash
+invalidation is the mode CPython selects when `SOURCE_DATE_EPOCH` is set; it
+keeps the files valid under whatever mtimes the installer writes.
 
 **yazi (open).** Five local builds are byte-identical: two jobs versus
 `CARGO_BUILD_JOBS=1`, and `taskset` restricted to 16, 4 and 2 CPUs. The
