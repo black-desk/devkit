@@ -12,6 +12,9 @@ export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
 export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
 
+# COMPILE_LUA=OFF embeds the Lua sources instead of string.dump() bytecode:
+# the order of bytecode constants follows LuaJIT's per-process string hash, so
+# precompiled modules differ from build to build.
 cmake -S . -B build -G Ninja \
 	-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
 	-DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
@@ -27,9 +30,6 @@ cmake -S . -B build -G Ninja \
 	-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
 	"-DCMAKE_INSTALL_RPATH=\$ORIGIN/../lib/devkit/lib" \
 	-DBUILD_SHARED_LIBS=ON \
-	# Embed the Lua sources instead of string.dump() bytecode: the order of
-	# bytecode constants follows LuaJIT's per-process string hash, so the
-	# precompiled modules differ from build to build.
 	-DCOMPILE_LUA=OFF \
 	-DCMAKE_INSTALL_MANDIR=lib/devkit/share/man \
 	-DDEPS_PREFIX="${SRC_DIR}/no-bundled-deps" \
