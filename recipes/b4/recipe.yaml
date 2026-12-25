@@ -78,7 +78,7 @@ source:
     target_directory: devkit-build
 
 build:
-  number: 17
+  number: 18
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     # Preserve auditwheel's relative RPATHs and bundled native libraries.
