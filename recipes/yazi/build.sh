@@ -90,9 +90,13 @@ export JEMALLOC_SYS_WITH_LG_HUGEPAGE=21
 # TODO: Lua and jemalloc are vendored copies that this recipe builds in-tree,
 # so their build inputs are pinned here for this one consumer only. Build each
 # as its own package and make yazi link against it, so the pins live with the
-# library. mlua can use a system Lua (LUA_INC, LUA_LIB, LUA_LIB_NAME) when
-# the lua-src feature is off; tikv-jemalloc-sys always builds its vendored
-# copy and needs another route.
+# library. Both crates can already link a system library: mlua through
+# LUA_INC, LUA_LIB and LUA_LIB_NAME when the lua-src feature is off, and
+# tikv-jemalloc-sys through JEMALLOC_OVERRIDE, which returns before
+# configure and only emits the link flags. That jemalloc then has to export
+# the _rjem_-prefixed symbols the bindings call, and yazi's narenas:1 has to
+# be set elsewhere because JEMALLOC_SYS_WITH_MALLOC_CONF is ignored with an
+# override. The maintenance plan has the details.
 
 # mlua-sys builds Lua from the vendored lua-src crate, which enumerates the C
 # sources with read_dir. The order follows the build host's directory order,

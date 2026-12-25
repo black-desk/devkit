@@ -545,9 +545,19 @@ on its branch, rebuilds both equal to the published builds.
 TODO: both libraries are vendored copies built inside consumer recipes: Lua by
 `yazi`, jemalloc by `yazi`, `uv` and `difftastic`, which is why the same pins
 now live in three recipes. Build each as its own package and make the consumers
-link against it, so the pins live with the library. mlua can use a system Lua
-(`LUA_INC`, `LUA_LIB`, `LUA_LIB_NAME`) when the `lua-src` feature is off;
-`tikv-jemalloc-sys` always builds its vendored copy and needs another route.
+link against it, so the pins live with the library. Both crates can already link
+a system library. mlua uses one through `LUA_INC`, `LUA_LIB` and `LUA_LIB_NAME`
+when the `lua-src` feature is off. `tikv-jemalloc-sys` 0.6 links one set with
+`JEMALLOC_OVERRIDE=/path/libjemalloc.a` (or `.so`): its build script then only
+emits the link flags and returns before `configure`, so the `LG_VADDR` and
+`LG_HUGEPAGE` pins move into the jemalloc recipe with it. Two things do not
+carry over. The bindings call `_rjem_`-prefixed symbols unless the consumer
+enables `unprefixed_malloc_on_supported_platforms`, so the channel's jemalloc
+has to be built with `--with-jemalloc-prefix=_rjem_` (Debian's
+`rust-tikv-jemalloc-sys` instead patches `build.rs` to return before the
+`prefixed` cfg is emitted and links Debian's unprefixed `libjemalloc`). And
+`JEMALLOC_SYS_WITH_MALLOC_CONF` is ignored on that path, so yazi's `narenas:1`
+has to be configured elsewhere.
 
 ### 4. Output-equality pruning
 
