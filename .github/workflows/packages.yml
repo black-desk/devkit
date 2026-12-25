@@ -22,6 +22,10 @@ jobs:
     name: Plan
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      # Reading the run history tells the plan which main commit was published.
+      actions: read
     outputs:
       bootstrap_required: ${{ steps.plan.outputs.bootstrap_required }}
       bootstrap_build_required: ${{ steps.bootstrap.outputs.build_required }}
@@ -48,15 +52,51 @@ jobs:
           cache: true
           run-install: true
 
+      # A push run that never reaches Publish publishes nothing: one that is
+      # queued behind a newer push of main is cancelled by the concurrency
+      # group, and one that fails stops earlier. The planner does not read the
+      # published channel, so a later push planned against event.before alone
+      # would skip that run's selection for good. Plan a push to main from the
+      # head of the latest run whose Publish job succeeded instead, and fall
+      # back to event.before when there is none.
+      - name: Find the base commit of the plan
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != push ]]; then
+            echo "base=$PR_BASE" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="$EVENT_BEFORE"
+          runs_url="repos/$GITHUB_REPOSITORY/actions/workflows/packages.yml/runs"
+          runs_url+='?branch=main&event=push&status=completed&per_page=30'
+          runs="$(gh api --paginate "$runs_url")"
+          while read -r run_id sha; do
+            # A rerun of this run must not plan against its own earlier attempt.
+            [[ "$sha" == "$HEAD_SHA" ]] && continue
+            publish="$(
+              gh api --paginate \
+                "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100" |
+                jq -sr '[.[].jobs[] | select(.name == "Publish")] | first | .conclusion // "missing"'
+            )"
+            if [[ "$publish" == success ]]; then
+              base="$sha"
+              break
+            fi
+          done < <(jq -r '.workflow_runs[] | "\(.id) \(.head_sha)"' <<<"$runs")
+          echo "base=$base" >>"$GITHUB_OUTPUT"
+          echo "Plan base: \`$base\`" >>"$GITHUB_STEP_SUMMARY"
+
       - name: Validate revisions and write build plan
         id: plan
         env:
-          BASE_SHA: >-
-            ${{
-              github.event_name == 'pull_request'
-              && github.event.pull_request.base.sha
-              || github.event.before
-            }}
+          BASE_SHA: ${{ steps.base.outputs.base }}
         run: pixi run bash scripts/affected-plan.sh "$BASE_SHA"
 
       # packages.yml has one job per level below. A deeper graph must extend

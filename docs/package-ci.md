@@ -8,7 +8,7 @@ have a 360-minute limit.
 
 | Job           | Input                                            | Work                                                                          | Output                                    |
 | ------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------- |
-| plan          | Event base commit and checkout                   | Check revisions, calculate affected closure, recipe order and ordinary levels | build-plan                                |
+| plan          | Base commit and checkout                         | Check revisions, calculate affected closure, recipe order and ordinary levels | build-plan                                |
 | dirty         | Plan and seed-packages.tsv                       | Fetch/check seed; build with dirty preferred over seed; stage checks          | dirty-channel, dirty work artifacts       |
 | result        | Plan and dirty-channel                           | Build using only complete dirty; stage checks                                 | result-channel, result work artifacts     |
 | selfhost      | Plan and result-channel                          | Build using only immutable result; full upstream suites; closure check        | selfhost-channel, selfhost work artifacts |
@@ -180,6 +180,18 @@ scheduling tools:
 
 CI pins Pixi and the setup-pixi action revision. With `pixi.lock` present, that
 action defaults to `pixi install --locked`, rejecting a stale lockfile.
+
+The base commit of a plan is the PR's base branch commit. For a push to main it
+is the head of the latest `Packages` run whose `Publish` job succeeded, and
+`event.before` only when no such run exists. A run that is cancelled while
+queued behind a newer push of main, or that fails before `Publish`, publishes
+nothing, and nothing else plans its selection again: the planner does not read
+the published channel. On 2026-12-25 the yazi fixes were published by a run that
+a documentation merge cancelled in the queue, and the next run planned a
+documentation-only diff against `event.before` and skipped publishing; the
+cancelled run had to be re-run by hand. Basing the plan on the last published
+commit makes the next push pick up whatever the interrupted run left
+unpublished.
 
 The planner accepts removal of outputs explicitly listed in
 `retired-packages.json`. A whole recipe may be removed only when all its outputs
