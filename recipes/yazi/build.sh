@@ -67,6 +67,33 @@ devkit_rustup toolchain install "${RUST_TOOLCHAIN}" \
 export RUSTC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustc)"
 export RUSTDOC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustdoc)"
 
+# tikv-jemalloc-sys runs jemalloc's configure on the build host, which takes
+# the virtual-address width from cpuid (leaf 0x80000008) and the hugepage size
+# from /proc/meminfo. A runner whose cpuid reports 57 bits built a different
+# binary, so both values are pinned. The page size is not a host property here:
+# yazi's .cargo/config.toml fixes it at 16 so that the allocator also works on
+# 16 KiB and 64 KiB page kernels, and that choice is left alone.
+#
+# LG_VADDR is 48 and not 57 because it is the number of address bits
+# jemalloc's radix tree keeps when it stores metadata in the high bits of a
+# pointer, and 48 covers every address Linux gives a program on x86_64 unless
+# the program asks for more: the kernel keeps ordinary mappings below 47 bits
+# even with 5-level paging and only returns higher addresses to mmap calls
+# with a hint above that (Documentation/arch/x86/x86_64/5level-paging.rst),
+# which nothing in yazi does. It is also the value a build host without
+# 5-level paging detects, so the binary is the one such hosts always built.
+# LG_HUGEPAGE 21 is the 2 MiB hugepage that x86_64 Linux hosts report; Debian
+# pins the same value and leaves LG_VADDR to its 48-bit build hosts.
+export JEMALLOC_SYS_WITH_LG_VADDR=48
+export JEMALLOC_SYS_WITH_LG_HUGEPAGE=21
+
+# TODO: Lua and jemalloc are vendored copies that this recipe builds in-tree,
+# so their build inputs are pinned here for this one consumer only. Build each
+# as its own package and make yazi link against it, so the pins live with the
+# library. mlua can use a system Lua (LUA_INC, LUA_LIB, LUA_LIB_NAME) when
+# the lua-src feature is off; tikv-jemalloc-sys always builds its vendored
+# copy and needs another route.
+
 # mlua-sys builds Lua from the vendored lua-src crate, which enumerates the C
 # sources with read_dir. The order follows the build host's directory order,
 # and through the member order of liblua5.5.a it changes the layout of the
