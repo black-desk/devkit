@@ -57,6 +57,14 @@ devkit_rustup toolchain install "${RUST_TOOLCHAIN}" \
 export RUSTC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustc)"
 export RUSTDOC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustdoc)"
 
+# The allocator is tikv-jemallocator, whose vendored jemalloc runs configure
+# on the build host and takes LG_VADDR from cpuid and LG_HUGEPAGE from
+# /proc/meminfo. A host with 5-level paging reports 57 bits and builds a
+# different binary, so both values are pinned to those of a host without it;
+# the yazi recipe and the maintenance plan explain why 48 is the right width.
+export JEMALLOC_SYS_WITH_LG_VADDR=48
+export JEMALLOC_SYS_WITH_LG_HUGEPAGE=21
+
 devkit_rustup run "${RUST_TOOLCHAIN}" cargo build \
   --locked \
   --release
