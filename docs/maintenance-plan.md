@@ -377,9 +377,10 @@ Remaining for 3b:
   fixed build path makes the prefix identical, ninja's ThinLTO is fixed, and the
   audit in 3d found only `openssl` and `ncurses` differing inside the closure;
   both are fixed there.
-- Then classify every non-leaf ordinary package as tier A (reproducible) or tier
-  B (not yet) in recipe metadata, with the reason recorded beside tier B
-  recipes.
+- The tier classification of packages as reproducible or not is dropped. Phase 4
+  verifies the channel as a fixed point of rebuilding on every merge and keeps
+  no waiver for a package that is not reproducible; such a package is a failure
+  to fix, not a tier to record.
 
 #### 3c. Manual published-channel rebuild audit
 
@@ -423,6 +424,11 @@ run produces the data for the tier classification that 3b still owes.
 The audit is manual and compares against the newest published build. Run it
 after a publish that contains the current build method; an audit before that
 publish reports the older build method as a difference.
+
+Phase 4 makes the audit the same check that a pull request runs, at the scope of
+every recipe: the comparison with the published archive includes `depends`, each
+result carries a host profile, and one job validates the fingerprint table
+against the channel (step 5 of phase 4). Until then the workflow stays as it is.
 
 #### 3d. Audit findings
 
@@ -561,74 +567,128 @@ has to be configured elsewhere.
 
 ### 4. Output-equality pruning
 
-Dependencies: phase 3.
+Status (2026-12-26): the design is settled; it is implemented in the five steps
+at the end of this section. Step 1 is in this change.
 
-- Order per package: rebuild, test, compare, prune. A package is pruned only
-  when its rebuild and tests pass and its payload matches the published archive.
-  The rebuilt archive is discarded.
-- Build edges do not propagate a change: a newer `pkgconf`, `make` or `ninja`
-  does not select consumers on its own.
-- Statically linked outputs are never pruned; a build dependency is part of
-  their payload.
-- The bootstrap closure is pruned like any other package. Its being one strong
-  component is a property of build edges, and build edges no longer select
-  consumers. A changed `libcxx` still reaches `clang`, because the rebuilt
-  `clang` differs and is published; a changed `make` stops at `make`, because
-  the rebuilt consumers are identical. The self-hosting proof is the audit in
-  phase 5, not the pull-request path.
-- Write `fingerprints.json` into the published channel: the build-input
-  fingerprint of each published package. Pruning and comparison use it to locate
-  the archive that corresponds to a rebuild.
-- Before enabling pruning, review the `tests:` sections of every pruning point.
-  An installed-package test suite is the only semantic check that runs after a
-  pruned rebuild, so its coverage bounds what pruning can guarantee.
+The channel is a fixed point of rebuilding: every published package rebuilds to
+the same payload and `depends` from the published channel. Phase 3 verified that
+once by audit. This phase makes every merge preserve the property and removes
+the rebuilds that cannot change anything.
 
-#### Reusing pull-request results after the merge
+#### The check a pull request runs
 
-A merge triggers a second complete build, although the pull request already
-built and tested the same inputs: for a change to the closure or to a global
-input that is about five hours on the request and five more on `main`. Today
-nothing can be reused: an artifact read with `actions/download-artifact` belongs
-to one run, an `actions/cache` entry saved from a pull request cannot be read by
-`main`, and ordinary outputs are sealed to one commit and plan.
+For the set A of packages whose identity (version, build number) changes:
 
-The artifacts of the pull request's run are the storage. They already exist,
-need no new account or quota, and keep the rule that a pull request publishes
-nothing outside the repository:
+- Build each package of A twice and require equal payloads. The second build
+  runs in another job, which GitHub places on another machine of the same runner
+  pool. A host property that the pool does not vary is therefore not found here;
+  that is accepted as the limit of sampling, not of the design. Each result
+  records a host profile (CPU model, cpuid address width, hugepage size, kernel)
+  so that an equality is known to be across profiles when it is.
+- Require the payload or the `depends` of each package of A to differ from the
+  published one. A build number is the claim that the output changed; a bump
+  without a change fails. A version change starts at build number 0 and is not
+  compared: there is no published archive of that version, and a package whose
+  payload does not embed its version may legitimately stay the same.
 
-- The pull request uploads `selfhost-channel` and `ordinary-channel` with a
-  longer retention, and `fingerprints.json` beside them. Three days, the current
-  default, is shorter than many reviews; raise it for these two.
-- On a push to `main`, the plan job resolves the merged commit to its pull
-  request with `gh api repos/<repo>/commits/<sha>/pulls`, which covers merge and
-  squash commits, and finds the successful Packages run of the head commit with
-  `gh api ".../actions/runs?head_sha=<sha>"`. It downloads the artifacts with
-  `gh run download`. This needs `actions: read` and the built-in token; the
-  download action cannot cross runs.
-- Reuse requires three conditions: the head commit's tree equals the merge
-  commit's tree, the pull request's run succeeded, and the artifacts pass the
-  checks made with the code checked out on `main`. Otherwise the run falls back
-  to a complete build. A missing artifact, for example after its retention, is
-  the same fallback and not an error.
-- Which packages are taken follows the pruning rule: a package whose fingerprint
-  matches is taken, tested and published; every other package is rebuilt,
-  compared and published as usual.
-- Until this lands, a merge rebuilds everything. That is accepted for now: it
-  costs about five hours per merge of a change to the closure or to a global
-  input and needs nobody's attention. The selfhost channel alone could be reused
-  earlier through its existing input-hash check; it was left with the rest so
-  that there is one reuse rule.
-- The published binary then comes from the pull request's run rather than from a
-  build of the merge commit. Record this in the README. The tree condition is
-  what makes it acceptable: the workflow and scripts that built it are the ones
-  the merge contains. Relaxing it publishes binaries that no reviewed code
-  built.
+In the updated channel, every package b with a package of A in its build
+environment must rebuild unchanged, and every package b with a package of A in
+its test environment must pass its tests again:
 
-Rejected storages: a second prefix.dev channel per pull request. The free tier
-allows public channels but they would have to be created and deleted through an
-external account, and an upload from a pull request has to be confirmed to work
-with trusted publishing. Artifacts need none of that. If artifact retention ever
-becomes the limiting factor, revisit this with the measured numbers.
+- BuildEnv(b) is the transitive closure of b's build and host requirements,
+  including the run requirements of everything in it: what is installed into the
+  prefixes the build sees. A pure run requirement of b is not part of it,
+  because it cannot change b's output.
+- TestEnv(b) is b's run and test requirements with their closures: what
+  `rattler-build test` installs. A dependency whose SONAME moved is found here
+  even when nothing was rebuilt.
+- A package that had to be rebuilt but was not bumped is placed into the channel
+  of the run provisionally, so that the verification of its consumers continues.
+  The level finishes its recipes and then fails with the complete list; the
+  author bumps those packages and pushes again. The second run takes everything
+  whose inputs did not change from the cache.
+
+The closure is one strongly connected component through build edges, so a change
+to one member makes every member a b. The three bootstrap stages are the
+iteration over that component and the selfhost stage is its convergence check. A
+member that changed without a bump is reported like any other b, with the same
+two-round workflow.
+
+#### The fingerprint
+
+F(P) = H(rendered recipe with number and string, recipe files, sources, variant,
+global build inputs, {(kind, name, version, payload_hash(D)) for D in
+BuildEnv(P)}). payload_hash is the digest `compare-archives.py` computes over
+the payload members.
+
+- Dependencies enter by their payload, not by their inputs. A dependency whose
+  recipe changed but whose files did not leaves every consumer's fingerprint
+  unchanged; a dependency whose files changed changes it. A hash over inputs
+  would rebuild the consumers in the first case for nothing.
+- The build number is part of the fingerprint because it is part of the archive:
+  a cached archive with another number cannot be published as this one. It does
+  not propagate through dependencies, which enter by payload.
+- External packages, which only the seed stage resolves, enter by archive
+  sha256.
+
+An archive whose fingerprint equals the planned one is taken instead of
+building, whether it is the published archive, an artifact of an earlier run of
+this branch, or the artifact of the merged pull request, whose adoption is the
+coarse form of the rule and needs no fingerprints. The decision is taken when a
+level starts, because a dependency rebuilt in the same run has no published
+fingerprint yet.
+
+#### Where the fingerprints live
+
+The fingerprint and payload hash of every published archive are written to a
+noarch package `devkit-manifest`, version `0.<unix time>`, whose payload is
+`fingerprints.json`, keyed by archive file name. rattler-index drops unknown
+fields of `index.json`, so repodata cannot carry them. The build driver computes
+both values when an archive is produced and writes a sidecar. Assemble collects
+the sidecars into the run's `fingerprints.json`, which is uploaded with the
+channel artifacts and is the cache index of the next run. Publish merges the
+table and uploads it; the cleanup keeps only its newest version.
+`fingerprints.py rebuild-table` derives the table from a copy of the channel: it
+introduces the table without a rebuild and is the recovery path.
+
+#### Build numbers, pins and helpers
+
+Build numbers stay in the recipes and are committed. A script raises the numbers
+that the plan or the previous run reports. The planner no longer requires a
+larger number for a selected output; it requires a version change to start at 0
+and a number never to decrease, and publish checks that the channel holds no
+build of the same version with a larger number.
+
+Build dependencies are pinned by minor version (`clang 23.1.*`) so that a
+dependency update reaches its consumers without editing them; policy pins such
+as the sysroot stay exact.
+
+The helpers under `scripts/packaging` become packages. `devkit-finalize-elf` and
+`devkit-check-package` are written in Perl, which the seed already provides, so
+that the closure can use them without Python: the `python` package is a
+python-build-standalone binary today and Python from source (phase 6) will
+itself need helpers. `devkit-normalize-python-install` stays in Python for its
+Python consumers. `devkit-check-package` is a test requirement, so a change to
+the policy re-tests the published packages instead of rebuilding them. These two
+Perl helpers lead the bootstrap order. `patchelf`, which `finalize-elf` ran from
+the CI environment without any recipe declaring it, enters the seed.
+Orchestration scripts and the workflow are no longer build inputs; only the
+build driver is, until it becomes a package.
+
+#### Steps
+
+1. Adopt the channels of the pull request run on a merge when the pushed tree
+   equals the head of the pull request and its run succeeded; see
+   `docs/package-ci.md`.
+2. Helper packages, seed `patchelf`, range pins; orchestration excluded from the
+   planner's global inputs.
+3. Identity-driven verification: the planner's classification, level boundary
+   failures, `depends` in the comparison, test environment re-tests, the bump
+   script.
+4. Fingerprints and manifest: sidecars, cache restore, the skip at level start,
+   manifest publication and its cleanup exception, the bootstrap cache key
+   computed from the fingerprints.
+5. Audit: the same comparison at full scope, manifest validation, host profiles.
 
 ### 5. Separate bootstrap audit from the daily pipeline
 
@@ -715,6 +775,8 @@ Rules for the keep set:
   and delete every other variant. This removes superseded builds and keeps older
   versions, which compatibility outputs may pin exactly. Removing old versions
   is a separate decision that needs an audit of those pins.
+- `devkit-manifest`, the fingerprint table of phase 4, is the one exception once
+  it exists: only its newest version is kept, whatever this run uploaded.
 - Every recipe currently produces at most one variant per subdirectory, and the
   planner rebuilds whole recipes, so the uploaded filename identifies the
   current variant. If variant matrices are introduced, compute the keep set per
@@ -774,7 +836,14 @@ a superseded build are not supported.
   revisit with a per-recipe resumable build.
 - Per-recipe resumable builds (`long` recipes). Only when a single recipe
   approaches one job's budget.
-- Automatic build-number bumps for affected outputs.
+- Per-package reuse inside the bootstrap closure. The bootstrap cache has one
+  key for the whole generation, so a changed closure member reruns the three
+  stages even when every other member would hit. Only when closure changes are
+  frequent enough to measure.
+- Bootstrapping from the published channel instead of the seed. The published
+  run-time closure already names no package outside the channel; the seed only
+  starts the first generation. Dropping it means a broken channel cannot be
+  rebuilt from nothing, which Debian also accepts. Decide with phase 5.
 - Node.js from source. Its build fits the job limit; its test suite is the part
   to schedule separately. Requires phase 6 first.
 - Moving the whole-closure bootstrap cache from artifacts to durable storage.
@@ -792,3 +861,22 @@ a superseded build are not supported.
   variants leak their toolchain into user-facing packages, and rebuilding those
   with the full tools saves neither build time nor rebuilds. The full tools keep
   their features.
+- Requiring a larger build number for every selected output. It made a workflow
+  edit bump every recipe; the number is now the author's claim that an output
+  changed and CI verifies the claim.
+- Computing build numbers at build time from the channel. The recipes would
+  carry meaningless numbers and the plan would depend on channel state.
+- Fingerprints over the inputs of dependencies (a Merkle hash). It rebuilds a
+  consumer whenever a dependency's recipe changes, even when its files did not;
+  dependencies enter by payload hash instead.
+- Fingerprint fields in `index.json`. rattler-index 0.31 drops unknown fields,
+  so they never reach repodata; the manifest package carries them.
+- A tier of packages that are known not to be reproducible and are published
+  anyway. The channel is kept a fixed point; a non-reproducible package is a
+  failure to fix.
+- A second prefix.dev channel per pull request as the storage for reuse. The
+  free tier allows public channels but they would have to be created and deleted
+  through an external account, and an upload from a pull request has to be
+  confirmed to work with trusted publishing. Artifacts need none of that. If
+  artifact retention ever becomes the limiting factor, revisit this with the
+  measured numbers.

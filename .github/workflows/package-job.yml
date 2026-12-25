@@ -55,6 +55,10 @@ on:
         description: Slot of the resumed stage
         type: number
         default: 0
+      retention-days:
+        description: Days the uploaded channel artifact is kept
+        type: number
+        default: 3
     outputs:
       status:
         description: complete, incomplete or failed
@@ -184,7 +188,7 @@ jobs:
         with:
           name: ${{ inputs.artifact-name }}
           path: .build-output/${{ inputs.artifact-name }}.tar.gz
-          retention-days: 3
+          retention-days: ${{ inputs.retention-days }}
           if-no-files-found: error
 
       # The work artifact carries state.json and the published channel, never

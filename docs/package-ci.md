@@ -6,16 +6,16 @@ channel artifacts, one command, and an exit-code status. The plan job has a
 30-minute limit. Every bootstrap slot, the smoke job and each ordinary level
 have a 360-minute limit.
 
-| Job           | Input                                            | Work                                                                          | Output                                    |
-| ------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------- |
-| plan          | Base commit and checkout                         | Check revisions, calculate affected closure, recipe order and ordinary levels | build-plan                                |
-| dirty         | Plan and seed-packages.tsv                       | Fetch/check seed; build with dirty preferred over seed; stage checks          | dirty-channel, dirty work artifacts       |
-| result        | Plan and dirty-channel                           | Build using only complete dirty; stage checks                                 | result-channel, result work artifacts     |
-| selfhost      | Plan and result-channel                          | Build using only immutable result; full upstream suites; closure check        | selfhost-channel, selfhost work artifacts |
-| smoke         | Plan and selfhost-channel                        | Independent package tests, compiler/runtime policy and glibc baseline checks  | Job success; input artifact unchanged     |
-| Build level N | Plan, earlier ordinary levels, optional selfhost | Build the recipes of one dependency level                                     | ordinary-level-N                          |
-| Assemble      | Plan, all ordinary levels, optional selfhost     | Merge the levels, complete the manifest, seal                                 | ordinary-channel                          |
-| Test R        | Plan, ordinary-channel, optional selfhost        | Installed-package tests of one recipe                                         | Job success                               |
+| Job           | Input                                            | Work                                                                                                                               | Output                                    |
+| ------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| plan          | Base commit and checkout                         | Check revisions, calculate affected closure, recipe order and ordinary levels; on main, adopt the channels of the pull request run | build-plan, adopted channels              |
+| dirty         | Plan and seed-packages.tsv                       | Fetch/check seed; build with dirty preferred over seed; stage checks                                                               | dirty-channel, dirty work artifacts       |
+| result        | Plan and dirty-channel                           | Build using only complete dirty; stage checks                                                                                      | result-channel, result work artifacts     |
+| selfhost      | Plan and result-channel                          | Build using only immutable result; full upstream suites; closure check                                                             | selfhost-channel, selfhost work artifacts |
+| smoke         | Plan and selfhost-channel                        | Independent package tests, compiler/runtime policy and glibc baseline checks                                                       | Job success; input artifact unchanged     |
+| Build level N | Plan, earlier ordinary levels, optional selfhost | Build the recipes of one dependency level                                                                                          | ordinary-level-N                          |
+| Assemble      | Plan, all ordinary levels, optional selfhost     | Merge the levels, complete the manifest, seal                                                                                      | ordinary-channel                          |
+| Test R        | Plan, ordinary-channel, optional selfhost        | Installed-package tests of one recipe                                                                                              | Job success                               |
 
 Each bootstrap stage (dirty, result, selfhost) is one call of
 `bootstrap-stage.yml` with up to three sequential slots; see
@@ -281,8 +281,11 @@ incorrect stage/seed/input hashes, and publication inputs from incompatible
 stage attempts. Only successfully checked stages are sealed and uploaded. Tar
 preserves channel files; installed environments, build trees and runner absolute
 paths are not transferred. Artifacts belong to the current workflow run and are
-retained for three days. Pixi's existing orchestration cache remains optional;
-it is not a channel handoff.
+retained for three days; `selfhost-channel` and `ordinary-channel` for fourteen,
+because a merge adopts them across runs (see
+[Reusing the pull request run after the merge](#reusing-the-pull-request-run-after-the-merge)).
+Pixi's existing orchestration cache remains optional; it is not a channel
+handoff.
 
 Bootstrap work artifacts are a separate kind of artifact: a driver state next to
 an unsealed or sealed channel, used only to resume a stage of the same run (see
@@ -353,6 +356,44 @@ PRs. Pixi's existing environment cache remains separate.
 An ordinary-only plan still uses the published channel and does not restore or
 rebuild bootstrap. Local entry points always perform their requested stages;
 GitHub cache lookup/save is confined to the workflow.
+
+## Reusing the pull request run after the merge
+
+A merge triggers a second complete build although the pull request already built
+and tested the same inputs: for a change to the closure or to a global input
+that is about five hours on the request and five more on `main`. On a push to
+`main`, the Plan job therefore looks for a run to adopt:
+
+- `scripts/adopt-pull-request-run.py` resolves the pushed commit to its pull
+  request with `gh api repos/<repo>/commits/<sha>/pulls`, which covers merge,
+  squash and rebase commits, and requires the pushed tree to equal the head of
+  the pull request. It takes the latest successful Packages run of that head and
+  checks that the run still holds every artifact the plan needs:
+  `selfhost-channel` when the plan selects bootstrap, `ordinary-channel` when it
+  selects ordinary recipes. Anything else is recorded in the step summary and
+  leaves a complete build.
+- The Plan job downloads those artifacts across runs with
+  `actions/download-artifact` (`run-id` and `github-token`) and runs
+  `scripts/channel-artifact.py adopt`. The adoption checks each channel against
+  its own seal, including the bootstrap input hash of the selfhost channel, and
+  requires the archives to be exactly the plan's selection, so the merge
+  publishes nothing this commit did not select. It then seals the ordinary
+  channel to the pushed commit and plan like a channel built here. A rejection
+  is a complete build, not a failed run.
+- With an adoption, the bootstrap stages and every ordinary level are skipped.
+  Smoke and the installed-package tests still run against the adopted channels,
+  and Publish merges and uploads them. The final gate requires an adoption and a
+  bootstrap build to be exclusive.
+
+The published binary then comes from the pull request's run rather than from a
+build of the merge commit. The tree condition is what makes that acceptable: the
+recipes, scripts and workflow that built it are the ones the merge contains.
+Relaxing it would publish binaries that no reviewed code built.
+
+Adoption is all-or-nothing per stage. When the plan of the merge selects a
+package that the pull request run did not build, for example because another
+pull request was published in between, the whole stage is rebuilt. Taking
+packages one by one needs the fingerprints of the maintenance plan's phase 4.
 
 ## Local entry points
 

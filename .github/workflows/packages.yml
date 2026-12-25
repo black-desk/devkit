@@ -37,6 +37,8 @@ jobs:
       ordinary_levels: ${{ steps.plan.outputs.ordinary_levels }}
       ordinary_level_count: ${{ steps.plan.outputs.ordinary_level_count }}
       ordinary_recipes: ${{ steps.plan.outputs.ordinary_recipes }}
+      # The pull request run's channels replace every build job when set.
+      reuse: ${{ steps.adopt.outputs.adopted }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +101,60 @@ jobs:
           BASE_SHA: ${{ steps.base.outputs.base }}
         run: pixi run bash scripts/affected-plan.sh "$BASE_SHA"
 
+      # A merge builds nothing when the pushed commit has the tree of its pull
+      # request's head and that run succeeded: the same recipes and scripts
+      # built and tested the artifacts. Every check that fails here leaves a
+      # complete build instead of failing the run.
+      - name: Find the pull request run to adopt
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        id: adopt-lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/adopt-pull-request-run.py --plan "$PLAN_FILE"
+
+      - name: Download the selfhost channel of that run
+        if: >-
+          steps.adopt-lookup.outputs.run_id != '' &&
+          steps.plan.outputs.bootstrap_required == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: selfhost-channel
+          path: .build-output/adopt
+          run-id: ${{ steps.adopt-lookup.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Download the ordinary channel of that run
+        if: >-
+          steps.adopt-lookup.outputs.run_id != '' &&
+          steps.plan.outputs.ordinary_required == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ordinary-channel
+          path: .build-output/adopt
+          run-id: ${{ steps.adopt-lookup.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Adopt the channels for this plan
+        if: steps.adopt-lookup.outputs.run_id != ''
+        id: adopt
+        run: |
+          set +e
+          pixi run python scripts/channel-artifact.py adopt --plan "$PLAN_FILE" \
+            --adopt-dir .build-output/adopt --output-dir .build-output
+          code=$?
+          set -e
+          if [[ "$code" == 0 ]]; then
+            echo "adopted=true" >>"$GITHUB_OUTPUT"
+            echo "Adopted the channels of the pull request run; nothing is built." \
+              >>"$GITHUB_STEP_SUMMARY"
+          else
+            # 3 is a rejection. Any other code is a bug, but either way the
+            # run falls back to building everything.
+            echo "Adopting the pull request run's channels failed (exit $code); building." \
+              >>"$GITHUB_STEP_SUMMARY"
+            rm -rf channels .build-output/adopt
+          fi
+
       # packages.yml has one job per level below. A deeper graph must extend
       # the chain here; it must not silently drop levels.
       - name: Check ordinary level slots
@@ -110,13 +166,18 @@ jobs:
           fi
           echo "Ordinary dependency levels: $levels" >> "$GITHUB_STEP_SUMMARY"
 
+      # An adopted selfhost channel replaces the cache lookup.
       - name: Fingerprint bootstrap inputs
-        if: steps.plan.outputs.bootstrap_required == 'true'
+        if: >-
+          steps.plan.outputs.bootstrap_required == 'true' &&
+          steps.adopt.outputs.adopted != 'true'
         id: fingerprint
         run: python3 scripts/bootstrap-fingerprint.py
 
       - name: Restore tested bootstrap channel
-        if: steps.plan.outputs.bootstrap_required == 'true'
+        if: >-
+          steps.plan.outputs.bootstrap_required == 'true' &&
+          steps.adopt.outputs.adopted != 'true'
         id: bootstrap-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -136,21 +197,36 @@ jobs:
         env:
           REQUIRED: ${{ steps.plan.outputs.bootstrap_required }}
           CACHE_HIT: ${{ steps.bootstrap-cache.outputs.cache-hit }}
+          ADOPTED: ${{ steps.adopt.outputs.adopted }}
         run: |
           build_required=false
-          if [[ "$REQUIRED" == true && "$CACHE_HIT" != true ]]; then
+          if [[ "$REQUIRED" == true && "$CACHE_HIT" != true && "$ADOPTED" != true ]]; then
             build_required=true
           fi
           echo "build_required=$build_required" >> "$GITHUB_OUTPUT"
-          echo "Bootstrap: required=$REQUIRED, cache-hit=${CACHE_HIT:-false}, build=$build_required" >> "$GITHUB_STEP_SUMMARY"
+          echo "Bootstrap: required=$REQUIRED, cache-hit=${CACHE_HIT:-false}, adopted=${ADOPTED:-false}, build=$build_required" \
+            >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload cached selfhost channel
-        if: steps.bootstrap-cache.outputs.cache-hit == 'true'
+      # The build and test jobs read the channels of this run only. A cached
+      # or adopted channel is therefore uploaded under the names they use.
+      - name: Upload the selfhost channel for the later jobs
+        if: >-
+          steps.bootstrap-cache.outputs.cache-hit == 'true' ||
+          steps.adopt.outputs.adopted == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: selfhost-channel
           path: .build-output/selfhost-channel.tar.gz
-          retention-days: 3
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload the adopted ordinary channel
+        if: steps.adopt.outputs.adopted == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ordinary-channel
+          path: .build-output/ordinary-channel.tar.gz
+          retention-days: 14
           if-no-files-found: error
 
       - name: Upload build plan
@@ -272,6 +348,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
+      needs.plan.outputs.reuse != 'true' &&
       (needs.plan.outputs.bootstrap_required == 'false' || needs.smoke.result == 'success') &&
       0 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
@@ -293,6 +370,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
+      needs.plan.outputs.reuse != 'true' &&
       needs.ordinary-level-0.outputs.status == 'complete' &&
       1 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
@@ -316,6 +394,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
+      needs.plan.outputs.reuse != 'true' &&
       needs.ordinary-level-1.outputs.status == 'complete' &&
       2 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
@@ -339,6 +418,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
+      needs.plan.outputs.reuse != 'true' &&
       needs.ordinary-level-2.outputs.status == 'complete' &&
       3 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
@@ -362,6 +442,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
+      needs.plan.outputs.reuse != 'true' &&
       needs.ordinary-level-3.outputs.status == 'complete' &&
       4 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
@@ -385,6 +466,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
+      needs.plan.outputs.reuse != 'true' &&
       needs.ordinary-level-4.outputs.status == 'complete' &&
       5 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
@@ -408,6 +490,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
+      needs.plan.outputs.reuse != 'true' &&
       needs.ordinary-level-5.outputs.status == 'complete' &&
       6 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
@@ -431,6 +514,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
+      needs.plan.outputs.reuse != 'true' &&
       needs.ordinary-level-6.outputs.status == 'complete' &&
       7 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
@@ -454,6 +538,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
+      needs.plan.outputs.reuse != 'true' &&
       needs.ordinary-level-7.outputs.status == 'complete' &&
       8 < fromJSON(needs.plan.outputs.ordinary_level_count)
     uses: ./.github/workflows/package-job.yml
@@ -477,6 +562,7 @@ jobs:
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
+      needs.plan.outputs.reuse != 'true' &&
       (needs.plan.outputs.bootstrap_required == 'false' || needs.smoke.result == 'success')
     uses: ./.github/workflows/package-job.yml
     permissions:
@@ -488,6 +574,8 @@ jobs:
       extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
       artifact-name: ordinary-channel
       archive-dir: ordinary
+      # A merge adopts this channel from the pull request run.
+      retention-days: 14
 
   # Installed-package tests, one recipe per job, against the sealed channel.
   ordinary-test:
@@ -495,7 +583,8 @@ jobs:
     needs: [plan, ordinary]
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
-      needs.plan.outputs.ordinary_required == 'true' && needs.ordinary.result == 'success'
+      needs.plan.outputs.ordinary_required == 'true' &&
+      (needs.ordinary.result == 'success' || needs.plan.outputs.reuse == 'true')
     strategy:
       fail-fast: false
       matrix:
@@ -652,11 +741,17 @@ jobs:
           assert jobs["plan"]["result"] == "success", "Planning failed or was cancelled"
           # Every slot of an incomplete stage succeeded; only this check
           # turns "no slot completed the stage" into a failure.
+          outputs = jobs["plan"]["outputs"]
+          reuse = outputs.get("reuse") == "true"
+          if reuse:
+              # Adoption replaces the builds; smoke and tests still run.
+              assert outputs["bootstrap_build_required"] == "false", (
+                  "adoption and a bootstrap build are exclusive"
+              )
           if jobs["plan"]["outputs"]["bootstrap_build_required"] == "true":
               for job in ("dirty", "result", "selfhost"):
                   status = jobs[job]["outputs"].get("status")
                   assert status == "complete", f"{job}: stage ended {status}, not complete"
-          outputs = jobs["plan"]["outputs"]
           flags = {
               "dirty": "bootstrap_build_required",
               "result": "bootstrap_build_required",
@@ -667,7 +762,8 @@ jobs:
           }
           for job, flag in flags.items():
               assert outputs[flag] in ("true", "false"), f"Invalid plan output: {flag}"
-              expected = "success" if outputs[flag] == "true" else "skipped"
+              required = outputs[flag] == "true" and not (reuse and job == "ordinary")
+              expected = "success" if required else "skipped"
               actual = jobs[job]["result"]
               assert actual == expected, f"{job}: expected {expected}, got {actual}"
           PY
