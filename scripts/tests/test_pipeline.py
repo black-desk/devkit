@@ -216,6 +216,170 @@ class ArtifactTests(unittest.TestCase):
                 [("selfhost", selfhost), ("ordinary", ordinary)],
             )
 
+    def adopt_fixture(self):
+        """Channels of a pull request run for this plan's selection."""
+        self.plan.write_text(
+            json.dumps(
+                {
+                    "head_sha": "abc",
+                    "valid": True,
+                    "selected": [
+                        {
+                            "package": "compiler",
+                            "version": "1.0",
+                            "build_string": "h1_0",
+                            "recipe": "recipes/compiler",
+                            "bootstrap": True,
+                        },
+                        {
+                            "package": "tool",
+                            "version": "2.0",
+                            "build_string": "h2_3",
+                            "recipe": "recipes/tool",
+                            "bootstrap": False,
+                        },
+                    ],
+                    "bootstrap_required": True,
+                    "ordinary_recipes": ["tool"],
+                    "ordinary_levels": [["tool"]],
+                }
+            )
+        )
+        (self.root / "recipes/tool").mkdir(parents=True)
+        (self.root / "recipes/tool/recipe.yaml").write_text("name: tool\n")
+        result = self.root / "pr-result"
+        self.make_channel(result)
+        ARTIFACT.seal(result, "result", self.plan, [("dirty", self.channel)])
+        self.channels = self.root / "pr-channels"
+        for stage, directory, archives, inputs in (
+            (
+                "selfhost",
+                "result-rebuild",
+                ["compiler-1.0-h1_0.conda"],
+                [("result", result)],
+            ),
+            (
+                "ordinary",
+                "ordinary",
+                ["tool-2.0-h2_3.conda"],
+                [("selfhost", self.channels / "result-rebuild")],
+            ),
+        ):
+            channel = self.channels / directory
+            self.make_channel(channel)
+            (channel / "linux-64/pkg.conda").unlink()
+            (channel / "stage-packages.txt").write_text(
+                "".join(f"linux-64/{name}\n" for name in archives)
+            )
+            for name in archives:
+                (channel / "linux-64" / name).write_bytes(name.encode())
+            ARTIFACT.seal(channel, stage, self.plan, inputs)
+        return self.pack()
+
+    def pack(self):
+        adopt = self.root / "adopt"
+        shutil.rmtree(adopt, ignore_errors=True)
+        adopt.mkdir()
+        for stage, directory in (
+            ("selfhost", "result-rebuild"),
+            ("ordinary", "ordinary"),
+        ):
+            subprocess.run(
+                [
+                    "tar",
+                    "--create",
+                    "--gzip",
+                    "--file",
+                    str(adopt / f"{stage}-channel.tar.gz"),
+                    "--directory",
+                    str(self.channels),
+                    directory,
+                ],
+                check=True,
+            )
+        return adopt
+
+    def test_adopt_binds_the_pull_request_channels_to_this_commit_and_plan(self):
+        # The pull request head is another commit with the same tree; the
+        # caller has established that, and the bootstrap digest confirms it.
+        adopt = self.adopt_fixture()
+        output = self.root / "output"
+        self.assertEqual(
+            ARTIFACT.adopt(adopt, self.plan, output), ["ordinary", "selfhost"]
+        )
+        for stage in ("selfhost", "ordinary"):
+            self.assertTrue((output / f"{stage}-channel.tar.gz").is_file())
+        for stage, directory in (
+            ("selfhost", "result-rebuild"),
+            ("ordinary", "ordinary"),
+        ):
+            ARTIFACT.verify(self.root / "channels" / directory, stage, self.plan)
+        state = json.loads(
+            (self.root / "channels/ordinary/stage-state.json").read_text()
+        )
+        self.assertEqual(state["head_sha"], "abc")
+        self.assertEqual(state["plan_sha256"], ARTIFACT.digest(self.plan))
+        # The publication merge accepts the adopted channels unchanged.
+        with patch.object(ARTIFACT.subprocess, "run") as index:
+            ARTIFACT.merge(
+                self.root / "result",
+                self.plan,
+                [
+                    ("selfhost", self.root / "channels/result-rebuild"),
+                    ("ordinary", self.root / "channels/ordinary"),
+                ],
+            )
+        self.assertEqual(index.call_count, 2)
+
+    def test_adopt_rejects_anything_but_exactly_the_plan(self):
+        # An archive the plan does not select would be published by the merge.
+        self.adopt_fixture()
+        ordinary = self.channels / "ordinary"
+        (ordinary / "stage-packages.txt").write_text(
+            (ordinary / "stage-packages.txt").read_text()
+            + "linux-64/extra-2.0-h2_3.conda\n"
+        )
+        (ordinary / "linux-64/extra-2.0-h2_3.conda").write_bytes(b"x")
+        ARTIFACT.seal(
+            ordinary,
+            "ordinary",
+            self.plan,
+            [("selfhost", self.channels / "result-rebuild")],
+        )
+        with self.assertRaisesRegex(ValueError, "unexpected"):
+            ARTIFACT.adopt(self.pack(), self.plan, self.root / "output")
+        shutil.rmtree(self.root / "channels")
+
+        # A selected archive that is missing is the same rejection.
+        (ordinary / "stage-packages.txt").write_text("linux-64/extra-2.0-h2_3.conda\n")
+        (ordinary / "linux-64/tool-2.0-h2_3.conda").rename(
+            ordinary / "linux-64/extra-2.0-h2_3.conda"
+        )
+        ARTIFACT.seal(
+            ordinary,
+            "ordinary",
+            self.plan,
+            [("selfhost", self.channels / "result-rebuild")],
+        )
+        with self.assertRaisesRegex(ValueError, "missing"):
+            ARTIFACT.adopt(self.pack(), self.plan, self.root / "output")
+        shutil.rmtree(self.root / "channels")
+
+        # A file that differs from its seal is corruption, not a selection.
+        (ordinary / "linux-64/extra-2.0-h2_3.conda").rename(
+            ordinary / "linux-64/tool-2.0-h2_3.conda"
+        )
+        (ordinary / "stage-packages.txt").write_text("linux-64/tool-2.0-h2_3.conda\n")
+        ARTIFACT.seal(
+            ordinary,
+            "ordinary",
+            self.plan,
+            [("selfhost", self.channels / "result-rebuild")],
+        )
+        (ordinary / "linux-64/tool-2.0-h2_3.conda").write_bytes(b"tampered")
+        with self.assertRaisesRegex(ValueError, "corrupted"):
+            ARTIFACT.adopt(self.pack(), self.plan, self.root / "output")
+
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):
@@ -1009,19 +1173,31 @@ class JobGateTests(unittest.TestCase):
 
         self.script = textwrap.dedent(script)
 
-    def gate(self, bootstrap, ordinary, overrides=None, *, cache_hit=False):
+    def gate(
+        self,
+        bootstrap,
+        ordinary,
+        overrides=None,
+        *,
+        cache_hit=False,
+        reuse=False,
+        plan_outputs=None,
+    ):
         jobs = {
             "plan": {
                 "result": "success",
                 "outputs": {
                     "bootstrap_required": str(bootstrap).lower(),
                     "bootstrap_build_required": str(
-                        bootstrap and not cache_hit
+                        bootstrap and not cache_hit and not reuse
                     ).lower(),
                     "ordinary_required": str(ordinary).lower(),
+                    "reuse": str(reuse).lower(),
                 },
             }
         }
+        for name, value in (plan_outputs or {}).items():
+            jobs["plan"]["outputs"][name] = value
         for name in (
             "dirty",
             "result",
@@ -1031,7 +1207,9 @@ class JobGateTests(unittest.TestCase):
             "ordinary-test",
         ):
             required = ordinary if name.startswith("ordinary") else bootstrap
-            if name in ("dirty", "result", "selfhost") and cache_hit:
+            if name in ("dirty", "result", "selfhost") and (cache_hit or reuse):
+                required = False
+            if name == "ordinary" and reuse:
                 required = False
             jobs[name] = {"result": "success" if required else "skipped"}
             if name in ("dirty", "result", "selfhost"):
@@ -1059,6 +1237,28 @@ class JobGateTests(unittest.TestCase):
                 )
         self.assertNotEqual(
             self.gate(True, True, {"dirty": "success"}, cache_hit=True), 0
+        )
+
+    def test_adoption_skips_every_build_but_keeps_smoke_and_tests(self):
+        for bootstrap in (False, True):
+            self.assertEqual(self.gate(bootstrap, True, reuse=True), 0)
+        # A built or failed Assemble is wrong when the channels were adopted.
+        for result in ("success", "failure", "cancelled"):
+            self.assertNotEqual(
+                self.gate(True, True, {"ordinary": result}, reuse=True), 0
+            )
+        for job in ("smoke", "ordinary-test"):
+            for result in ("skipped", "failure", "cancelled"):
+                self.assertNotEqual(self.gate(True, True, {job: result}, reuse=True), 0)
+        # Adoption and a bootstrap build cannot both be planned.
+        self.assertNotEqual(
+            self.gate(
+                True,
+                True,
+                reuse=True,
+                plan_outputs={"bootstrap_build_required": "true"},
+            ),
+            0,
         )
 
     def test_failure_cancellation_and_dependency_skip_fail_gate(self):

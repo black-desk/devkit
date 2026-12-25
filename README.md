@@ -397,8 +397,14 @@ remains independent of repository checks and does not use PREFIX_API_KEY. After
 a successful publish, a cleanup job deletes superseded builds of the same
 version. The channel does not support lockfiles or exact build pins on a
 superseded build; re-resolve against the channel. Planning and stage outcomes
-appear in job summaries. Artifacts are retained for three days and logs remain
-available through Actions.
+appear in job summaries. Artifacts are retained for three days, the selfhost and
+ordinary channels for fourteen, and logs remain available through Actions.
+
+When the tree of a pushed commit equals the head of its merged pull request and
+that pull request's run succeeded, the push adopts the channels of that run
+instead of building again; only smoke and the package tests run before the
+publish. A published binary therefore comes from the pull request's run of the
+same tree. See `docs/package-ci.md`.
 
 See [the stage interfaces and artifact protocol](docs/package-ci.md) for input
 channels, skip rules, local commands and validation. `pixi run bootstrap` and

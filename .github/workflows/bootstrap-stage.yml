@@ -53,6 +53,8 @@ jobs:
       archive-dir: ${{ inputs.stage == 'selfhost' && 'result-rebuild' || inputs.stage }}
       resume-stage: ${{ inputs.stage }}
       work-slot: 1
+      # A merge adopts the tested selfhost channel of the pull request run.
+      retention-days: ${{ inputs.stage == 'selfhost' && 14 || 3 }}
 
   slot-2:
     needs: [slot-1]
@@ -70,6 +72,7 @@ jobs:
       archive-dir: ${{ inputs.stage == 'selfhost' && 'result-rebuild' || inputs.stage }}
       resume-stage: ${{ inputs.stage }}
       work-slot: 2
+      retention-days: ${{ inputs.stage == 'selfhost' && 14 || 3 }}
 
   slot-3:
     needs: [slot-2]
@@ -87,6 +90,7 @@ jobs:
       archive-dir: ${{ inputs.stage == 'selfhost' && 'result-rebuild' || inputs.stage }}
       resume-stage: ${{ inputs.stage }}
       work-slot: 3
+      retention-days: ${{ inputs.stage == 'selfhost' && 14 || 3 }}
 
   status:
     needs: [slot-1, slot-2, slot-3]
