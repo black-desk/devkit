@@ -4,13 +4,9 @@ context:
 package:
   name: cmake-format
   version: ${{ version }}
-source:
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
-  - path: ../../scripts/packaging/normalize-python-install.py
-    target_directory: devkit-build
+source: []
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -22,18 +18,18 @@ build:
     file: build.sh
 requirements:
   build:
-    - uv ==0.12.22
+    - uv 0.12.*
   host:
-    - python ==3.14.8
+    - python 3.14.*
   run:
     - python ==3.14.8
     - __glibc >=2.28
 tests:
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package cmake-format
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package cmake-format
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - cmake-format

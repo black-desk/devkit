@@ -17,13 +17,10 @@ source:
     # An explicit file_name preserves the archive for uv to unpack itself.
     file_name: ${{ archive }}
     target_directory: ${{ standalone_build }}
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
-  - path: ../../scripts/packaging/normalize-python-install.py
-    target_directory: devkit-build
+  - path: normalize-python-install.py
 
 build:
-  number: 17
+  number: 18
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -37,20 +34,21 @@ build:
 
 requirements:
   build:
-    - uv ==0.12.22
+    - uv 0.12.*
 
 tests:
   # Imported upstream binaries retain their own runtime search-path policy.
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package python --skip-runpath-check ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package python --skip-runpath-check ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - python
         - python3
         - python${{ python_minor }}
+        - devkit-normalize-python-install
       files:
         - lib/uv-python/${{ install_key }}/BUILD
         - lib/uv-python/${{ install_key }}/include/python${{ python_minor }}/Python.h

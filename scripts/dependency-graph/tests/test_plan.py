@@ -172,9 +172,13 @@ class PlanTests(unittest.TestCase):
         for name in (
             "pixi.lock",
             "pixi.toml",
-            ".github/workflows/packages.yml",
-            "scripts/bootstrap-fingerprint.py",
-            "scripts/packaging/new-helper.py",
+            "bootstrap-order.json",
+            "seed-packages.tsv",
+            "retired-packages.json",
+            "scripts/build-package.sh",
+            "scripts/build-in-namespace.sh",
+            "scripts/normalize-timestamps.py",
+            "variants/result.yaml",
         ):
             with self.subTest(name=name), patch(
                 "dependency_graph.plan.git", side_effect=["base", name, ""]
@@ -205,6 +209,11 @@ class PlanTests(unittest.TestCase):
                 "scripts/reproducibility/repro-audit.py",
                 "scripts/reproducibility/tests/test_repro_audit.py",
             ),
+            (".github/workflows/packages.yml", "scripts/bootstrap.sh"),
+            (
+                "scripts/ordinary.sh\0scripts/channel-artifact.py",
+                "scripts/check-result.sh",
+            ),
         ):
             with self.subTest(tracked=tracked, untracked=untracked), patch(
                 "dependency_graph.plan.git", side_effect=["base", tracked, untracked]
@@ -232,7 +241,7 @@ class PlanTests(unittest.TestCase):
             "recipes/tool/source/README.md",
             "recipes/tool/tests/README.md",
             "recipes/tool/fixture.md",
-            "scripts/bootstrap.sh",
+            "scripts/build-package.sh",
             "variants/result.yaml",
         ):
             with self.subTest(path=path), patch(
@@ -411,21 +420,19 @@ class PlanTests(unittest.TestCase):
                 set(),
             )
 
-    def test_packaging_library_selects_only_declaring_recipes(self):
+    def test_only_the_build_driver_is_a_global_script_input(self):
         with tempfile.TemporaryDirectory() as directory:
             tool = Path(directory, "recipes", "tool")
             tool.mkdir(parents=True)
-            (tool / "recipe.yaml").write_text(
-                "source:\n  - path: ../../scripts/packaging/helper.py\n"
-            )
-            Path(directory, "recipes", "other").mkdir()
-            Path(directory, "recipes", "other", "recipe.yaml").write_text(
-                "name: other\n"
-            )
+            (tool / "recipe.yaml").write_text("name: tool\n")
             cases = {
-                "scripts/packaging/helper.py": ({"recipes/tool"}, False),
-                "scripts/packaging/unused.py": (set(), True),
                 "scripts/build-package.sh": (set(), True),
+                "scripts/build-in-namespace.sh": (set(), True),
+                "scripts/normalize-timestamps.py": (set(), True),
+                ".github/workflows/packages.yml": (set(), False),
+                "scripts/bootstrap.sh": (set(), False),
+                "scripts/ordinary.sh": (set(), False),
+                "scripts/check-result.sh": (set(), False),
                 "recipes/tool/build.sh": ({"recipes/tool"}, False),
                 "recipes/tool/README.md": (set(), False),
                 "docs/guide.md": (set(), False),

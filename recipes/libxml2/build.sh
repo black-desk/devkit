@@ -75,7 +75,7 @@ make install configbindir="${PREFIX}/lib/devkit/libexec/libxml2/bin" AM_LDFLAGS=
 rm -f "${PREFIX}/lib/devkit/lib/libxml2.la"
 # Post-link exception: Libtool -no-install avoids global loader wrappers for upstream tests but installs build-tree RUNPATH unchanged.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.

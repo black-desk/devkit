@@ -48,7 +48,10 @@ tests does not establish a self-hosting fixed point.
 - `bootstrap-order.json`: ordered bootstrap membership.
 - `retired-packages.json`: explicitly retired outputs; unlisted removal is
   rejected.
-- `seed-packages.tsv`: fixed seed archive manifest; update deliberately.
+- `seed-packages.tsv`: fixed seed archive manifest; update deliberately. It
+  carries Perl for the audit the closure's tests run; the closure has no Python.
+  `patchelf` is built from source as a closure recipe, because the finalizer
+  depends on it and the later bootstrap stages resolve the closure alone.
 - `variants/`: stage-specific recipe configuration.
 - `scripts/`: bootstrap, ordinary build, graph, validation and publication entry
   points.

@@ -123,4 +123,4 @@ make install -j"${CPU_COUNT}"
 # Preserve relocatable DT_RUNPATH; package tests run without loader overrides.
 # Post-link exception: Perl applies one lddlflags value to XS modules installed at different depths; its relocatable-inc support does not compute per-module RUNPATH.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"

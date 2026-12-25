@@ -27,8 +27,8 @@ class FingerprintTests(unittest.TestCase):
         self.write("recipes/compiler/fix.patch", "patch")
         self.write("shared/input", "local source")
         self.write("recipes/ordinary/recipe.yaml", "ordinary")
-        self.write("scripts/bootstrap.sh", "build")
-        self.write("scripts/packaging/check.py", "audit")
+        self.write("scripts/bootstrap.sh", "orchestration")
+        self.write("scripts/build-package.sh", "build driver")
         self.write("variants/dirty.yaml", "variant")
         self.write(".github/workflows/packages.yml", "runner and modes")
         self.write(".gitignore", "__pycache__/\noutput/\n")
@@ -79,7 +79,7 @@ class FingerprintTests(unittest.TestCase):
             "recipes/compiler/recipe.yaml",
             "recipes/compiler/fix.patch",
             "shared/input",
-            "scripts/bootstrap.sh",
+            "scripts/build-package.sh",
             "variants/dirty.yaml",
             ".github/workflows/packages.yml",
         ):
@@ -91,18 +91,24 @@ class FingerprintTests(unittest.TestCase):
                 self.assertNotEqual(self.digest(), before)
                 path.write_text(original)
 
-    def test_packaging_library_counts_through_closure_sources_only(self):
+    def test_orchestration_does_not_count_but_local_sources_do(self):
         before = self.digest()
-        path = self.root / "scripts/packaging/check.py"
-        path.write_text("audit changed")
-        self.assertEqual(self.digest(), before)
+        for name in (
+            "scripts/bootstrap.sh",
+            "scripts/ordinary.sh",
+            "scripts/channel-artifact.py",
+            "scripts/check-result.sh",
+        ):
+            with self.subTest(name=name):
+                self.write(name, "changed")
+                self.assertEqual(self.digest(), before)
         self.write(
             "recipes/compiler/recipe.yaml",
-            "source:\n  - path: ../../shared\n  - path: ../../scripts/packaging/check.py\n",
+            "source:\n  - path: ../../shared\n  - path: ../../scripts/bootstrap.sh\n",
         )
         declared = self.digest()
         self.assertNotEqual(declared, before)
-        path.write_text("audit changed again")
+        self.write("scripts/bootstrap.sh", "changed again")
         self.assertNotEqual(self.digest(), declared)
 
     def test_new_removed_and_executable_inputs_invalidate(self):
@@ -111,7 +117,7 @@ class FingerprintTests(unittest.TestCase):
         self.assertNotEqual(self.digest(), before)
         path.unlink()
         self.assertEqual(self.digest(), before)
-        path = self.root / "scripts/bootstrap.sh"
+        path = self.root / "scripts/build-package.sh"
         path.chmod(0o755)
         self.assertNotEqual(self.digest(), before)
         path.chmod(0o644)

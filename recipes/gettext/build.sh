@@ -71,7 +71,7 @@ rm -f "${PREFIX}/lib/devkit/share/info/dir"
 find "${PREFIX}" -name '*.la' -delete
 # Post-link exception: Libtool -no-install is needed by in-tree tools; installed gettext/libtextstyle programs retain build-tree paths.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.

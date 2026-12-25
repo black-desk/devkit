@@ -24,4 +24,4 @@ make install
 # Post-link exception: upstream Libtool/Waf embeds its configured installation
 # directory and offers no per-target relative install RUNPATH interface.
 # TODO: upstream separate build/install RUNPATH support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
