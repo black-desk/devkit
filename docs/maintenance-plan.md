@@ -424,15 +424,16 @@ was checked by building the recipe twice against the published channel and
 comparing the payloads with `scripts/compare-archives.py`; the next audit after
 a publish that contains them is the final check.
 
-| Cause                                              | Recipes                                                                                             | Fix                                   |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Lua table iteration order in nvim's generators     | `neovim`                                                                                            | generator patch and `COMPILE_LUA=OFF` |
-| vergen build date                                  | `tinymist`, `typstyle`                                                                              | `SOURCE_DATE_EPOCH` pinned            |
-| OpenSSL "built on" date                            | `openssl`                                                                                           | `SOURCE_DATE_EPOCH` pinned            |
-| `ar` member timestamps                             | `ncurses`                                                                                           | `ARFLAGS=-curv`                       |
-| MakeMaker install date in `perllocal.pod`          | `lei`                                                                                               | file removed                          |
-| `.pyc` and `uv_cache.json` written while packaging | `aerc`, `b4`, `black`, `cmake-format`, `cmake-language-server`, `glib`, `lieer`, `pynvim`, `python` | `normalize-python-install.py`         |
-| Lua source order in the vendored `lua-src` crate   | `yazi`                                                                                              | `lua-src` patched to sort its sources |
+| Cause                                                  | Recipes                                                                                             | Fix                                               |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Lua table iteration order in nvim's generators         | `neovim`                                                                                            | generator patch and `COMPILE_LUA=OFF`             |
+| vergen build date                                      | `tinymist`, `typstyle`                                                                              | `SOURCE_DATE_EPOCH` pinned                        |
+| OpenSSL "built on" date                                | `openssl`                                                                                           | `SOURCE_DATE_EPOCH` pinned                        |
+| `ar` member timestamps                                 | `ncurses`                                                                                           | `ARFLAGS=-curv`                                   |
+| MakeMaker install date in `perllocal.pod`              | `lei`                                                                                               | file removed                                      |
+| `.pyc` and `uv_cache.json` written while packaging     | `aerc`, `b4`, `black`, `cmake-format`, `cmake-language-server`, `glib`, `lieer`, `pynvim`, `python` | `normalize-python-install.py`                     |
+| Lua source order in the vendored `lua-src` crate       | `yazi`                                                                                              | `lua-src` patched to sort its sources             |
+| jemalloc `configure` results taken from the build host | `yazi`                                                                                              | `JEMALLOC_SYS_WITH_LG_VADDR=48`, `LG_HUGEPAGE=21` |
 
 **Build dates.** rattler-build exports `SOURCE_DATE_EPOCH` with the current
 build time, so a tool that honors it still records when the package was built.
@@ -497,12 +498,34 @@ runs on one runner type had identical inputs, and a local build differed in
 exactly the Lua archive and its rlib. Ruled out along the way: the cargo job
 count, the CPU count, ASLR, the linker thread count and call-graph section
 sorting. Sorting the members at the archiver level does not help, because `cc`
-assembles long archives in several host-dependent `ar` calls and sorting
-within each call leaves the global order host-dependent. The recipe now
-overrides `lua-src` with a patched copy that sorts the sources before handing
-them to `cc`; the only `Cargo.lock` change is the one cargo itself records for
-an override, the `lua-src` entry losing its crates.io source and checksum,
-applied as a patch because `--locked` rejects a lockfile it has to edit.
+assembles long archives in several host-dependent `ar` calls and sorting within
+each call leaves the global order host-dependent. The recipe now overrides
+`lua-src` with a patched copy that sorts the sources before handing them to
+`cc`; the only `Cargo.lock` change is the one cargo itself records for an
+override, the `lua-src` entry losing its crates.io source and checksum, applied
+as a patch because `--locked` rejects a lockfile it has to edit.
+
+A second build-host dependency remained: `tikv-jemalloc-sys` runs jemalloc's
+`configure` on the build host, which derives `LG_VADDR` from cpuid and
+`LG_HUGEPAGE` from `/proc/meminfo`. The page size is not a host property here:
+yazi's `.cargo/config.toml` fixes `LG_PAGE` at 16 so that the allocator also
+works on 16 KiB and 64 KiB page kernels. A runner whose cpuid reports 57 bits
+built a different binary: jemalloc lays its radix tree out for the address
+width, so its code, `.bss` and TLS layout changed. The recipe pins `LG_VADDR` to
+48 and `LG_HUGEPAGE` to 21, the values a host without 5-level paging detects. 48
+is not a compromise. `LG_VADDR` is the number of address bits jemalloc's radix
+tree keeps when it stores metadata in the high bits of a pointer, and Linux
+keeps ordinary mappings below 47 bits even with 5-level paging, returning higher
+addresses only to `mmap` calls that ask for them, which nothing in yazi does.
+Debian pins the same hugepage size and leaves `LG_VADDR` to its 48-bit build
+hosts. Two local builds without the pins compare equal, and a build with the
+pins equals them on a 48-bit host, so the pins change nothing but the host
+dependency; the audit of this change checks them on CI.
+
+TODO: both libraries are vendored copies that yazi builds in-tree, so their
+build inputs are pinned in yazi's recipe alone. Build each as its own package
+and make yazi link against it, so the pins live with the library and every other
+consumer gets the same build.
 
 ### 4. Output-equality pruning
 
