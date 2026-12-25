@@ -10,11 +10,9 @@ package:
 source:
   - url: https://go.dev/dl/go${{ version }}.linux-amd64.tar.gz
     sha256: 63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
 
 build:
-  number: 15
+  number: 16
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -28,10 +26,10 @@ requirements: {}
 tests:
   # Imported upstream binaries retain their runtime search-path policy.
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package go --skip-runpath-check ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package go --skip-runpath-check ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - go

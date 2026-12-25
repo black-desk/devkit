@@ -7,10 +7,8 @@ package:
 source:
   - url: https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
     sha256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
 build:
-  number: 11
+  number: 12
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -20,10 +18,10 @@ build:
 requirements: {}
 tests:
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package shellcheck
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package shellcheck
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - shellcheck

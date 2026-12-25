@@ -95,7 +95,6 @@ ln -s ../../../linux "${PREFIX}/lib/devkit/lib/clang/23/lib/linux"
 
 install -d "${PREFIX}/lib/devkit/share/devkit"
 install -m 0644 "${RECIPE_DIR}/clang.cfg" "${PREFIX}/lib/devkit/share/devkit/clang.cfg"
-install -m 0644 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}/lib/devkit/share/devkit/finalize-elf.py"
 for driver in clang clang++; do
   install -m 0644 "${RECIPE_DIR}/host.cfg" "${PREFIX}/bin/${driver}.cfg"
 done

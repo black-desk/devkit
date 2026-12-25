@@ -60,7 +60,7 @@ make install install-pkg-config
 make -C librhash install-lib-headers install-so-link
 # Post-link exception: Upstream configuration uses common link flags for build-tree librhash and installed library/tool.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.

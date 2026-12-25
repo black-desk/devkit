@@ -492,13 +492,13 @@ running `py_compile` on a temporary copy of the prefix, so the bytecode recorded
 the temporary path as `co_filename` and, with timestamp invalidation, the
 current time as the source mtime. uv also wrote the install time into
 `uv_cache.json`, whose hash in RECORD changed with it.
-`scripts/packaging/normalize-python-install.py`, called at the end of the nine
-recipes, compiles the recipe's own sources in place with checked hash
-invalidation before packaging, so rattler-build finds every `.pyc` and compiles
-nothing, and pins the `uv_cache.json` timestamps. Each of the nine recipes was
-built twice against the published channel and compared equal. Checked hash
-invalidation is the mode CPython selects when `SOURCE_DATE_EPOCH` is set; it
-keeps the files valid under whatever mtimes the installer writes.
+`normalize-python-install`, called at the end of the nine recipes, compiles the
+recipe's own sources in place with checked hash invalidation before packaging,
+so rattler-build finds every `.pyc` and compiles nothing, and pins the
+`uv_cache.json` timestamps. Each of the nine recipes was built twice against the
+published channel and compared equal. Checked hash invalidation is the mode
+CPython selects when `SOURCE_DATE_EPOCH` is set; it keeps the files valid under
+whatever mtimes the installer writes.
 
 **yazi.** The differences were layout only, and the input was not the same on
 every host after all: `mlua-sys` builds Lua from the vendored `lua-src` crate,
@@ -568,7 +568,7 @@ has to be configured elsewhere.
 ### 4. Output-equality pruning
 
 Status (2026-12-26): the design is settled; it is implemented in the five steps
-at the end of this section. Step 1 is in this change.
+at the end of this section. Steps 1 and 2 are done.
 
 The channel is a fixed point of rebuilding: every published package rebuilds to
 the same payload and `depends` from the published channel. Phase 3 verified that
@@ -663,25 +663,31 @@ Build dependencies are pinned by minor version (`clang 23.1.*`) so that a
 dependency update reaches its consumers without editing them; policy pins such
 as the sysroot stay exact.
 
-The helpers under `scripts/packaging` become packages. `devkit-finalize-elf` and
-`devkit-check-package` are written in Perl, which the seed already provides, so
-that the closure can use them without Python: the `python` package is a
-python-build-standalone binary today and Python from source (phase 6) will
-itself need helpers. `devkit-normalize-python-install` stays in Python for its
-Python consumers. `devkit-check-package` is a test requirement, so a change to
-the policy re-tests the published packages instead of rebuilding them. These two
-Perl helpers lead the bootstrap order. `patchelf`, which `finalize-elf` ran from
-the CI environment without any recipe declaring it, enters the seed.
-Orchestration scripts and the workflow are no longer build inputs; only the
-build driver is, until it becomes a package.
+The helpers under `scripts/packaging` become packages. `devkit-check-package` is
+written in Perl, which the seed already provides, so that the closure's tests
+can run it without Python: the `python` package is a python-build- standalone
+binary today and Python from source (phase 6) will itself need helpers.
+`devkit-finalize-elf` is a C program instead, because patchelf rewrites files in
+place and an interpreter living in the same prefix as the files it rewrites
+rewrites its own loaded modules; the Perl version crashed that way during the
+perl recipe's build. The Python bytecode normalizer ships inside the `python`
+package: a package of its own would have to declare an interpreter, which closes
+a cycle in the planner's graph. `devkit-check-package` is a test requirement, so
+a change to the policy re-tests the published packages instead of rebuilding
+them. The two helpers lead the bootstrap order. `patchelf`, which `finalize-elf`
+ran from the CI environment without any recipe declaring it, is built from
+source as a closure recipe before the finalizer: the result and selfhost stages
+resolve dependencies from the closure alone, so a closure recipe's dependency
+cannot stay in the seed. Orchestration scripts and the workflow are no longer
+build inputs; only the build driver is, until it becomes a package.
 
 #### Steps
 
 1. Adopt the channels of the pull request run on a merge when the pushed tree
    equals the head of the pull request and its run succeeded; see
    `docs/package-ci.md`.
-2. Helper packages, seed `patchelf`, range pins; orchestration excluded from the
-   planner's global inputs.
+2. Helper packages, `patchelf` from source as a closure recipe, range pins;
+   orchestration excluded from the planner's global inputs.
 3. Identity-driven verification: the planner's classification, level boundary
    failures, `depends` in the comparison, test environment re-tests, the bump
    script.
@@ -777,6 +783,13 @@ Rules for the keep set:
   is a separate decision that needs an audit of those pins.
 - `devkit-manifest`, the fingerprint table of phase 4, is the one exception once
   it exists: only its newest version is kept, whatever this run uploaded.
+- prefix.dev regenerates a channel's repodata asynchronously after uploads and
+  deletes. On 2026-12-26 the index still advertised the deleted builds and
+  omitted the uploaded ones 25 minutes after a publish and a cleanup had both
+  succeeded (the new archives answered 200 and the old ones 404), so every solve
+  against the channel failed in that window. Unresolved: make the cleanup wait
+  until the index lists the uploaded builds before it deletes the superseded
+  ones, and record how long the regeneration takes.
 - Every recipe currently produces at most one variant per subdirectory, and the
   planner rebuilds whole recipes, so the uploaded filename identifies the
   current variant. If variant matrices are introduced, compute the keep set per
@@ -840,6 +853,12 @@ a superseded build are not supported.
   key for the whole generation, so a changed closure member reruns the three
   stages even when every other member would hit. Only when closure changes are
   frequent enough to measure.
+- Splitting `python` into an interpreter package and a standard-library package.
+  The split lets the bytecode normalizer declare the interpreter as a run
+  dependency instead of shipping inside `python`, and a from-source build
+  (phase 6) needs an existing Python as a build dependency anyway, so the
+  planner then has to accept a recipe that depends on the published build of its
+  own package. Decide both with phase 6.
 - Bootstrapping from the published channel instead of the seed. The published
   run-time closure already names no package outside the channel; the seed only
   starts the first generation. Dropping it means a broken channel cannot be
@@ -871,6 +890,14 @@ a superseded build are not supported.
   dependencies enter by payload hash instead.
 - Fingerprint fields in `index.json`. rattler-index 0.31 drops unknown fields,
   so they never reach repodata; the manifest package carries them.
+- A RUNPATH finalizer written as a script, in Python or Perl. patchelf rewrites
+  files in place, and an interpreter that lives in the same prefix as the files
+  it rewrites rewrites its own loaded modules; the Perl version crashed that way
+  during the perl recipe's build, where the freshly built perl had replaced the
+  seed perl it had started with. The finalizer is a C program that links nothing
+  from the channel. Writing to a new file and renaming it over the original
+  would also avoid the crash, at the price of breaking hard links inside a
+  package.
 - A tier of packages that are known not to be reproducible and are published
   anyway. The channel is kept a fixed point; a non-reproducible package is a
   failure to fix.

@@ -67,7 +67,7 @@ make -C libcharset install-lib libdir="${PREFIX}/lib/devkit/lib" \
   includedir="${PREFIX}/lib/devkit/include/libiconv-1.18"
 # Post-link exception: Libtool installs both libiconv and libcharset; shared dependencies require install-time path rewriting.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.

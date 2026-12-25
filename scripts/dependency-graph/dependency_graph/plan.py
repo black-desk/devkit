@@ -16,18 +16,22 @@ from .rattler import (
     render_outputs,
 )
 
-# Scripts that recipes use only by declaring them as local sources.
-RECIPE_INPUT_SCRIPTS = "scripts/packaging/"
+# The build driver: the only scripts whose content reaches every package.
+DRIVER_INPUTS = {
+    "scripts/build-package.sh",
+    "scripts/build-in-namespace.sh",
+    "scripts/normalize-timestamps.py",
+}
 
+# Files that change every output: what the channel is made of, what builds
+# it and the variant configuration.
 GLOBAL_INPUTS = {
     "bootstrap-order.json",
     "seed-packages.tsv",
     "retired-packages.json",
     "pixi.toml",
     "pixi.lock",
-    ".github/workflows/packages.yml",
-    ".gitignore",
-    ".gitmodules",
+    *DRIVER_INPUTS,
 }
 
 
@@ -52,54 +56,24 @@ def git(root: str, *args: str) -> str:
     return subprocess.check_output(["git", "-C", root, *args], text=True).strip()
 
 
-def declaring_recipes(root: str, script: str) -> set[str]:
-    """Return the recipes that declare the script as a local source."""
-    declared = f"../../{script}"
-    recipes = set()
-    for recipe in sorted(Path(root, "recipes").glob("*/recipe.yaml")):
-        try:
-            text = recipe.read_text()
-        except OSError:
-            continue
-        if declared in text:
-            recipes.add(f"recipes/{recipe.parent.name}")
-    return recipes
-
-
 def classify_changes(root: str, paths: list[str]) -> tuple[set[str], bool]:
     """Map changed paths to recipes; the flag marks a change of every output.
 
-    The planner, its tests and the reproducibility audit schedule and compare
-    builds; they do not produce package payloads, and their own CI tests
-    validate changes without a channel rebuild. Only a recipe's root README is
-    documentation by convention: a README under source/ or tests/ can be a real
-    build or test input.
-
-    scripts/packaging is a library of recipe inputs. A recipe uses a file from
-    it only by declaring the file as a local source, so a change selects the
-    recipes that declare it. Every other script is build tooling and changes
-    every output.
+    Only the build driver scripts are inputs of every output. The workflow,
+    the stage drivers and the checks under scripts/ schedule and validate
+    builds without reaching a payload, so they select nothing: their own
+    tests and runs validate them. Only a recipe's root README is
+    documentation by convention: a README under source/ or tests/ can be a
+    real build or test input.
     """
     changed: set[str] = set()
     full = False
     for path in filter(None, paths):
-        if path.startswith(("scripts/dependency-graph/", "scripts/reproducibility/")):
-            continue
+        if path in GLOBAL_INPUTS or path.startswith("variants/"):
+            full = True
         parts = path.split("/")
         if len(parts) == 3 and parts[0] == "recipes" and parts[2] == "README.md":
             continue
-        if path in GLOBAL_INPUTS or path.startswith("variants/"):
-            full = True
-        elif path.startswith("scripts/"):
-            consumers = (
-                declaring_recipes(root, path)
-                if path.startswith(RECIPE_INPUT_SCRIPTS)
-                else set()
-            )
-            if consumers:
-                changed |= consumers
-            else:
-                full = True
         if path.startswith("recipes/"):
             if len(parts) < 3:
                 raise RenderError(f"unexpected file directly below recipes/: {path}")

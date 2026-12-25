@@ -36,5 +36,5 @@ rm -f "${UV_TOOL_DIR}/.lock" "${UV_TOOL_DIR}/.gitignore"
 # rattler-build compiles unpackaged .py files on a temporary copy with the
 # current time and a random path in the bytecode. Compile the tree here with
 # checked hash invalidation so packaging finds every .pyc and adds none.
-python3 "${SRC_DIR}/devkit-build/normalize-python-install.py" \
+"${PREFIX}/bin/devkit-normalize-python-install" \
   --python "${PREFIX}/bin/python" "${PREFIX}"

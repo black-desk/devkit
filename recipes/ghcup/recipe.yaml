@@ -11,10 +11,8 @@ source:
   - url: https://raw.githubusercontent.com/haskell/ghcup-hs/v0.2.6.2/LICENSE
     sha256: f3834b4a6b6e7c112207c84a11e87d4255bee0310b90338b5aaccd849fab1afb
     file_name: LICENSE.upstream
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
 build:
-  number: 12
+  number: 13
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -27,10 +25,10 @@ requirements:
     - ca-certificates
 tests:
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package ghcup
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package ghcup
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - ghcup

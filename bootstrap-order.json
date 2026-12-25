@@ -1,8 +1,11 @@
 [
+  "devkit-check-package",
+  "gnuconfig",
   "sysroot",
   "llvm-libgcc",
   "libcxx",
-  "gnuconfig",
+  "patchelf",
+  "devkit-finalize-elf",
   "make",
   "pkgconf",
   "libuv",

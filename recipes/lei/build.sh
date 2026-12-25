@@ -50,4 +50,4 @@ cp COPYING "${SRC_DIR}/licenses/public-inbox-COPYING"
 # Post-link exception: CPAN MakeMaker extensions use the installed Perl linker configuration.
 # Normalize newly installed ELF to relative channel RUNPATH.
 # TODO: upstream separate build/install RUNPATH support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"

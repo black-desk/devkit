@@ -8,12 +8,8 @@ source:
   - url: https://files.pythonhosted.org/packages/source/c/cmake-language-server/cmake_language_server-0.1.11.tar.gz
     sha256: 005f48367ec569457a7229a58f6762044fddacac647858b39d725ae2b3cd695b
     target_directory: tool-source
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
-  - path: ../../scripts/packaging/normalize-python-install.py
-    target_directory: devkit-build
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -25,9 +21,9 @@ build:
     file: build.sh
 requirements:
   build:
-    - uv ==0.12.22
+    - uv 0.12.*
   host:
-    - python ==3.14.8
+    - python 3.14.*
   run:
     - python ==3.14.8
     - __glibc >=2.28
@@ -35,10 +31,10 @@ requirements:
     - cmake-format ==0.6.13
 tests:
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package cmake-language-server
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package cmake-language-server
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - cmake-language-server

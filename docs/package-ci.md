@@ -170,13 +170,16 @@ scheduling tools:
   builds either. It rebuilds and compares through the existing build scripts and
   produces no package payload; its unit tests run in the Checks workflow.
 - Global inputs select every recipe: `bootstrap-order.json`,
-  `seed-packages.tsv`, `retired-packages.json`, `pixi.toml`, `pixi.lock`,
-  `.gitignore`, `.gitmodules`, `.github/workflows/packages.yml`, all variants
-  and other repository scripts. This includes the stage test runner and
-  build-output cleanup helper. Pixi is an orchestration layer, but tool changes
-  can alter package output, so its manifest and lock require the same deliberate
-  recipe revisions.
-- Top-level documentation and other workflow changes do not select builds.
+  `seed-packages.tsv`, `retired-packages.json`, `pixi.toml`, `pixi.lock`, all
+  variants and the build driver, `scripts/build-package.sh`,
+  `scripts/build-in-namespace.sh` and `scripts/normalize-timestamps.py`. The
+  lock pins rattler-build, whose version changes archive layout and the install
+  prefix placeholder, so it requires the same deliberate recipe revisions as a
+  variant change.
+- Nothing else under `scripts/` selects builds: the workflow, the stage drivers
+  and the checks schedule and validate builds without reaching a payload, and
+  their own tests and runs validate them. Top-level documentation changes do not
+  select builds either.
 
 CI pins Pixi and the setup-pixi action revision. With `pixi.lock` present, that
 action defaults to `pixi install --locked`, rejecting a stale lockfile.
@@ -202,9 +205,11 @@ A single PR can introduce a provider and its consumers without a published copy
 of that provider. Each completed recipe is indexed into the local output channel
 before consumers are solved, with strict priority over the published baseline.
 If a consumer's constraint excludes the new local provider, the build fails;
-update the constraint with the provider. Dependencies may use names or
-compatibility ranges; exact pins remain appropriate for toolchain, ABI or
-private Python environment requirements and are revised deliberately.
+update the constraint with the provider. Build and host dependencies are pinned
+by minor version (`clang 23.1.*`), so a dependency update reaches its consumers
+without editing them, while a minor bump that may break a build still asks for
+the edit. Run dependencies that carry an ABI contract stay exact, as do policy
+pins such as `sysroot_linux-64 ==2.28`.
 
 Impact analysis conservatively matches local providers by name, regardless of
 version constraints. It does not expand the published channel's solved closure
@@ -213,13 +218,12 @@ Multiple variants of one package name remain unsupported. Revision checks
 compare against Git rather than reserving published filenames; concurrent PRs
 must be brought up to date before merge.
 
-A change under `scripts/` or `variants/`, or to one of the global input files
-the planner lists, selects every output and changes the bootstrap cache key. The
-exception is `scripts/packaging/`: those scripts are recipe inputs that a recipe
-uses only by declaring the file as a local source, so a change selects the
-recipes that declare it, and the bootstrap fingerprint counts a packaging file
-only when a closure recipe declares it. Do not read a packaging script from a
-recipe without declaring it.
+A change to the build driver, to `variants/` or to one of the global input files
+the planner lists selects every output and changes the bootstrap cache key. The
+cache key also covers the workflow, because that file pins the runner image
+label and the Pixi version. The former `scripts/packaging/` helpers are packages
+now or ship with the interpreter they serve, so a recipe uses them by depending
+on it; see [development-layout.md](development-layout.md#packaging-helpers).
 
 The `h<hash>` part of a build string identifies variant parameters, rather than
 source contents or the complete resolved dependency set. Changing a dependency
@@ -443,9 +447,9 @@ python3 scripts/stage-state.py unpack --tarball dirty-work.tar.gz \
 ```
 
 build-ordinary.sh remains the serial local build: every level in order, then the
-package tests, then sealing. All build/publication scripts, the estimates file
-and the channel handoff utility are global planner inputs, so changes
-conservatively request the complete generation and consumers.
+package tests, then sealing. Only the build driver is a planner input; a change
+to the orchestration scripts requests nothing and is validated by its own tests
+and runs.
 
 ## Validation
 

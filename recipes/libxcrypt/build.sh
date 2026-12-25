@@ -65,7 +65,7 @@ make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" -j"${CPU_COUNT}"
 rm -f "${PREFIX}/lib/devkit/lib/libcrypt.la"
 # Post-link exception: Libtool supplies install-directory paths rather than a separate relocatable install RUNPATH setting.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.

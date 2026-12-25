@@ -7,10 +7,8 @@ package:
 source:
   - url: https://codeload.github.com/mvdan/sh/tar.gz/refs/tags/v3.14.1
     sha256: ec4bdb88ab6c95686be3a4eeb4ad77d2b49d33d2ed7b0a65035cd52d2d87c443
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -19,14 +17,14 @@ build:
     file: build.sh
 requirements:
   build:
-    - go ==1.27.1
-    - scdoc ==1.11.3
+    - go 1.27.*
+    - scdoc 1.11.*
 tests:
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package shfmt
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package shfmt
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - shfmt

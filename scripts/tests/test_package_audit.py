@@ -1,6 +1,9 @@
-"""Check package ownership, real ELF tags, and runtime/development boundaries."""
+"""Check package ownership, real ELF tags, and runtime/development boundaries.
 
-import importlib.util
+The ELF files are compiled here, so the audit's own ELF reader meets what a
+real linker writes, not only the synthetic files of test_devkit_helpers.py.
+"""
+
 import json
 from pathlib import Path
 import shutil
@@ -9,10 +12,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-CHECK = ROOT / "scripts/packaging/check-package.py"
-SPEC = importlib.util.spec_from_file_location("package_audit", CHECK)
-AUDIT = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(AUDIT)
+CHECK = ROOT / "recipes/devkit-check-package/check-package.pl"
 
 
 @unittest.skipUnless(shutil.which("cc") and shutil.which("readelf"), "needs ELF tools")
@@ -38,10 +38,12 @@ class PackageAuditTests(unittest.TestCase):
         subprocess.run(command, check=True)
         return path
 
-    def check(self, package=None, *, skip_runpath=False):
-        command = ["python3", str(CHECK), str(self.prefix)]
+    def check(self, package=None, *, skip_runpath=False, allow_aliases=False):
+        command = ["perl", str(CHECK), str(self.prefix)]
         if skip_runpath:
             command.append("--skip-runpath-check")
+        if allow_aliases:
+            command.append("--allow-seed-runtime-aliases")
         if package:
             command += ["--package", package]
         return subprocess.run(command, capture_output=True, text=True)
@@ -135,7 +137,7 @@ class PackageAuditTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"fixture")
         (self.prefix / "lib/libfoo.so").symlink_to("libfoo.so.1")
-        errors = AUDIT.check_prefix(self.prefix)
+        errors = self.check().stderr.splitlines()
         self.assertEqual(sum("public development interface" in e for e in errors), 4)
         self.assertEqual(sum("public link-time interface" in e for e in errors), 2)
 
@@ -167,19 +169,10 @@ class PackageAuditTests(unittest.TestCase):
         alias = self.prefix / "lib/libfoo.so.1"
         alias.symlink_to("devkit/lib/libfoo.so.1")
         self.assertIn("public runtime library", self.check().stderr)
-        self.assertEqual(
-            AUDIT.check_prefix(self.prefix, allow_seed_runtime_aliases=True), []
-        )
+        self.assertEqual(self.check(allow_aliases=True).returncode, 0)
         alias.unlink()
         shutil.copyfile(runtime, alias)
-        self.assertTrue(
-            any(
-                "public runtime library" in e
-                for e in AUDIT.check_prefix(
-                    self.prefix, allow_seed_runtime_aliases=True
-                )
-            )
-        )
+        self.assertIn("public runtime library", self.check(allow_aliases=True).stderr)
 
     def test_sysroot_and_archived_inputs_do_not_exempt_runtime_payload(self):
         for name in (
@@ -196,8 +189,15 @@ class PackageAuditTests(unittest.TestCase):
         self.assertNotIn("sysroot", result.stderr)
 
     def test_invalid_owned_paths_are_rejected(self):
-        self.assertTrue(
-            AUDIT.check_prefix(self.prefix, ["../outside", "/etc/passwd", ""])
+        self.record("probe", ["../outside", "/etc/passwd", ""])
+        result = self.check("probe")
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                "invalid package file path: ''",
+                "invalid package file path: ../outside",
+                "invalid package file path: /etc/passwd",
+            ],
         )
 
 

@@ -117,7 +117,7 @@ env -u LD_LIBRARY_PATH -u LD_PRELOAD "${SRC_DIR}/devkit-consumer"
 # Preserve relocatable DT_RUNPATH; package tests run without loader overrides.
 # Post-link exception: OpenSSL uses common link flags for the CLI, libraries and provider modules at different installation depths.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.
