@@ -426,11 +426,13 @@ publish reports the older build method as a difference.
 
 #### 3d. Audit findings
 
-Status (2026-12-24): audit run `51408317134` on main `9f1ad07f65c7` rebuilt all
-98 recipes against the published channel: 82 equal, 16 different. Each fix below
-was checked by building the recipe twice against the published channel and
+Status (2026-12-25): audit run `51745315859` on main `a6e55c43c23b` rebuilt all
+98 recipes against the published channel: 97 equal, 1 different (`uv`, see
+below). The previous audit (run `51408317134`, 2026-12-24, main `9f1ad07f65c7`)
+found 16 different; their fixes are confirmed by the published builds. Each fix
+below was checked by building the recipe twice against the published channel and
 comparing the payloads with `scripts/compare-archives.py`; the next audit after
-a publish that contains them is the final check.
+a publish that contains the remaining fix is the final check.
 
 | Cause                                                  | Recipes                                                                                             | Fix                                               |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -441,7 +443,7 @@ a publish that contains them is the final check.
 | MakeMaker install date in `perllocal.pod`              | `lei`                                                                                               | file removed                                      |
 | `.pyc` and `uv_cache.json` written while packaging     | `aerc`, `b4`, `black`, `cmake-format`, `cmake-language-server`, `glib`, `lieer`, `pynvim`, `python` | `normalize-python-install.py`                     |
 | Lua source order in the vendored `lua-src` crate       | `yazi`                                                                                              | `lua-src` patched to sort its sources             |
-| jemalloc `configure` results taken from the build host | `yazi`                                                                                              | `JEMALLOC_SYS_WITH_LG_VADDR=48`, `LG_HUGEPAGE=21` |
+| jemalloc `configure` results taken from the build host | `yazi`, `uv`, `difftastic`                                                                          | `JEMALLOC_SYS_WITH_LG_VADDR=48`, `LG_HUGEPAGE=21` |
 
 **Build dates.** rattler-build exports `SOURCE_DATE_EPOCH` with the current
 build time, so a tool that honors it still records when the package was built.
@@ -528,12 +530,24 @@ addresses only to `mmap` calls that ask for them, which nothing in yazi does.
 Debian pins the same hugepage size and leaves `LG_VADDR` to its 48-bit build
 hosts. Two local builds without the pins compare equal, and a build with the
 pins equals them on a 48-bit host, so the pins change nothing but the host
-dependency; the audit of this change checks them on CI.
+dependency. The audit after the publish rebuilt yazi equal to the published
+build.
 
-TODO: both libraries are vendored copies that yazi builds in-tree, so their
-build inputs are pinned in yazi's recipe alone. Build each as its own package
-and make yazi link against it, so the pins live with the library and every other
-consumer gets the same build.
+`uv` and `difftastic` vendor the same allocator through the same crate. The
+audit after the publish rebuilt every recipe against the channel and found all
+equal except `uv`: its rebuild carried the 57-bit layout, a 2^15-entry radix
+tree root in `.bss` against 2^18 in the published 48-bit build, while
+`difftastic` matched only because both of its builds happened to run on 48-bit
+hosts. Both recipes pin the same two values. The page size is detected there, 12
+on every x86_64 Linux host, and is left alone. The audit of the fix, run twice
+on its branch, rebuilds both equal to the published builds.
+
+TODO: both libraries are vendored copies built inside consumer recipes: Lua by
+`yazi`, jemalloc by `yazi`, `uv` and `difftastic`, which is why the same pins
+now live in three recipes. Build each as its own package and make the consumers
+link against it, so the pins live with the library. mlua can use a system Lua
+(`LUA_INC`, `LUA_LIB`, `LUA_LIB_NAME`) when the `lua-src` feature is off;
+`tikv-jemalloc-sys` always builds its vendored copy and needs another route.
 
 ### 4. Output-equality pruning
 
