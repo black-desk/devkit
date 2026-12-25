@@ -167,9 +167,10 @@ for the resulting behavior.
 ### 2. Shrink the bootstrap closure (abandoned)
 
 Status: abandoned on 2026-12-20. The phase was implemented and reached a
-complete build in pull request #48, but the result is not publishable. The
-closure stays at 39 recipes with the full `clang` and `cmake`; the code is
-archived on `archive/phase-2-clang-minimal`.
+complete build in pull request #48, but the result is not publishable, and the
+variant that fixes it saves nothing. The closure stays at 39 recipes with the
+full `clang` and `cmake`. The implementation was discarded; this section keeps
+what it measured and why nothing remains to gain.
 
 #### What was measured
 
@@ -204,22 +205,29 @@ archived on `archive/phase-2-clang-minimal`.
 - The removed packages are still built, once as ordinary packages instead of
   three times in the closure. The full build saves little: `clang-minimal` is
   almost as expensive as `clang`, and the ordinary build grows by the removed
-  recipes and its level jobs.
-- The benefit that remains is incremental: a change to a removed recipe no
-  longer invalidates the bootstrap cache, because it is outside the fingerprint.
-  That saves the three bootstrap stages, about 4.7 hours, for such a change.
+  recipes and its level jobs. The bootstrap time is unchanged: what used to be
+  built a second time in the closure is built as an ordinary package instead.
+- The only gain is incremental, and it belongs to the leaky variant alone: a
+  change to a removed recipe no longer invalidates the bootstrap cache, because
+  it is outside the fingerprint. That saves the three bootstrap stages, about
+  4.7 hours, for such a change.
 - The removed packages are user-facing, and the minimal toolchain leaks into
   their artifacts: `curl-config --cc` and perl's `Config.pm` record
   `clang-minimal`, which users do not install. That is a user-visible bug, not a
   build detail.
 - Fixing the leak needs a second pass: build the removed libraries with
   `clang-minimal` to bootstrap the full `clang` and `cmake`, then rebuild them
-  with the full `clang`. The extra pass adds about 27 builds, and changes to
-  those libraries still ripple through `clang` and `cmake` to most of the
-  channel. The phase no longer pays for its complexity.
+  with the full `clang`. That variant saves nothing. The extra pass adds about
+  27 builds, and the incremental gain disappears: those libraries are inputs of
+  `clang` and `cmake` in the closure again, so a change to one of them still
+  rebuilds `clang` and through it most of the channel, exactly as before. The
+  phase no longer pays for its complexity.
 
 #### Decision
 
+- Shrinking the closure and then rebuilding the user-facing libraries with the
+  full `clang` saves neither build time nor rebuilds. Only the variant that
+  ships the leak gains anything, and it is not publishable.
 - Keep the 39-recipe closure with the full `clang` and `cmake`, built in
   generations as before phase 2. Do not publish packages built with the minimal
   tools.
@@ -757,5 +765,6 @@ a superseded build are not supported.
   isolation without repository boundaries.
 - Disabling features permanently in the published tools to shrink the closure.
   Phase 2 tried separate minimal variants instead and was abandoned: the
-  variants leak their toolchain into user-facing packages. The full tools keep
+  variants leak their toolchain into user-facing packages, and rebuilding those
+  with the full tools saves neither build time nor rebuilds. The full tools keep
   their features.
