@@ -47,6 +47,7 @@ jobs:
       timeout-minutes: 360
       budget-minutes: 320
       channel-artifact: ${{ inputs.input-artifact }}
+      file-artifact: ""
       artifact-name: ${{ inputs.output-artifact }}
       archive-dir: ${{ inputs.stage == 'selfhost' && 'result-rebuild' || inputs.stage }}
       resume-stage: ${{ inputs.stage }}
@@ -66,6 +67,7 @@ jobs:
       timeout-minutes: 360
       budget-minutes: 320
       channel-artifact: ${{ inputs.input-artifact }}
+      file-artifact: ""
       artifact-name: ${{ inputs.output-artifact }}
       archive-dir: ${{ inputs.stage == 'selfhost' && 'result-rebuild' || inputs.stage }}
       resume-stage: ${{ inputs.stage }}
@@ -84,6 +86,7 @@ jobs:
       timeout-minutes: 360
       budget-minutes: 320
       channel-artifact: ${{ inputs.input-artifact }}
+      file-artifact: ""
       artifact-name: ${{ inputs.output-artifact }}
       archive-dir: ${{ inputs.stage == 'selfhost' && 'result-rebuild' || inputs.stage }}
       resume-stage: ${{ inputs.stage }}

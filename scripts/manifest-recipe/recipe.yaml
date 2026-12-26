@@ -1,0 +1,40 @@
+schema_version: 1
+
+# The channel's fingerprint table, published with every publish so that the
+# next run can take an archive whose inputs did not change. It is built by the
+# publish job from the merged table, never by the planner: it lives outside
+# recipes/ so that no plan selects it. Its version is the publish time, so the
+# newest one is the current one; the cleanup deletes the earlier versions.
+context:
+  version: ${{ env.get("DEVKIT_MANIFEST_VERSION") }}
+
+package:
+  name: devkit-manifest
+  version: ${{ version }}
+
+source:
+  - path: fingerprints.json
+
+build:
+  number: 0
+  string: noarch
+  noarch: generic
+  script:
+    - mkdir -p "${PREFIX}/share/devkit"
+    - cp "${SRC_DIR}/fingerprints.json" "${PREFIX}/share/devkit/fingerprints.json"
+
+requirements: {}
+
+tests:
+  - script:
+      - jq -e '.schema == 1' "${PREFIX}/share/devkit/fingerprints.json" >/dev/null
+
+about:
+  homepage: https://github.com/black-desk/devkit
+  license: MIT
+  summary: The fingerprint table of the devkit channel
+  description: >-
+    Maps every published archive to its build-input fingerprint and payload
+    hash; a later plan takes an archive instead of building it when the
+    planned inputs carry the same fingerprint.
+  repository: https://github.com/black-desk/devkit

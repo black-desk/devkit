@@ -567,8 +567,9 @@ has to be configured elsewhere.
 
 ### 4. Output-equality pruning
 
-Status (2026-12-26): the design is settled; it is implemented in the five steps
-at the end of this section. Steps 1 and 2 are done.
+Status (2026-12-26): the design is settled and implemented in the five steps at
+the end of this section. Steps 1 to 4 are done; step 5, the audit at full scope
+with the manifest check, is next.
 
 The channel is a fixed point of rebuilding: every published package rebuilds to
 the same payload and `depends` from the published channel. Phase 3 verified that
@@ -641,15 +642,20 @@ fingerprint yet.
 #### Where the fingerprints live
 
 The fingerprint and payload hash of every published archive are written to a
-noarch package `devkit-manifest`, version `0.<unix time>`, whose payload is
+noarch package `devkit-manifest`, version `0.<run id>`, whose payload is
 `fingerprints.json`, keyed by archive file name. rattler-index drops unknown
 fields of `index.json`, so repodata cannot carry them. The build driver computes
-both values when an archive is produced and writes a sidecar. Assemble collects
-the sidecars into the run's `fingerprints.json`, which is uploaded with the
-channel artifacts and is the cache index of the next run. Publish merges the
-table and uploads it; the cleanup keeps only its newest version.
-`fingerprints.py rebuild-table` derives the table from a copy of the channel: it
-introduces the table without a rebuild and is the recovery path.
+both values when an archive is produced and writes a sidecar beside the archive;
+the sidecars travel with the channel artifacts, so a later level looks its
+dependencies up in them and they are the cache index of the next run. The Plan
+job fetches the table and the ordinary channel of the latest earlier run of the
+branch as one artifact for the levels. Publish merges the previous table with
+the run's sidecars and the uploaded set and uploads the result; the cleanup
+keeps only its newest version. Before the first table exists, the publish job
+derives it from the channel (`fingerprints.py table-init`): the payload hash of
+every published archive, then every recipe's fingerprint from a live render
+against the channel, in that order because the fingerprints look their
+dependencies up in the payload hashes. The same command is the recovery path.
 
 #### Build numbers, pins and helpers
 
@@ -691,9 +697,13 @@ build inputs; only the build driver is, until it becomes a package.
 3. Identity-driven verification: the planner's classification, level boundary
    failures, `depends` in the comparison, test environment re-tests, the bump
    script.
-4. Fingerprints and manifest: sidecars, cache restore, the skip at level start,
-   manifest publication and its cleanup exception, the bootstrap cache key
-   computed from the fingerprints.
+4. Fingerprints and manifest: sidecars, the earlier run's archives as the cache,
+   the skip at level start, the upload plan that leaves an equal published build
+   alone and refuses a different one, manifest publication and its cleanup
+   exception. The bootstrap cache key stays the raw-file hash of the driver and
+   the closure's recipes; the stages rebuild the closure as one generation, and
+   taking single members is deferred until a closure change is frequent enough
+   to measure.
 5. Audit: the same comparison at full scope, manifest validation, host profiles.
 
 ### 5. Separate bootstrap audit from the daily pipeline
@@ -849,6 +859,10 @@ a superseded build are not supported.
   revisit with a per-recipe resumable build.
 - Per-recipe resumable builds (`long` recipes). Only when a single recipe
   approaches one job's budget.
+- Taking single members of the bootstrap closure by fingerprint. The result and
+  selfhost stages resolve from the closure alone and rebuild every member; a
+  member whose inputs match the input channel's archive could be taken instead.
+  Only when a closure change is frequent enough to measure.
 - Per-package reuse inside the bootstrap closure. The bootstrap cache has one
   key for the whole generation, so a changed closure member reruns the three
   stages even when every other member would hit. Only when closure changes are

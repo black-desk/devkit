@@ -403,11 +403,16 @@ superseded build; re-resolve against the channel. Planning and stage outcomes
 appear in job summaries. Artifacts are retained for three days, the selfhost and
 ordinary channels for fourteen, and logs remain available through Actions.
 
+A build number is the claim that an output changed, and CI verifies the claim
+instead of demanding a bump from every selected recipe: a bumped package must
+differ from the published one, an unbumped rebuild must be equal, and a package
+whose inputs did not change is taken from the channel instead of being built.
+The channel's fingerprint table is published as the `devkit-manifest` package.
 When the tree of a pushed commit equals the head of its merged pull request and
-that pull request's run succeeded, the push adopts the channels of that run
-instead of building again; only smoke and the package tests run before the
-publish. A published binary therefore comes from the pull request's run of the
-same tree. See `docs/package-ci.md`.
+that run succeeded, the push adopts the channels of that run instead of building
+again; only smoke and the package tests run before the publish. A published
+binary therefore comes from the pull request's run of the same tree. See
+`docs/package-ci.md`.
 
 See [the stage interfaces and artifact protocol](docs/package-ci.md) for input
 channels, skip rules, local commands and validation. `pixi run bootstrap` and

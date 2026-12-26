@@ -39,6 +39,8 @@ jobs:
       ordinary_recipes: ${{ steps.plan.outputs.ordinary_recipes }}
       # The pull request run's channels replace every build job when set.
       reuse: ${{ steps.adopt.outputs.adopted }}
+      # Built and retested recipes together: every selected package is tested.
+      test_recipes: ${{ steps.plan.outputs.test_recipes }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -226,6 +228,68 @@ jobs:
         with:
           name: ordinary-channel
           path: .build-output/ordinary-channel.tar.gz
+          retention-days: 14
+          if-no-files-found: error
+
+      # The levels take an archive instead of building it when its inputs match
+      # a published one. They need the channel's fingerprint table and, to
+      # spare a download, the ordinary archives of the latest earlier run of
+      # this branch; both travel as one artifact.
+      - name: Collect the published fingerprints and the earlier run's archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORDINARY_REQUIRED: ${{ steps.plan.outputs.ordinary_required }}
+        run: |
+          set -euo pipefail
+          mkdir -p .build-output/level-inputs
+          graph="$GITHUB_WORKSPACE/scripts/dependency-graph/graph"
+          if ! pixi run bash "$graph" fingerprints fetch-manifest \
+              --channel "$DEVKIT_CHANNEL" \
+              --output .build-output/level-inputs/fingerprints.json; then
+            printf '{"schema": 1, "packages": []}\n' \
+              >.build-output/level-inputs/fingerprints.json
+            echo 'No published fingerprint table; this publish writes the first.' >>"$GITHUB_STEP_SUMMARY"
+          fi
+          # The table is also what a publish merges into; the cache only
+          # serves the ordinary levels.
+          if [[ "$ORDINARY_REQUIRED" != true ]]; then
+            echo 'No ordinary recipes selected; no earlier archives collected.' \
+              >>"$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+          runs_url="repos/$GITHUB_REPOSITORY/actions/workflows/packages.yml/runs"
+          mapfile -t earlier < <(
+            gh api --paginate "$runs_url?branch=$branch&per_page=20" |
+              jq -r --arg current "$GITHUB_RUN_ID" \
+                '[.workflow_runs[] | select(.id != ($current | tonumber)) | .id][0:5][]'
+          )
+          for run_id in "${earlier[@]:-}"; do
+            [[ -n "$run_id" ]] || continue
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" |
+              jq -e '.artifacts[] | select(.name == "ordinary-channel")' >/dev/null || continue
+            mkdir -p .build-output/earlier .build-output/level-inputs/cache
+            # An expired artifact is the same as no earlier run.
+            gh run download "$run_id" -n ordinary-channel -D .build-output/earlier ||
+              {
+                rm -rf .build-output/earlier
+                continue
+              }
+            tar --extract --gzip --file .build-output/earlier/ordinary-channel.tar.gz \
+              --directory .build-output/earlier
+            # Archives and sidecars, in their subdirectories; indexes are not.
+            tar --create --directory .build-output/earlier/ordinary \
+              --files-from <(cd .build-output/earlier/ordinary && find . -name '*.conda' -o -name '*.fingerprint.json') |
+              tar --extract --directory .build-output/level-inputs/cache
+            echo "Cache from run $run_id: $(find .build-output/level-inputs/cache -name '*.conda' | wc -l) archive(s)" >>"$GITHUB_STEP_SUMMARY"
+            break
+          done
+
+      - name: Upload the level inputs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: level-inputs
+          path: .build-output/level-inputs
           retention-days: 14
           if-no-files-found: error
 
@@ -570,6 +634,7 @@ jobs:
     with:
       command: pixi run bash scripts/ordinary.sh seal
       timeout-minutes: 30
+      file-artifact: ""
       channel-artifact-pattern: ordinary-level-*
       extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
       artifact-name: ordinary-channel
@@ -590,12 +655,13 @@ jobs:
       matrix:
         # An empty selection would be an empty matrix, which is an error; the
         # placeholder recipe is skipped by the job condition.
-        recipe: ${{ fromJSON(needs.plan.outputs.ordinary_required == 'true' && needs.plan.outputs.ordinary_recipes || '["-"]') }}
+        recipe: ${{ fromJSON(needs.plan.outputs.ordinary_required == 'true' && needs.plan.outputs.test_recipes || '["-"]') }}
     uses: ./.github/workflows/package-job.yml
     permissions:
       contents: read
     with:
       command: pixi run bash scripts/ordinary.sh test ${{ matrix.recipe }}
+      file-artifact: ""
       channel-artifact: ordinary-channel
       extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'selfhost-channel' || '' }}
 
@@ -668,6 +734,47 @@ jobs:
           fi
           pixi run python scripts/channel-artifact.py merge --plan "$PLAN_FILE" \
             --channel "$PWD/channels/result" "${inputs[@]}"
+
+      - name: Download the previous fingerprint table
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: level-inputs
+          path: .build-output/level-inputs
+
+      # The table of the channel after this publish: the previous table, the
+      # sidecars of every archive this run produced, and the uploaded set that
+      # decides which superseded builds the cleanup deletes. It ships as a
+      # package so that the next run finds it in the channel.
+      - name: Build the fingerprint table package
+        env:
+          DEVKIT_MANIFEST_VERSION: ${{ format('0.{0}', github.run_id) }}
+        run: |
+          set -euo pipefail
+          graph="$GITHUB_WORKSPACE/scripts/dependency-graph/graph"
+          previous=.build-output/level-inputs/fingerprints.json
+          if [[ "$(jq '.packages | length' "$previous")" == 0 ]]; then
+            # The first table: derive it from the archives the channel holds,
+            # so that the next run can skip anything that did not change.
+            pixi run bash "$graph" fingerprints table-init \
+              --channel "$DEVKIT_CHANNEL" --output "$previous"
+          fi
+          sidecars=()
+          for directory in channels/ordinary channels/result-rebuild; do
+            [[ -d "$directory" ]] && compgen -G "$directory/*/*.fingerprint.json" >/dev/null &&
+              sidecars+=("$directory")
+          done
+          pixi run bash "$graph" fingerprints table-merge \
+            --previous "$previous" \
+            ${sidecars[@]+"--sidecars" "${sidecars[@]}"} \
+            --uploaded .build-output/published-manifest.json \
+            --output scripts/manifest-recipe/fingerprints.json
+          rattler-build build --recipe scripts/manifest-recipe/recipe.yaml --no-config \
+            --output-dir output/manifest --channel "$DEVKIT_CHANNEL" \
+            >.build-output/manifest-build.log
+          cp output/manifest/noarch/*.conda channels/result/noarch/
+          rattler-index fs channels/result --target-platform noarch >/dev/null
+          pixi run python scripts/published-manifest.py --channel channels/result \
+            --output .build-output/published-manifest.json
 
       - name: Publish affected packages
         env:

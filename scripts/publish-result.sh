@@ -31,8 +31,29 @@ python3 "$ROOT/scripts/published-manifest.py" \
   --channel "$ROOT/channels/result" \
   --output "$ROOT/.build-output/published-manifest.json"
 
+# The planner checks a build number against Git; the channel may hold a higher
+# build of the same version from a branch that was published in the meantime.
+bash "$ROOT/scripts/dependency-graph/graph" fingerprints check-numbers \
+  --channel "https://prefix.dev/$PREFIX_CHANNEL" \
+  --manifest "$ROOT/.build-output/published-manifest.json"
+
 if ((${#archives[@]} == 0)); then
   printf 'No package archives in channels/result; upload skipped.\n'
+  exit 0
+fi
+
+# An archive whose identity is already published with the same payload is
+# left out; one with another payload is a conflict, since the channel would
+# keep a build that differs from the one this tree verified. The table is the
+# one the publish job collected or derived from the channel.
+graph="$ROOT/scripts/dependency-graph/graph"
+upload_plan="$ROOT/.build-output/upload-plan.txt"
+bash "$graph" fingerprints upload-plan \
+  --tables "${DEVKIT_FINGERPRINTS:-$ROOT/.build-output/level-inputs/fingerprints.json}" \
+  --output "$upload_plan" "${archives[@]}"
+mapfile -t archives < <(sed '/^$/d' "$upload_plan")
+if ((${#archives[@]} == 0)); then
+  printf 'Every archive is already published with the same payload; upload skipped.\n'
   exit 0
 fi
 
