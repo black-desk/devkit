@@ -48,14 +48,30 @@ def validate_plan(path):
     if any(item.get("error") is not None for item in selected):
         raise ValueError("plan contains invalid package revisions")
     bootstrap = any(item["bootstrap"] for item in selected)
-    ordinary = list(
+    ordinary_recipes = [
+        item["recipe"].removeprefix("recipes/")
+        for item in selected
+        if not item["bootstrap"]
+    ]
+    # The levels build the outputs whose action is publish or verify; the
+    # others only have their published archives tested again. A plan written
+    # before the field existed publishes everything it selects.
+    build = list(
         dict.fromkeys(
             item["recipe"].removeprefix("recipes/")
             for item in selected
             if not item["bootstrap"]
+            and item.get("action", "publish") in ("publish", "verify")
         )
     )
-    if plan["bootstrap_required"] != bootstrap or plan["ordinary_recipes"] != ordinary:
+    retest = [
+        recipe for recipe in dict.fromkeys(ordinary_recipes) if recipe not in build
+    ]
+    if (
+        plan["bootstrap_required"] != bootstrap
+        or plan["ordinary_recipes"] != build
+        or plan.get("retest_recipes", []) != retest
+    ):
         raise ValueError("plan control fields disagree with selected packages")
     # Levels partition the ordinary recipes for parallel scheduling. Whether
     # they respect the dependency edges is the planner's responsibility.
@@ -69,10 +85,10 @@ def validate_plan(path):
         flat is None
         or any(not level for level in levels)
         or len(flat) != len(set(flat))
-        or sorted(flat) != sorted(ordinary)
+        or sorted(flat) != sorted(build)
     ):
         raise ValueError("plan levels do not partition the ordinary recipes")
-    for recipe in ordinary:
+    for recipe in ordinary_recipes:
         if "/" in recipe or not (ROOT / "recipes" / recipe / "recipe.yaml").is_file():
             raise ValueError(f"invalid recipe in plan: {recipe}")
     return plan

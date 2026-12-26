@@ -58,13 +58,19 @@ bash "$ROOT/scripts/dependency-graph/graph" plan --root "$ROOT" \
 
 jq --arg head "$HEAD_SHA" --arg base "$BASE_SHA" '
   # The empty-selection report of the planner has no scheduling fields.
-  . + {ordinary_levels: (.ordinary_levels // [])} + {
+  . + {
+    ordinary_levels: (.ordinary_levels // []),
+    # A report from before the classification exists publishes all it selects.
+    retest_recipes: (.retest_recipes // []),
+    ordinary_recipes: (
+      .ordinary_recipes //
+      [.selected[] | select(.bootstrap == false) | .recipe | sub("^recipes/"; "")] | reduce .[] as $recipe
+      ([]; if index($recipe) == null then . + [$recipe] else . end)
+    )
+  } + {
     head_sha: $head,
     base_sha: $base,
-    bootstrap_required: any(.selected[]; .bootstrap),
-    ordinary_recipes: ([.selected[] | select(.bootstrap == false) |
-      .recipe | sub("^recipes/"; "")] | reduce .[] as $recipe
-      ([]; if index($recipe) == null then . + [$recipe] else . end))
+    bootstrap_required: any(.selected[]; .bootstrap)
   }
 ' "$PLAN_FILE" >"$PLAN_FILE.tmp"
 mv "$PLAN_FILE.tmp" "$PLAN_FILE"
@@ -72,12 +78,14 @@ python3 "$ROOT/scripts/channel-artifact.py" validate-plan --plan "$PLAN_FILE"
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
   {
     printf 'bootstrap_required=%s\n' "$(jq -r '.bootstrap_required' "$PLAN_FILE")"
-    printf 'ordinary_required=%s\n' "$(jq -r '.ordinary_recipes | length > 0' "$PLAN_FILE")"
+    printf 'ordinary_required=%s\n' "$(jq -r '(.ordinary_recipes + .retest_recipes) | length > 0' "$PLAN_FILE")"
     printf 'build_required=%s\n' "$(jq -r '.selected | length > 0' "$PLAN_FILE")"
     # Compact JSON, one line per job output; the workflow reads them with fromJson.
     printf 'ordinary_levels=%s\n' "$(jq -c '.ordinary_levels' "$PLAN_FILE")"
     printf 'ordinary_level_count=%s\n' "$(jq '.ordinary_levels | length' "$PLAN_FILE")"
     printf 'ordinary_recipes=%s\n' "$(jq -c '.ordinary_recipes' "$PLAN_FILE")"
+  printf 'retest_recipes=%s\n' "$(jq -c '.retest_recipes' "$PLAN_FILE")"
+  printf 'test_recipes=%s\n' "$(jq -c '(.ordinary_recipes + .retest_recipes) | unique' "$PLAN_FILE")"
   } >>"$GITHUB_OUTPUT"
 fi
 if [[ "$(jq '.selected | length' "$PLAN_FILE")" == 0 ]]; then
