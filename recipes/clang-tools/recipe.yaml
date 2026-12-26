@@ -10,11 +10,9 @@ recipe:
 source:
   - url: https://github.com/llvm/llvm-project/releases/download/llvmorg-${{ version }}/llvm-project-${{ version }}.src.tar.xz
     sha256: c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
 
 build:
-  number: 13
+  number: 14
   skip: not linux or not x86_64
   dynamic_linking:
     binary_relocation: false
@@ -29,8 +27,8 @@ outputs:
       build:
         - clang ==${{ version }}
         - sysroot_linux-64 ==2.28
-        - cmake ==3.31.8
-        - ninja ==1.13.2
+        - cmake 3.31.*
+        - ninja 1.13.*
       host:
         - clang ==${{ version }}
 
@@ -47,10 +45,10 @@ outputs:
         - __glibc >=2.28
     tests:
       - script:
-          - python3 devkit-build/check-package.py "${PREFIX}" --package clangd
-        files:
-          source:
-            - devkit-build/check-package.py
+          - devkit-check-package "${PREFIX}" --package clangd
+        requirements:
+          run:
+            - devkit-check-package 1.0.*
       - package_contents:
           bin:
             - clangd
@@ -80,10 +78,10 @@ outputs:
         - __glibc >=2.28
     tests:
       - script:
-          - python3 devkit-build/check-package.py "${PREFIX}" --package clang-tidy
-        files:
-          source:
-            - devkit-build/check-package.py
+          - devkit-check-package "${PREFIX}" --package clang-tidy
+        requirements:
+          run:
+            - devkit-check-package 1.0.*
       - package_contents:
           bin:
             - clang-tidy

@@ -72,13 +72,9 @@ source:
     sha256: 0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3
     file_name: urllib3-2.8.0-py3-none-any.whl
     target_directory: artifacts
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
-  - path: ../../scripts/packaging/normalize-python-install.py
-    target_directory: devkit-build
 
 build:
-  number: 18
+  number: 19
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     # Preserve auditwheel's relative RPATHs and bundled native libraries.
@@ -88,9 +84,9 @@ build:
 
 requirements:
   build:
-    - uv ==0.12.22
+    - uv 0.12.*
   host:
-    - python ==3.14.8
+    - python 3.14.*
   run:
     - python ==3.14.8
     - git >=2.56.0,<3
@@ -99,10 +95,10 @@ requirements:
 tests:
   # Imported manylinux wheels retain auditwheel's bundled-library RPATHs.
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package b4 --skip-runpath-check ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package b4 --skip-runpath-check ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - b4

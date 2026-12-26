@@ -64,7 +64,7 @@ make -C src/liblzma install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
 rm -f "${PREFIX}/lib/devkit/lib/liblzma.la"
 # Post-link exception: Autotools/Libtool does not expose separate build and install relative RUNPATH settings.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.

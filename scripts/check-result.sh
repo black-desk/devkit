@@ -52,7 +52,9 @@ bash "$ROOT/scripts/check-clang-channel.sh" "$tmp/prefix"
 python3 "$ROOT/scripts/check-glibc-baseline.py" "$tmp/prefix"
 layout_args=()
 [[ "${CHANNEL##*/}" != dirty ]] || layout_args+=(--allow-seed-runtime-aliases)
-python3 "$ROOT/scripts/check-development-layout.py" "$tmp/prefix" "${layout_args[@]}"
+# The same audit the recipes run as a test, from the checkout; the prefix
+# under audit holds the closure, whose Perl runs it.
+"$tmp/prefix/bin/perl" "$ROOT/recipes/devkit-check-package/check-package.pl" "$tmp/prefix" "${layout_args[@]}"
 for executable in cmake ninja make perl pkgconf openssl; do
   case "$executable" in
     openssl) "$tmp/prefix/bin/openssl" version ;;

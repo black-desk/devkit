@@ -63,7 +63,7 @@ make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" AM_LDFLAGS=-no-in
 rm -f "${PREFIX}/lib/devkit/share/man/man3/history.3" "${PREFIX}/lib/devkit/lib/libedit.la"
 # Post-link exception: Libtool -no-install avoids loader wrappers for tests but does not provide separate build and install RUNPATH settings.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.

@@ -99,11 +99,54 @@ depth. Symlinked executables require the executable's real installation
 location; shared objects loaded through aliases can use the alias directory as
 ORIGIN.
 
-Document existing post-link exceptions in their recipes. The shared
-`scripts/packaging/finalize-elf.py` computes paths to the private libdir only
-for newly installed ELF files; installed dependency ownership records protect
-build inputs. Installing a Conda package may substitute recorded prefixes, but
-does not replace our RUNPATH policy with automatic patchelf relinking.
+Document existing post-link exceptions in their recipes. The
+`devkit-finalize-elf` package computes paths to the private libdir only for
+newly installed ELF files; installed dependency ownership records protect build
+inputs. Installing a Conda package may substitute recorded prefixes, but does
+not replace our RUNPATH policy with automatic patchelf relinking.
+
+## Packaging helpers
+
+The three post-processing and audit scripts are packages, so that a recipe uses
+one by depending on it and the dependency is recorded in the package:
+
+- `devkit-finalize-elf` sets the RUNPATH of newly installed ELF files. It is a C
+  program built with the seed compiler and declares `patchelf`; the closure's
+  recipes run it before Python exists in the channel. Before it was a package,
+  every one of its users took `patchelf` and, when it was still Python, the
+  interpreter from the CI environment without declaring either. `patchelf` is a
+  closure recipe now, built before the finalizer: the result and selfhost stages
+  resolve a recipe's dependencies from the closure alone, so a seed package
+  cannot be a dependency of a closure recipe. It gives its own installed binary
+  the relocatable RUNPATH with the build-tree copy of itself, because the
+  finalizer does not exist yet when it is built; three of its upstream tests
+  assume GNU ld or GNU objcopy and fail with lld and llvm-objcopy, which the
+  recipe records and tolerates. It must not be a script: patchelf rewrites files
+  in place, and an interpreter that lives in the same prefix as the files it
+  rewrites rewrites its own loaded modules. The Perl version died that way
+  during the perl recipe's build, where rattler-build's shared placeholder
+  prefix let the freshly built perl replace the seed perl the finalizer had
+  started with; the process crashed in Cwd.so right after patchelf had rewritten
+  it.
+- `devkit-check-package` audits a package's files or a completed prefix. It is a
+  Perl script that parses the ELF dynamic section itself, so the test
+  environment needs neither Python nor binutils; the earlier script ran the
+  runner's `readelf`. ELF files of another class or byte order, such as the
+  PowerPC objects Go ships as test data, have no dynamic section to audit and
+  pass, as they did under `readelf`. Recipes list it under the audit test's
+  requirements, so a change to the policy re-tests the published packages
+  instead of rebuilding them. `check-result.sh` runs the same script from the
+  checkout with the closure's Perl.
+- The Python bytecode normalizer `devkit-normalize-python-install` ships inside
+  the `python` package instead of being a package of its own: every recipe that
+  installs Python code has Python as a dependency already, and a package of its
+  own would have to declare an interpreter, which closes the cycle `python` ->
+  helper -> `python` in the planner's graph. The script is a local source of the
+  python recipe; the recipe installs it beside the interpreter and runs it with
+  the interpreter it just built.
+
+The two helpers lead the bootstrap order, so the dirty stage can resolve them
+for the closure's recipes.
 
 ## Python bytecode
 
@@ -111,7 +154,7 @@ rattler-build compiles every new `.py` file that has no `.pyc` while packaging,
 running `py_compile` on a temporary copy of the prefix, so the bytecode records
 a random temporary path and the current time. A recipe that installs `.py` files
 therefore ends its build script with
-`scripts/packaging/normalize-python-install.py --python "${PREFIX}/bin/python" "${PREFIX}"`.
+`devkit-normalize-python-install --python "${PREFIX}/bin/python" "${PREFIX}"`.
 The script compiles the recipe's own sources in place, using the interpreter
 that will run them and checked hash invalidation, so packaging finds every
 `.pyc` and compiles nothing; files that installed packages own are left alone.
@@ -140,8 +183,8 @@ without exposing ordinary channel C/C++ development interfaces.
 
 ## Validation
 
-`scripts/packaging/check-package.py` checks package-owned installed files and
-ELF properties. It rejects public development interfaces, public runtime DSOs,
+The `devkit-check-package` package checks package-owned installed files and ELF
+properties. It rejects public development interfaces, public runtime DSOs,
 DT_RPATH, absolute/escaping runtime paths, unresolved `NEEDED` entries, invalid
 private links and ELF files placed in development metadata directories. The
 `NEEDED` audit resolves each entry through the ELF's RUNPATH and the sysroot

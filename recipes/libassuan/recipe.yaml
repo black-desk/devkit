@@ -12,13 +12,9 @@ source:
     sha256: d2931cdad266e633510f9970e1a2f346055e351bb19f9b78912475b8074c36f6
     patches:
       - patches/clang-driver-link-policy.patch
-  - path: ../../scripts/packaging/finalize-elf.py
-    target_directory: devkit-build
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
 
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -27,23 +23,23 @@ build:
 
 requirements:
   build:
-    - clang ==23.1.3
+    - clang 23.1.*
     - sysroot_linux-64 ==2.28
-    - make ==4.4.1
-    - pkgconf ==3.0.7
-    - python ==3.14.8
+    - make 4.4.*
+    - pkgconf 3.0.*
+    - devkit-finalize-elf 1.0.*
   host:
-    - libgpg-error ==1.51
+    - libgpg-error 1.*
   run:
     - libgpg-error >=1.51,<2
     - __glibc >=2.28
 
 tests:
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package libassuan
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package libassuan
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - script:
       - bash tests/smoke.sh
     files:

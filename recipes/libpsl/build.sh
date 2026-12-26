@@ -73,7 +73,7 @@ rm -f "${PREFIX}/lib/devkit/lib/libpsl.la"
 rm -f "${PREFIX}/bin/psl-make-dafsa" "${PREFIX}/lib/devkit/share/man/man1/psl-make-dafsa.1"
 # Post-link exception: Libtool -no-install installs the testable build-tree binaries without rewriting their RUNPATH.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.

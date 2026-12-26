@@ -22,6 +22,8 @@ from .rattler import (
 
 DEFAULT_VARIANT_RECIPES = frozenset(
     {
+        "devkit-finalize-elf",
+        "patchelf",
         "sysroot",
         "gcc-toolchain",
         "binutils",

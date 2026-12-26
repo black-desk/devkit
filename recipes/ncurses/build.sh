@@ -72,7 +72,7 @@ done
 # Post-link exception: narrow/wide builds install utilities and libraries with
 # shared link flags; retain per-file paths until native install relinking is set.
 # TODO: configure upstream target-specific install RUNPATH.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.

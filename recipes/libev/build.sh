@@ -59,7 +59,7 @@ make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
 # All three headers, including the compatibility interface, stay version-isolated.
 # Post-link exception: Libtool supplies install-directory paths when linking/installing its library; no separate install RUNPATH setting is exposed.
 # TODO: replace with target-specific upstream install/relink support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
 # aliases for them; result/selfhost install exclusively in the private libdir.

@@ -35,10 +35,10 @@ meson install -C build
 # Post-link exception: Meson installs several executables and module directories.
 # Normalize newly installed ELF to relative channel RUNPATH.
 # TODO: upstream separate build/install RUNPATH support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
 
 # rattler-build compiles unpackaged .py files on a temporary copy with the
 # current time and a random path in the bytecode. Compile the tree here with
 # checked hash invalidation so packaging finds every .pyc and adds none.
-python3 "${SRC_DIR}/devkit-build/normalize-python-install.py" \
+"${PREFIX}/bin/devkit-normalize-python-install" \
   --python "${PREFIX}/bin/python" "${PREFIX}"

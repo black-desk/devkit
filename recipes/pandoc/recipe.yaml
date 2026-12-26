@@ -10,10 +10,8 @@ source:
   - url: https://raw.githubusercontent.com/jgm/pandoc/3.12.1/COPYING.md
     sha256: 3ebfbf9235b049d384cdba5a66a1a3434bb544391e720b76faa8e1b3ee61a4e5
     file_name: LICENSE.upstream
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
 build:
-  number: 12
+  number: 13
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -23,10 +21,10 @@ build:
 requirements: {}
 tests:
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package pandoc
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package pandoc
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - pandoc

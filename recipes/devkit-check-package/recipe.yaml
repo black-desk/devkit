@@ -1,0 +1,49 @@
+schema_version: 1
+
+context:
+  version: "1.0.0"
+
+package:
+  name: devkit-check-package
+  version: ${{ version }}
+
+source:
+  - path: check-package.pl
+  - path: ../../LICENSES/MIT.txt
+
+build:
+  noarch: generic
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  script:
+    - mkdir -p "${PREFIX}/bin"
+    - cp "${SRC_DIR}/check-package.pl" "${PREFIX}/bin/devkit-check-package"
+    - chmod +x "${PREFIX}/bin/devkit-check-package"
+
+# The audit runs in the test environment of most recipes, among them the
+# closure's, which is tested before Python exists in the channel. Perl is in
+# the seed for OpenSSL and the dynamic section is parsed here, so neither a
+# Python nor a binutils dependency reaches every recipe's tests.
+requirements:
+  run:
+    - perl
+
+tests:
+  - script:
+      # Only this package's files: the test environment also holds the seed
+      # Perl and its dependencies, which are not devkit packages.
+      - devkit-check-package "${PREFIX}" --package devkit-check-package
+
+about:
+  homepage: https://github.com/black-desk/devkit
+  license: MIT
+  license_file: MIT.txt
+  summary: Audit the file layout and ELF RUNPATH of devkit packages
+  description: >-
+    Checks the files a package owns in an installed prefix, or a completed
+    channel's prefix: no public development or link-time interfaces, private
+    runtime libraries under lib/devkit, relocatable development links, RUNPATH
+    entries that stay inside the prefix, and NEEDED entries that resolve the
+    way the dynamic loader would resolve them. Recipes list it under
+    requirements.test.
+  repository: https://github.com/black-desk/devkit

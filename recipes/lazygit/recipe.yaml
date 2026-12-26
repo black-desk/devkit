@@ -12,13 +12,11 @@ package:
 source:
   - url: https://github.com/jesseduffield/lazygit/archive/refs/tags/v${{ version }}.tar.gz
     sha256: df30ec1a5032b3c5672a30090fe787fb32d4122fd996d6d85e1d10135acfbc89
-  - path: ../../scripts/packaging/check-package.py
-    target_directory: devkit-build
 
 build:
   dynamic_linking:
     binary_relocation: false
-  number: 16
+  number: 17
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -29,16 +27,16 @@ build:
 
 requirements:
   build:
-    - go ==1.27.1
+    - go 1.27.*
   run:
     - git >=2.56.0,<3
 
 tests:
   - script:
-      - python3 devkit-build/check-package.py "${PREFIX}" --package lazygit ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
-    files:
-      source:
-        - devkit-build/check-package.py
+      - devkit-check-package "${PREFIX}" --package lazygit ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+    requirements:
+      run:
+        - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - lazygit

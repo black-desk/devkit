@@ -21,8 +21,17 @@ REQUIRED = (
     "pixi.toml",
     "pixi.lock",
 )
+# The build driver is the only part of scripts/ that reaches a payload. The
+# workflow stays in the key because it pins the runner image label and the
+# Pixi version, which the key cannot read anywhere else; the stage drivers
+# and checks under scripts/ only schedule and validate builds.
+DRIVER = (
+    "scripts/build-package.sh",
+    "scripts/build-in-namespace.sh",
+    "scripts/normalize-timestamps.py",
+)
 SHARED = (
-    "scripts",
+    *DRIVER,
     "variants",
     ".github/workflows/packages.yml",
     ".gitignore",
@@ -91,18 +100,11 @@ def fingerprint(root=ROOT):
         .split("\0")
     )
     selected = set(REQUIRED) | local_files
-    scripts = root / "scripts"
-    # scripts/packaging is a library of recipe inputs: a recipe uses a file from
-    # it only by declaring the file as a local source, which is a scope above.
-    # Every other script is build tooling and affects the closure.
-    library = scripts / "packaging"
     for name in filter(None, names):
         path = root / name
         covering = [
             scope for scope in scopes if path == scope or path.is_relative_to(scope)
         ]
-        if covering == [scripts] and path.is_relative_to(library):
-            continue
         if covering:
             selected.add(name)
     checksum = hashlib.sha256(DOMAIN)

@@ -36,8 +36,15 @@ MARKER
 # Shared manager bookkeeping is build-local state, not part of the runtime.
 rm -f "${UV_PYTHON_INSTALL_DIR}/.lock" "${UV_PYTHON_INSTALL_DIR}/.gitignore"
 
+# The bytecode normalizer ships with the interpreter it serves: every recipe
+# that installs Python code has Python already, and a package of its own
+# would need an interpreter it cannot declare without a cycle in the planner.
+install -m 0755 "${SRC_DIR}/normalize-python-install.py" \
+  "${PREFIX}/bin/devkit-normalize-python-install"
+
 # rattler-build compiles unpackaged .py files on a temporary copy with the
 # current time and a random path in the bytecode. Compile the tree here with
-# checked hash invalidation so packaging finds every .pyc and adds none.
-python3 "${SRC_DIR}/devkit-build/normalize-python-install.py" \
+# checked hash invalidation so packaging finds every .pyc and adds none. The
+# build environment holds no other interpreter, so the one just built runs it.
+"${PREFIX}/bin/python" "${PREFIX}/bin/devkit-normalize-python-install" \
   --python "${PREFIX}/bin/python" "${PREFIX}"

@@ -1,0 +1,64 @@
+schema_version: 1
+
+context:
+  version: "0.19.1"
+
+package:
+  name: patchelf
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/NixOS/patchelf/releases/download/${{ version }}/patchelf-${{ version }}.tar.bz2
+    sha256: 2cce01de93653829f6ab68a20c2ec275e1c00a946110704a27e928d2e6e88716
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+    env:
+      DEVKIT_RUN_TESTS: ${{ env.get("DEVKIT_RUN_TESTS", default="1") }}
+      SYSROOT_TRIPLET: ${{ sysroot_triplet }}
+
+# A closure member because devkit-finalize-elf runs it, and the result and
+# selfhost stages resolve a recipe's dependencies from the closure alone; a
+# seed package cannot be a dependency of a closure recipe. It is built before
+# the finalizer and records its own RUNPATH at link time.
+requirements:
+  build:
+    - if: sysroot_triplet == 'x86_64-conda-linux-gnu'
+      then:
+        - clang-23 23.1.*
+        - llvm-tools 23.1.*
+        - lld 23.1.*
+        - libgcc-devel_linux-64 16.2.*
+      else:
+        - clang 23.1.*
+    - make 4.4.*
+    - gnuconfig 2025.07.*
+    - sysroot_linux-64 ==2.28
+  host:
+    - libcxx 23.1.*
+    - llvm-libgcc 23.1.*
+  run:
+    - __glibc >=2.28
+    - libcxx ==23.1.3
+    - llvm-libgcc ==23.1.3
+
+tests:
+  - script:
+      - patchelf --version
+      # The binary's own RUNPATH is the relocatable one the audit requires.
+      - test "$(patchelf --print-rpath "${PREFIX}/bin/patchelf")" = '$ORIGIN:$ORIGIN/../lib/devkit/lib'
+
+about:
+  homepage: https://github.com/NixOS/patchelf
+  license: GPL-3.0-or-later
+  license_file: COPYING
+  summary: Modify the dynamic section of ELF executables and libraries
+  description: >-
+    patchelf rewrites ELF headers in place: RUNPATH, NEEDED entries, the
+    interpreter and sonames. devkit-finalize-elf runs it to give every
+    installed ELF file a RUNPATH relative to its own location.

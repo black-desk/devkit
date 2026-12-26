@@ -23,4 +23,4 @@ make install LDFLAGS="${LDFLAGS}" PREFIX="${PREFIX}" \
 # Post-link exception: the upstream Makefile uses the same linker flags for build and install.
 # Normalize newly installed ELF to relative channel RUNPATH.
 # TODO: upstream separate build/install RUNPATH support.
-python3 "${SRC_DIR}/devkit-build/finalize-elf.py" "${PREFIX}"
+devkit-finalize-elf "${PREFIX}"
