@@ -256,6 +256,10 @@ sub check_prefix {
     my %seen;
     my @errors;
     for my $name (sort grep {!$seen{$_}++} @$files) {
+        # paths.json is decoded to characters; the filesystem needs UTF-8
+        # bytes. A non-ASCII file name (Go's test data has one) otherwise
+        # fails the -f checks below even though the file exists.
+        utf8::encode($name) if utf8::is_utf8($name);
         my @parts = parts($name);
         my $is_absolute = $name =~ m{^/};
         if ($is_absolute || grep {$_ eq ".."} @parts) {
