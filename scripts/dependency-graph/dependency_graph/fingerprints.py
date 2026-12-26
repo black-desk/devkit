@@ -1,0 +1,549 @@
+"""Build-input fingerprints and payload hashes; maintenance plan, phase 4.
+
+F(P) = H(rendered recipe including number and string, the recipe's other
+files, the variant, the global build inputs, and every dependency of the build
+environment as (kind, name, version, payload hash)). A dependency enters by its
+payload, not by its inputs: a dependency whose recipe changed but whose files
+did not leaves every consumer's fingerprint unchanged. The build number is part
+of the fingerprint because it is part of the archive: a cached archive with
+another number cannot be published as this one. It does not propagate through
+dependencies, which enter by payload.
+
+An archive whose fingerprint equals the planned one would be reproduced by a
+rebuild, so it is taken instead of built: the published one, an archive of an
+earlier run, or the artifact of the merged pull request. The payload hash is
+the digest compare-archives.py computes over the members outside info/.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[3]
+COMPARE_ARCHIVES = ROOT / "scripts/compare-archives.py"
+USER_AGENT = "devkit-fingerprints"
+# The only scripts whose content reaches a package; see plan.GLOBAL_INPUTS.
+GLOBAL_INPUT_FILES = (
+    "scripts/build-package.sh",
+    "scripts/build-in-namespace.sh",
+    "scripts/normalize-timestamps.py",
+)
+KINDS = ("build", "host", "run")
+SIDECAR_SUFFIX = ".fingerprint.json"
+_COMPARE = None
+
+
+def compare_archives_module():
+    global _COMPARE
+    if _COMPARE is None:
+        spec = importlib.util.spec_from_file_location(
+            "compare_archives", COMPARE_ARCHIVES
+        )
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(module)
+        _COMPARE = module
+    return _COMPARE
+
+
+def canonical(data: Any) -> bytes:
+    return json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+
+
+def sha256_file(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _tar_member(source, name: str, mode: str = "r:") -> bytes:
+    with tarfile.open(fileobj=source, mode=mode) as tar:
+        stream = tar.extractfile(tar.getmember(name))
+        assert stream is not None
+        return stream.read()
+
+
+def read_member(archive: Path, name: str) -> bytes:
+    """Read one member of a .conda or .tar.bz2 package archive."""
+    if archive.name.endswith(".conda"):
+        with zipfile.ZipFile(archive) as bundle:
+            prefix = "info-" if name.startswith("info") else "pkg-"
+            inner = next(n for n in bundle.namelist() if n.startswith(prefix))
+            import compression.zstd
+
+            raw = compression.zstd.decompress(bundle.read(inner))
+        return _tar_member(io.BytesIO(raw), name)
+    if archive.name.endswith(".tar.bz2"):
+        with archive.open("rb") as stream:
+            return _tar_member(stream, name, "r:bz2")
+    raise ValueError(f"unsupported archive: {archive}")
+
+
+def archive_info(archive: Path) -> dict:
+    """The index of a package archive: name, version, build, depends."""
+    return json.loads(read_member(archive, "info/index.json"))
+
+
+def payload_hash(archive: Path) -> str:
+    """The digest of the payload outside info/, as compare-archives sees it."""
+    members = compare_archives_module().members(archive)
+    return hashlib.sha256(canonical(members)).hexdigest()
+
+
+def depends(archive: Path) -> list[str]:
+    return sorted(archive_info(archive).get("depends", []))
+
+
+def compare(first: Path, second: Path) -> dict:
+    """Payload and declared run dependencies, the two published properties."""
+    module = compare_archives_module()
+    payload = module.compare(module.members(first), module.members(second))
+    same_depends = depends(first) == depends(second)
+    return {
+        "payload_equal": payload["equal"],
+        "depends_equal": same_depends,
+        "equal": payload["equal"] and same_depends,
+        "differences": payload["differences"],
+    }
+
+
+def normalized_render(render: dict) -> dict:
+    """The parts of a render that identify the build it describes. Timestamps
+    and directories differ between an archive and a live render."""
+    recipe = render["recipe"]
+    configuration = render.get("build_configuration") or {}
+    return {
+        "version": recipe["package"]["version"],
+        "build_number": recipe["build"]["number"],
+        "build_string": recipe["build"]["string"],
+        "recipe": recipe,
+        "variant": configuration.get("variant"),
+        "variant_hash": (configuration.get("hash") or {}).get("hash"),
+    }
+
+
+def resolved_dependencies(render: dict) -> list[dict]:
+    """The archives the build environment resolves to: build and host
+    requirements and the run requirements the render lists with them. Test
+    requirements are not part of the build environment."""
+    resolved = []
+    for kind in KINDS:
+        section = (render.get("finalized_dependencies") or {}).get(kind) or {}
+        for entry in section.get("resolved") or []:
+            resolved.append(
+                {
+                    "kind": kind,
+                    "name": entry["name"],
+                    "version": entry["version"],
+                    "build_string": entry["build"],
+                    "sha256": entry["sha256"],
+                    "url": entry.get("url"),
+                }
+            )
+    return resolved
+
+
+def recipe_files(recipe_dir: Path) -> dict:
+    """Every file of a recipe except its READMEs, by content."""
+    files = {}
+    for path in sorted(recipe_dir.rglob("*")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        relative = path.relative_to(recipe_dir).as_posix()
+        if relative == "README.md" or relative.endswith("/README.md"):
+            continue
+        files[relative] = sha256_file(path)
+    return files
+
+
+def global_inputs(root: Path = ROOT) -> dict:
+    return {name: sha256_file(root / name) for name in GLOBAL_INPUT_FILES}
+
+
+def load_json(path: Path) -> dict:
+    return json.loads(path.read_text())
+
+
+def tables_from(*sources) -> list[dict]:
+    """Tables from manifest files, sidecar files and directories of them."""
+    tables = []
+    for source in sources:
+        path = Path(source)
+        if path.is_dir():
+            for sidecar in sorted(path.rglob(f"*{SIDECAR_SUFFIX}")):
+                tables.append({"packages": [load_json(sidecar)]})
+        elif path.name.endswith(SIDECAR_SUFFIX):
+            tables.append({"packages": [load_json(path)]})
+        elif path.is_file():
+            tables.append(load_json(path))
+    return tables
+
+
+def table_index(tables: list[dict]) -> dict:
+    """Index tables by (name, version, build string) and by archive sha256."""
+    by_build: dict[tuple, str] = {}
+    by_sha256: dict[str, str] = {}
+    for table in tables:
+        for entry in table.get("packages", []):
+            payload = entry.get("payload_hash")
+            if not payload:
+                continue
+            by_build[(entry["name"], entry["version"], entry["build_string"])] = payload
+            if entry.get("sha256"):
+                by_sha256[entry["sha256"]] = payload
+    return {"by_build": by_build, "by_sha256": by_sha256}
+
+
+def payload_hash_of(entry: dict, index: dict) -> str | None:
+    """The payload hash of a resolved dependency, or None when unknown.
+
+    Tables record it for published and earlier archives. A seed package is
+    recorded nowhere; the render resolved it from a local channel, so the hash
+    is computed from that file.
+    """
+    key = (entry["name"], entry["version"], entry["build_string"])
+    if key in index["by_build"]:
+        return index["by_build"][key]
+    if entry["sha256"] in index["by_sha256"]:
+        return index["by_sha256"][entry["sha256"]]
+    url = entry.get("url") or ""
+    if url.startswith("file://"):
+        path = Path(url[len("file://") :].split("#")[0])
+        if path.is_file():
+            return payload_hash(path)
+    return None
+
+
+def fingerprint(
+    render: dict, recipe_dir: Path, tables: list[dict], root: Path = ROOT
+) -> dict:
+    """The fingerprint of the build a render describes, or None with the
+    dependencies whose payload hash no table records."""
+    index = table_index(tables)
+    dependencies = []
+    for entry in resolved_dependencies(render):
+        payload = payload_hash_of(entry, index)
+        if payload is None:
+            return {
+                "fingerprint": None,
+                "unknown": f"{entry['name']} {entry['version']} {entry['build_string']}",
+            }
+        dependencies.append([entry["kind"], entry["name"], entry["version"], payload])
+    inputs = {
+        **normalized_render(render),
+        "files": recipe_files(recipe_dir),
+        "global": global_inputs(root),
+        "dependencies": sorted(dependencies),
+    }
+    return {
+        "fingerprint": hashlib.sha256(canonical(inputs)).hexdigest(),
+        "inputs": inputs,
+    }
+
+
+def sidecar_for(
+    archive: Path, render: dict, recipe_dir: Path, tables: list[dict], root: Path = ROOT
+) -> dict:
+    """Everything the manifest records about one built archive."""
+    info = archive_info(archive)
+    computed = fingerprint(render, recipe_dir, tables, root)
+    if computed["fingerprint"] is None:
+        raise ValueError(
+            f"cannot fingerprint {archive.name}: no payload hash for {computed['unknown']}"
+        )
+    return {
+        "name": info["name"],
+        "version": info["version"],
+        "build_number": info["build_number"],
+        "build_string": info["build"],
+        "subdir": info.get("subdir"),
+        "filename": archive.name,
+        "sha256": sha256_file(archive),
+        "payload_hash": payload_hash(archive),
+        "fingerprint": computed["fingerprint"],
+    }
+
+
+def write_sidecar(archive: Path, sidecar: dict) -> Path:
+    path = archive.with_name(archive.name + SIDECAR_SUFFIX)
+    path.write_text(json.dumps(sidecar, indent=2, sort_keys=True) + "\n")
+    return path
+
+
+def merge_table(previous: dict | None, entries: list[dict], uploaded: set) -> dict:
+    """The table of the channel after a publish: the uploaded entries
+    replace the superseded builds of their (name, version, subdir) and every
+    other entry stays, which is exactly what the cleanup deletes."""
+    packages = {}
+    for entry in (previous or {}).get("packages", []):
+        key = (entry["name"], entry["version"], entry["subdir"], entry["build_string"])
+        packages[key] = entry
+    replacing = {key[:3] for key in uploaded}
+    packages = {
+        key: entry for key, entry in packages.items() if key[:3] not in replacing
+    }
+    for entry in entries:
+        key = (entry["name"], entry["version"], entry["subdir"], entry["build_string"])
+        packages[key] = entry
+    return {"schema": 1, "packages": [packages[key] for key in sorted(packages)]}
+
+
+def published_entry(tables: list[dict], name: str, version: str, number: int):
+    for table in tables:
+        for entry in table.get("packages", []):
+            if (
+                entry["name"] == name
+                and entry["version"] == version
+                and entry["build_number"] == number
+            ):
+                return entry
+    return None
+
+
+def render(
+    recipe: Path,
+    rattler_build: str,
+    channels: list[str],
+    variant_config: Path | None,
+    target_platform: str = "linux-64",
+) -> dict:
+    """Render a recipe with its solved dependencies, as the build will."""
+    command = [
+        rattler_build,
+        "build",
+        "--recipe",
+        str(recipe),
+        "--render-only",
+        "--with-solve",
+        "--target-platform",
+        target_platform,
+        "--no-config",
+        "--channel-priority",
+        "strict",
+        "--output-dir",
+        os.environ.get("DEVKIT_RENDER_DIR", "/tmp/devkit-fingerprints-render"),
+    ]
+    if variant_config is not None:
+        command += ["--variant-config", str(variant_config)]
+    for channel in channels:
+        command += ["--channel", channel]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"failed to render {recipe} (exit {result.returncode}):\n{result.stderr[-2000:]}"
+        )
+    outputs = json.loads(result.stdout)
+    if len(outputs) != 1:
+        raise ValueError(f"{recipe} renders {len(outputs)} outputs, expected one")
+    return outputs[0]
+
+
+def fetch(url: str, destination: Path) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=600) as response:
+        with destination.open("wb") as stream:
+            shutil.copyfileobj(response, stream)
+    return destination
+
+
+def newest_published(channel: str, subdir: str, name: str, version: str):
+    """The newest published build of a version, from the channel's repodata."""
+    base = channel.rstrip("/")
+    url = f"{base}/{subdir}/repodata.json"
+    if base.startswith(("http://", "https://")):
+        # The index is regenerated asynchronously; do not read a cached copy.
+        url += f"?ts={time.time_ns()}"
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            repodata = json.load(response)
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+    best = None
+    for section in ("packages", "packages.conda"):
+        for filename, info in (repodata.get(section) or {}).items():
+            if info.get("name") != name or info.get("version") != version:
+                continue
+            if best is None or info["build_number"] > best["build_number"]:
+                best = {**info, "filename": filename}
+    return best
+
+
+def fetch_published(
+    channel: str, subdir: str, name: str, version: str, destination: Path
+):
+    """Download the newest published build of a version, if there is one."""
+    best = newest_published(channel, subdir, name, version)
+    if best is None:
+        return None
+    return fetch(f"{channel.rstrip('/')}/{subdir}/{best['filename']}", destination)
+
+
+def sidecar_path(archive: Path) -> Path:
+    return archive.with_name(archive.name + SIDECAR_SUFFIX)
+
+
+def decide(
+    live: dict,
+    recipe_dir: Path,
+    tables: list[dict],
+    name: str,
+    version: str,
+    number: int,
+    published_channel: str,
+    destination: Path,
+    cache_dir: Path | None = None,
+    root: Path = ROOT,
+) -> dict:
+    """skip: the published archive of this identity has the planned inputs and
+    is placed in the destination. build: with the reason it cannot be taken."""
+    computed = fingerprint(live, recipe_dir, tables, root)
+    if computed["fingerprint"] is None:
+        return {
+            "decision": "build",
+            "reason": f"no payload hash for {computed['unknown']}",
+        }
+    entry = published_entry(tables, name, version, number)
+    if entry is None:
+        return {"decision": "build", "reason": "no published build of this identity"}
+    if entry["fingerprint"] != computed["fingerprint"]:
+        return {
+            "decision": "build",
+            "reason": "inputs changed",
+            "planned": computed["fingerprint"],
+            "published": entry["fingerprint"],
+        }
+    archive = destination / entry["subdir"] / entry["filename"]
+    if cache_dir is not None:
+        cached = cache_dir / entry["subdir"] / entry["filename"]
+        if cached.is_file():
+            archive.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(cached, archive)
+    if not archive.is_file():
+        fetched = fetch_published(
+            published_channel, entry["subdir"], name, version, archive
+        )
+        if fetched is None:
+            return {"decision": "build", "reason": "published archive not found"}
+    if sha256_file(archive) != entry["sha256"]:
+        archive.unlink()
+        return {"decision": "build", "reason": "taken archive does not match"}
+    write_sidecar(archive, entry)
+    return {
+        "decision": "skip",
+        "archive": str(archive),
+        "fingerprint": computed["fingerprint"],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+
+    p = sub.add_parser("payload", help="print the payload hash of an archive")
+    p.add_argument("archive", type=Path)
+
+    p = sub.add_parser("compare", help="compare two archives")
+    p.add_argument("first", type=Path)
+    p.add_argument("second", type=Path)
+
+    p = sub.add_parser(
+        "sidecar", help="fingerprint a built archive from a fresh render"
+    )
+    p.add_argument("--archive", type=Path, required=True)
+    p.add_argument("--recipe-dir", type=Path, required=True)
+    p.add_argument("--variant-config", type=Path)
+    p.add_argument("--channel", action="append", default=[])
+    p.add_argument("--tables", nargs="*", default=[], help="manifests or sidecars")
+
+    p = sub.add_parser(
+        "decide", help="whether a planned build can take an existing archive instead"
+    )
+    p.add_argument("--recipe-dir", type=Path, required=True)
+    p.add_argument("--name", required=True)
+    p.add_argument("--version", required=True)
+    p.add_argument("--number", type=int, required=True)
+    p.add_argument("--variant-config", type=Path)
+    p.add_argument("--channel", action="append", default=[])
+    p.add_argument("--published-channel", required=True)
+    p.add_argument("--tables", nargs="*", default=[])
+    p.add_argument("--cache-dir", type=Path, help="archives of earlier runs")
+    p.add_argument("--destination", type=Path, required=True)
+
+    p = sub.add_parser("table-merge", help="the manifest after a publish")
+    p.add_argument("--previous", type=Path)
+    p.add_argument("--sidecars", type=Path, nargs="*", default=[])
+    p.add_argument("--uploaded", type=Path, required=True, help="published manifest")
+    p.add_argument("--output", type=Path, required=True)
+
+    args = parser.parse_args()
+    rattler_build = os.environ.get("RATTLER_BUILD") or shutil.which("rattler-build")
+    if not rattler_build:
+        print("error: rattler-build not found", file=sys.stderr)
+        return 2
+
+    if args.action == "payload":
+        print(payload_hash(args.archive))
+    elif args.action == "compare":
+        report = compare(args.first, args.second)
+        print(json.dumps(report, indent=2))
+        return 0 if report["equal"] else 1
+    elif args.action == "sidecar":
+        recipe_dir = args.recipe_dir.resolve()
+        live = render(
+            recipe_dir / "recipe.yaml", rattler_build, args.channel, args.variant_config
+        )
+        sidecar = sidecar_for(args.archive, live, recipe_dir, tables_from(*args.tables))
+        path = write_sidecar(args.archive, sidecar)
+        print(json.dumps({"sidecar": str(path), **sidecar}, indent=2))
+    elif args.action == "decide":
+        recipe_dir = args.recipe_dir.resolve()
+        live = render(
+            recipe_dir / "recipe.yaml", rattler_build, args.channel, args.variant_config
+        )
+        sources = list(args.tables) + ([args.cache_dir] if args.cache_dir else [])
+        decision = decide(
+            live,
+            recipe_dir,
+            tables_from(*sources),
+            args.name,
+            args.version,
+            args.number,
+            args.published_channel,
+            args.destination,
+            args.cache_dir,
+        )
+        print(json.dumps(decision, indent=2))
+        return 0
+    elif args.action == "table-merge":
+        previous = load_json(args.previous) if args.previous else None
+        tables = tables_from(*args.sidecars)
+        entries = [e for table in tables for e in table["packages"]]
+        uploaded = {
+            (p["name"], p["version"], p["subdir"])
+            for p in load_json(args.uploaded)["packages"]
+        }
+        table = merge_table(previous, entries, uploaded)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(table, indent=2, sort_keys=True) + "\n")
+        print(f"manifest: {len(table['packages'])} package(s)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
