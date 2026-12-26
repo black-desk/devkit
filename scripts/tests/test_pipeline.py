@@ -185,6 +185,44 @@ class ArtifactTests(unittest.TestCase):
             ARTIFACT.merge(destination, self.plan, [("dirty", self.channel)])
         self.assertTrue(sentinel.exists())
 
+    def test_publication_skips_archives_the_ordinary_stage_took(self):
+        plan = json.loads(self.plan.read_text())
+        plan["selected"] = [
+            {"recipe": "recipes/compiler", "bootstrap": True},
+            {"recipe": "recipes/built", "bootstrap": False},
+        ]
+        plan["bootstrap_required"] = True
+        plan["ordinary_recipes"] = ["built"]
+        plan["retest_recipes"] = []
+        plan["ordinary_levels"] = [["built"]]
+        self.plan.write_text(json.dumps(plan))
+        (self.root / "recipes/built").mkdir(parents=True)
+        (self.root / "recipes/built/recipe.yaml").write_text("name: built\n")
+        result = self.root / "result"
+        self.make_channel(result)
+        ARTIFACT.seal(result, "result", self.plan, [("dirty", self.channel)])
+        selfhost = self.root / "selfhost"
+        self.make_channel(selfhost)
+        ARTIFACT.seal(selfhost, "selfhost", self.plan, [("result", result)])
+        ordinary = self.root / "ordinary"
+        self.make_channel(ordinary)
+        (ordinary / "linux-64/pkg.conda").unlink()
+        for name in ("built-1.0-h1_0.conda", "taken-1.0-h1_0.conda"):
+            (ordinary / "linux-64" / name).write_bytes(name.encode())
+        (ordinary / "stage-packages.txt").write_text("linux-64/built-1.0-h1_0.conda\n")
+        (ordinary / "taken-packages.txt").write_text("linux-64/taken-1.0-h1_0.conda\n")
+        ARTIFACT.seal(ordinary, "ordinary", self.plan, [("selfhost", selfhost)])
+        with patch.object(ARTIFACT.subprocess, "run"):
+            ARTIFACT.merge(
+                self.root / "publication",
+                self.plan,
+                [("selfhost", selfhost), ("ordinary", ordinary)],
+            )
+        published = sorted(
+            p.name for p in (self.root / "publication/linux-64").glob("*.conda")
+        )
+        self.assertEqual(published, ["built-1.0-h1_0.conda", "pkg.conda"])
+
     def test_publication_rejects_mixed_selfhost_attempts(self):
         recipe = self.root / "recipes/first"
         recipe.mkdir(parents=True)
@@ -403,6 +441,47 @@ class PipelineTests(unittest.TestCase):
             "test-bootstrap-stage.sh",
         ):
             shutil.copy2(ROOT / "scripts" / name, self.root / "scripts" / name)
+        # The fingerprint tool is faked: its decisions come from the environment.
+        (self.root / "scripts" / "dependency-graph").mkdir()
+        self.write_script(
+            self.root / "scripts" / "dependency-graph" / "graph",
+            """#!/usr/bin/env bash
+# The real tool renders and fingerprints; the fixture decides from the environment.
+exec python3 - "$@" <<'PY'
+import json, os, shutil, sys
+from pathlib import Path
+args = sys.argv[1:]
+with open(os.environ['PIPELINE_LOG'], 'a') as stream:
+    stream.write(json.dumps({'tool': 'graph', 'args': args}) + '\\n')
+sub = args[1] if args[0] == 'fingerprints' else args[0]
+if sub == 'decide':
+    destination = Path(args[args.index('--destination') + 1])
+    skip = os.environ.get('PIPELINE_SKIP_DIR')
+    archives = []
+    if skip:
+        recipe = Path(args[args.index('--recipe-dir') + 1]).name
+        for archive in sorted(Path(skip).glob(recipe + '-*.conda')):
+            target = destination / 'linux-64' / archive.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(archive, target)
+            archives.append(str(target))
+    print(json.dumps({'decision': 'skip' if archives else 'build', 'archives': archives,
+                      'reason': 'fixture'}))
+elif sub == 'fetch-published':
+    name = args[args.index('--name') + 1]
+    source = Path(os.environ.get('PIPELINE_PUBLISHED_DIR', '/nonexistent')) / (name + '.conda')
+    if not source.is_file():
+        sys.exit(1)
+    destination = Path(args[args.index('--destination') + 1]) / 'linux-64'
+    destination.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, destination / 'published.conda')
+    print(destination / 'published.conda')
+elif sub == 'compare':
+    equal = os.environ.get('PIPELINE_COMPARE_EQUAL', 'true') == 'true'
+    print(json.dumps({'equal': equal, 'differences': [] if equal else [{'path': 'bin/x'}]}))
+PY
+""",
+        )
         (self.root / "bootstrap-order.json").write_text('["llvm-libgcc", "cmake"]')
         (self.root / "seed-packages.tsv").write_text("fixed seed")
         for name in ("llvm-libgcc", "cmake", "first", "second"):
@@ -507,9 +586,24 @@ PY
             capture_output=True,
         )
 
-    def set_plan(self, bootstrap, ordinary, levels=None):
+    def set_plan(
+        self,
+        bootstrap,
+        ordinary,
+        levels=None,
+        fields=None,
+        retest=None,
+        retest_fields=None,
+    ):
         selected = [{"bootstrap": True, "recipe": "recipes/cmake"}] if bootstrap else []
-        selected += [{"bootstrap": False, "recipe": "recipes/" + r} for r in ordinary]
+        selected += [
+            {"bootstrap": False, "recipe": "recipes/" + r, **(fields or {}).get(r, {})}
+            for r in ordinary
+        ]
+        selected += [
+            {"bootstrap": False, "recipe": "recipes/" + r, **field}
+            for r, field in (retest_fields or {}).items()
+        ]
         self.plan.write_text(
             json.dumps(
                 {
@@ -517,6 +611,7 @@ PY
                     "valid": True,
                     "bootstrap_required": bootstrap,
                     "ordinary_recipes": ordinary,
+                    "retest_recipes": retest or [],
                     # Fixture plans are flat unless a test asks for levels.
                     "ordinary_levels": (
                         [ordinary] if (levels is None and ordinary) else (levels or [])
@@ -957,6 +1052,157 @@ else:
             0,
         )
 
+    def published(self, *names):
+        """A directory of published archives the fake tool hands out."""
+        directory = self.root / "published"
+        directory.mkdir(exist_ok=True)
+        for name in names:
+            (directory / f"{name}.conda").write_text(f"published {name}")
+        return directory
+
+    def test_level_takes_an_archive_whose_inputs_match_the_published_one(self):
+        self.set_plan(False, ["first", "second"], levels=[["first", "second"]])
+        skip = self.root / "skip"
+        skip.mkdir()
+        (skip / "first-1.0-h0_0.conda").write_text("taken")
+        self.run_cmd(
+            ["bash", "scripts/ordinary.sh", "level", "0"],
+            extra={"PIPELINE_SKIP_DIR": str(skip)},
+        )
+        self.assertEqual(self.builds(), ["second"])
+        channel = self.root / "channels/ordinary"
+        self.assertEqual(
+            (channel / "taken-packages.txt").read_text().splitlines(),
+            ["linux-64/first-1.0-h0_0.conda"],
+        )
+        self.assertEqual(
+            (channel / "stage-packages.txt").read_text().splitlines(),
+            ["linux-64/second.conda"],
+        )
+        self.assertIn(
+            "first\tlinux-64/first-1.0-h0_0.conda",
+            (channel / "recipe-packages.txt").read_text().splitlines(),
+        )
+
+    def test_unbumped_rebuild_that_differs_fails_the_level_and_stays(self):
+        self.set_plan(
+            False,
+            ["first"],
+            levels=[["first"]],
+            fields={
+                "first": {
+                    "package": "first",
+                    "version": "1.0",
+                    "build_number": 0,
+                    "action": "verify",
+                }
+            },
+        )
+        published = self.published("first")
+        result = self.run_cmd(
+            ["bash", "scripts/ordinary.sh", "level", "0"],
+            check=False,
+            extra={
+                "PIPELINE_PUBLISHED_DIR": str(published),
+                "PIPELINE_COMPARE_EQUAL": "false",
+            },
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("first 1.0 0 changed without a bump", result.stderr)
+        # The differing archive stays in the channel so consumers can be verified.
+        self.assertTrue(
+            (self.root / "channels/ordinary/linux-64/first.conda").is_file()
+        )
+
+    def test_unbumped_rebuild_that_is_equal_is_not_published(self):
+        self.set_plan(
+            False,
+            ["first"],
+            levels=[["first"]],
+            fields={
+                "first": {
+                    "package": "first",
+                    "version": "1.0",
+                    "build_number": 0,
+                    "action": "verify",
+                }
+            },
+        )
+        published = self.published("first")
+        self.run_cmd(
+            ["bash", "scripts/ordinary.sh", "level", "0"],
+            extra={"PIPELINE_PUBLISHED_DIR": str(published)},
+        )
+        channel = self.root / "channels/ordinary"
+        self.assertEqual((channel / "stage-packages.txt").read_text(), "")
+        self.assertEqual(
+            (channel / "taken-packages.txt").read_text().splitlines(),
+            ["linux-64/first.conda"],
+        )
+
+    def test_bumped_rebuild_that_is_equal_fails_the_level(self):
+        self.set_plan(
+            False,
+            ["first"],
+            levels=[["first"]],
+            fields={
+                "first": {
+                    "package": "first",
+                    "version": "1.0",
+                    "build_number": 1,
+                    "action": "publish",
+                }
+            },
+        )
+        published = self.published("first")
+        result = self.run_cmd(
+            ["bash", "scripts/ordinary.sh", "level", "0"],
+            check=False,
+            extra={"PIPELINE_PUBLISHED_DIR": str(published)},
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("first 1.0 1 is bumped but equal", result.stderr)
+
+    def test_seal_takes_the_published_builds_of_retest_recipes(self):
+        self.set_plan(
+            False,
+            [],
+            retest=["second"],
+            retest_fields={
+                "second": {
+                    "package": "second",
+                    "version": "2.0",
+                    "build_number": 3,
+                    "action": "retest",
+                }
+            },
+        )
+        published = self.published("second")
+        self.run_cmd(
+            ["bash", "scripts/ordinary.sh", "seal"],
+            extra={"PIPELINE_PUBLISHED_DIR": str(published)},
+        )
+        channel = self.root / "channels/ordinary"
+        self.assertEqual(
+            (channel / "taken-packages.txt").read_text().splitlines(),
+            ["linux-64/published.conda"],
+        )
+        self.assertEqual(
+            (channel / "recipe-packages.txt").read_text().splitlines(),
+            ["second\tlinux-64/published.conda"],
+        )
+        self.run_cmd(["bash", "scripts/ordinary.sh", "test", "second"])
+        self.assertEqual(
+            len(
+                [
+                    c
+                    for c in self.calls()
+                    if c["tool"] == "rattler-build" and c["args"][0] == "test"
+                ]
+            ),
+            1,
+        )
+
     def test_ordinary_only_uses_overlay_and_online_baseline(self):
         self.set_plan(False, ["first", "second"], levels=[["first"], ["second"]])
         # CI runs one level per job on a fresh checkout; repeat that here.
@@ -1099,7 +1345,7 @@ else:
 
     def plan_from_report(self, report):
         directory = self.root / "scripts/dependency-graph"
-        directory.mkdir()
+        directory.mkdir(exist_ok=True)
         self.write_script(directory / "graph", '#!/bin/sh\ncat "$PLANNER_REPORT"\n')
         report_file = self.root / "report.json"
         report_file.write_text(json.dumps(report))

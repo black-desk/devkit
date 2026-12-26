@@ -127,8 +127,10 @@ def channel_files(channel):
 
 def validate_manifest(channel):
     entries = (channel / "stage-packages.txt").read_text().splitlines()
-    if not entries or len(entries) != len(set(entries)):
-        raise ValueError("empty or duplicate package manifest")
+    # An ordinary stage that only retested published archives publishes
+    # nothing; an empty manifest is then the right answer.
+    if len(entries) != len(set(entries)):
+        raise ValueError("duplicate package manifest")
     for entry in entries:
         path = Path(entry)
         if (
@@ -285,9 +287,18 @@ def merge(output, plan, inputs):
         states[stage] = verify(channel, stage, plan)
         if channel.resolve() == output.resolve():
             raise ValueError("merge output must differ from its input channels")
+        # Archives the ordinary stage took from the channel instead of
+        # building are already published; they are there for consumers and
+        # tests only.
+        taken = set()
+        taken_list = channel / "taken-packages.txt"
+        if taken_list.is_file():
+            taken = {line.strip() for line in taken_list.read_text().splitlines()}
         for subdir in ("linux-64", "noarch"):
             for archive in (channel / subdir).glob("*.conda"):
                 key = f"{subdir}/{archive.name}"
+                if key in taken:
+                    continue
                 if key in archives:
                     raise ValueError(f"duplicate publication archive: {key}")
                 archives[key] = archive
