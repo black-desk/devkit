@@ -336,14 +336,20 @@ read-only and publishes only its own new packages into channels/ordinary. The
 level artifacts `ordinary-level-N` are partial, unsealed copies of
 channels/ordinary; only the Assemble job seals and the merge step accepts
 ordinary-channel. Publishing verifies and merges those applicable artifacts into
-channels/result, rejects colliding archive names, recreates indexes and invokes
-the existing OIDC uploader. An archive whose identity the channel already holds
-with the same payload is not uploaded again, which makes a publish of an
-unchanged tree a no-op; one with another payload is refused, because the channel
-would keep a build that differs from the one this tree verified. A
-bootstrap-only build publishes selfhost directly; an ordinary-only build
-publishes only its new packages. No placeholder artifact is needed for a skipped
-stage.
+channels/result, rejects colliding archive names and recreates indexes. An
+archive whose identity the channel already holds with the same payload is not
+uploaded again, which makes a publish of an unchanged tree a no-op; one with
+another payload is refused, because the channel would keep a build that differs
+from the one this tree verified. Of the rest, the uploader sends only what the
+channel storage lacks, so a rerun uploads nothing, and then
+`scripts/channel-index.py wait` polls the channel's repodata until every archive
+of the published manifest is listed; prefix.dev regenerates the index
+asynchronously, which took 26 minutes on 2026-12-26, and a solve against a stale
+index would see the superseded builds. The Publish job fails after an hour of
+waiting; rerunning it continues from the artifacts without building or uploading
+again. A bootstrap-only build publishes selfhost directly; an ordinary-only
+build publishes only its new packages. No placeholder artifact is needed for a
+skipped stage.
 
 The publish job also publishes the channel's fingerprint table as the noarch
 package `devkit-manifest`, version `0.<run id>`: the previous table with the

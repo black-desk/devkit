@@ -797,9 +797,16 @@ Rules for the keep set:
   deletes. On 2026-12-26 the index still advertised the deleted builds and
   omitted the uploaded ones 25 minutes after a publish and a cleanup had both
   succeeded (the new archives answered 200 and the old ones 404), so every solve
-  against the channel failed in that window. Unresolved: make the cleanup wait
-  until the index lists the uploaded builds before it deletes the superseded
-  ones, and record how long the regeneration takes.
+  against the channel failed in that window; the index was regenerated 26
+  minutes after the cleanup. The publish therefore leaves out what is already
+  published with the same payload, uploads only what the storage lacks and
+  succeeds only once the index lists every uploaded archive
+  (`scripts/channel-index.py`); a timeout fails the job, and a rerun continues
+  from the artifacts without building or uploading. Cleanup then deletes the
+  superseded builds, and the window in which the index still lists them is
+  harmless: the solver takes the newest build, which is already listed. Delaying
+  the cleanup instead would let a concurrent build resolve and use the
+  superseded builds silently.
 - Every recipe currently produces at most one variant per subdirectory, and the
   planner rebuilds whole recipes, so the uploaded filename identifies the
   current variant. If variant matrices are introduced, compute the keep set per

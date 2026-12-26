@@ -396,8 +396,11 @@ skips pass the final gate; failures, cancellations and unexpected skips do not.
 
 Pull requests validate without publishing. Main pushes retain prefix.dev OIDC
 trusted publishing after every required build and test succeeds. The workflow
-remains independent of repository checks and does not use PREFIX_API_KEY. After
-a successful publish, a cleanup job deletes superseded builds of the same
+remains independent of repository checks and does not use PREFIX_API_KEY. A
+publish leaves out archives already published with the same payload, uploads
+only what the channel storage lacks and succeeds only once the channel index
+lists every uploaded archive; a rerun of a timed-out publish uploads nothing.
+After a successful publish, a cleanup job deletes superseded builds of the same
 version. The channel does not support lockfiles or exact build pins on a
 superseded build; re-resolve against the channel. Planning and stage outcomes
 appear in job summaries. Artifacts are retained for three days, the selfhost and
