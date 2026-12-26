@@ -51,22 +51,35 @@ upload_plan="$ROOT/.build-output/upload-plan.txt"
 bash "$graph" fingerprints upload-plan \
   --tables "${DEVKIT_FINGERPRINTS:-$ROOT/.build-output/level-inputs/fingerprints.json}" \
   --output "$upload_plan" "${archives[@]}"
-mapfile -t archives < <(sed '/^$/d' "$upload_plan")
-if ((${#archives[@]} == 0)); then
-  printf 'Every archive is already published with the same payload; upload skipped.\n'
-  exit 0
-fi
+mapfile -t candidates < <(sed '/^$/d' "$upload_plan")
 
-printf 'Uploading %d package archive(s) to prefix.dev/%s:\n' \
-  "${#archives[@]}" "$PREFIX_CHANNEL"
-for archive in "${archives[@]}"; do
+# Upload only what the channel storage lacks. A rerun of a publish that timed
+# out waiting for the index then uploads nothing, and a publish that failed
+# halfway resumes where it stopped.
+missing_archives="$ROOT/.build-output/missing-archives.txt"
+python3 "$ROOT/scripts/channel-index.py" missing \
+  --channel "https://prefix.dev/$PREFIX_CHANNEL" \
+  --manifest "$ROOT/.build-output/published-manifest.json" >"$missing_archives"
+mapfile -t missing_files <"$missing_archives"
+declare -A missing=()
+for filename in ${missing_files[@]+"${missing_files[@]}"}; do missing["$filename"]=1; done
+uploads=()
+for archive in ${candidates[@]+"${candidates[@]}"}; do
+  [[ -n "${missing[${archive##*/}]:-}" ]] && uploads+=("$archive")
+done
+
+published=$(( ${#archives[@]} - ${#candidates[@]} ))
+stored=$(( ${#candidates[@]} - ${#uploads[@]} ))
+printf 'Uploading %d of %d package archive(s) to prefix.dev/%s; %d already published with the same payload, %d already in storage:\n' \
+  "${#uploads[@]}" "${#archives[@]}" "$PREFIX_CHANNEL" "$published" "$stored"
+for archive in "${uploads[@]}"; do
   printf '  - %s\n' "${archive#"$ROOT"/}"
 done
 
 append_summary '## Published packages'
 append_summary ''
 append_summary "- Channel: \`${PREFIX_CHANNEL}\`"
-append_summary "- Uploaded archives: ${#archives[@]}"
+append_summary "- Uploaded archives: ${#uploads[@]} of ${#archives[@]} (${published} already published with the same payload, ${stored} already in storage)"
 append_summary ''
 append_summary '| Archive | Platform |'
 append_summary '| ------- | -------- |'
@@ -80,6 +93,15 @@ for archive in "${archives[@]}"; do
   append_summary "| \`${archive##*/}\` | \`${platform}\` |"
 done
 
-rattler-build upload prefix \
-  --channel "$PREFIX_CHANNEL" \
-  "${archives[@]}"
+if ((${#uploads[@]})); then
+  rattler-build upload prefix \
+    --channel "$PREFIX_CHANNEL" \
+    "${uploads[@]}"
+fi
+
+# The storage has every archive now; the channel's repodata follows
+# asynchronously. Succeed only once the index lists them all, so that a later
+# plan and build sees this publish and never the superseded builds.
+python3 "$ROOT/scripts/channel-index.py" wait \
+  --channel "https://prefix.dev/$PREFIX_CHANNEL" \
+  --manifest "$ROOT/.build-output/published-manifest.json"
