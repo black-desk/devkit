@@ -22,6 +22,10 @@ from dependency_graph.plan import (
 from dependency_graph.rattler import RenderError, _requirements, build_graph
 
 
+def actions(report):
+    return {item["package"]: item["action"] for item in report["selected"]}
+
+
 def output(name, recipe=None, **kwargs):
     return RenderedOutput(
         name=name,
@@ -40,7 +44,10 @@ class PlanTests(unittest.TestCase):
             build_graph(old), build_graph(new), set(changed), False, []
         )
 
-    def test_unchanged_consumer_needs_bump_even_with_removed_edge(self):
+    def test_unchanged_consumer_with_removed_edge_is_retested_not_built(self):
+        # The old edge still selects b, but a is no longer in its build or
+        # test environment, so nothing about b can change: only its published
+        # archive is tested again.
         a = output("a")
         b = output("b", requirements={"host": ["a >=1"]})
         report = self.plan(
@@ -51,8 +58,56 @@ class PlanTests(unittest.TestCase):
             ],
             ["recipes/a"],
         )
-        self.assertFalse(report["valid"])
+        self.assertTrue(report["valid"])
         self.assertEqual({i["package"] for i in report["selected"]}, {"a", "b"})
+        self.assertEqual(actions(report), {"a": "publish", "b": "retest"})
+        self.assertEqual(report["ordinary_recipes"], ["a"])
+        self.assertEqual(report["retest_recipes"], ["b"])
+        self.assertEqual(report["ordinary_levels"], [["a"]])
+
+    def test_actions_follow_build_and_test_environments(self):
+        lib = output("lib")
+        tool = output("tool", requirements={"host": ["lib >=1"]})
+        # test reaches lib only through the test environment
+        tester = output("tester", requirements={"test": ["lib >=1"]})
+        runner = output("runner", requirements={"run": ["lib >=1"]})
+        # a build dependency's run dependency is in the build environment
+        deep = output("deep", requirements={"host": ["mid >=1"]})
+        mid = output("mid", requirements={"run": ["lib >=1"]})
+        # a pure run dependency's own run dependency is not
+        shallow = output("shallow", requirements={"run": ["mid >=1"]})
+        graph = build_graph([lib, tool, tester, runner, deep, mid, shallow])
+        report = calculate_plan(graph, graph, {"recipes/lib"}, False, [])
+        # lib's recipe changed without a bump: it is rebuilt and compared.
+        self.assertEqual(
+            actions(report),
+            {
+                "lib": "verify",
+                "tool": "verify",
+                "mid": "retest",
+                "deep": "verify",
+                "tester": "retest",
+                "runner": "retest",
+                "shallow": "retest",
+            },
+        )
+        self.assertEqual(report["ordinary_recipes"], ["lib", "tool", "deep"])
+        self.assertEqual(
+            sorted(report["retest_recipes"]), ["mid", "runner", "shallow", "tester"]
+        )
+
+    def test_global_change_verifies_every_unchanged_output(self):
+        a = output("a")
+        b = replace(
+            output("b", requirements={"host": ["a"]}),
+            build_number=3,
+            build_string="h1234567_3",
+        )
+        graph = build_graph([a, b])
+        report = calculate_plan(graph, graph, set(), True, [])
+        self.assertTrue(report["valid"])
+        self.assertEqual(actions(report), {"a": "verify", "b": "verify"})
+        self.assertEqual(report["ordinary_recipes"], ["a", "b"])
 
     def test_new_provider_and_consumer_and_version_change(self):
         a = output("a")
@@ -64,21 +119,33 @@ class PlanTests(unittest.TestCase):
             self.plan([a], [replace(a, version="2")], ["recipes/a"])["valid"]
         )
 
-    def test_number_must_increase_and_change_filename(self):
+    def test_revision_rules(self):
         a = replace(output("a"), build_number=2, build_string="h1234567_2")
-        for number, string in [
-            (1, "h1234567_1"),
-            (2, "h7654321_2"),
-            (3, "h1234567_2"),
+        for number, string, valid in [
+            (1, "h1234567_1", False),  # the number never decreases
+            (2, "h7654321_2", False),  # the string changes only with the number
+            (3, "h1234567_2", False),  # the string changes with the number
+            (2, "h1234567_2", True),  # the same identity: verified, not published
+            (3, "h7654321_3", True),  # a bump claims a change
+            (5, "h7654321_5", True),  # any larger number
         ]:
             with self.subTest(number=number, string=string):
-                self.assertFalse(
+                self.assertEqual(
                     self.plan(
                         [a],
                         [replace(a, build_number=number, build_string=string)],
                         ["recipes/a"],
-                    )["valid"]
+                    )["valid"],
+                    valid,
                 )
+        # A new version starts at build number 0.
+        bumped = replace(a, version="2", build_number=0, build_string="h1234567_0")
+        self.assertTrue(self.plan([a], [bumped], ["recipes/a"])["valid"])
+        self.assertEqual(
+            actions(self.plan([a], [bumped], ["recipes/a"])), {"a": "publish"}
+        )
+        late = replace(a, version="2", build_number=5, build_string="h1234567_5")
+        self.assertFalse(self.plan([a], [late], ["recipes/a"])["valid"])
 
     def test_sibling_outputs_are_atomic_and_both_checked(self):
         a = output("a", "recipes/pair")
@@ -87,7 +154,18 @@ class PlanTests(unittest.TestCase):
         report = self.plan([], [a, b, z], ["recipes/pair", "recipes/z"])
         self.assertEqual([i["package"] for i in report["selected"]], ["z", "a", "b"])
         report = self.plan([a, b, z], [a, b, replace(z, version="2")], ["recipes/z"])
-        self.assertEqual(len([i for i in report["selected"] if i["error"]]), 2)
+        # The new version starts at 0; the siblings keep their numbers and
+        # are rebuilt to be compared, since z is in b's build environment.
+        self.assertTrue(report["valid"])
+        self.assertEqual(
+            actions(report), {"z": "publish", "b": "verify", "a": "retest"}
+        )
+        report = self.plan(
+            [a, b, z],
+            [a, b, replace(z, version="2", build_number=1, build_string="h1234567_1")],
+            ["recipes/z"],
+        )
+        self.assertFalse(report["valid"])
 
     def test_recipe_level_cycle_rejected(self):
         a = output("a", "recipes/pair")
@@ -383,21 +461,31 @@ class PlanTests(unittest.TestCase):
             (root / "recipes/tool/README.md").write_text("Usage\n")
             self.assertEqual(repository_plan(options, base)["selected"], [])
             (root / "recipes/lib/helper.sh").write_text("echo changed\n")
+            # A changed recipe without a bump is rebuilt and compared; the
+            # plan is valid and CI verifies the claim that nothing changed.
             report = repository_plan(options, base)
-            self.assertFalse(report["valid"])
+            self.assertTrue(report["valid"])
             self.assertEqual(len(report["selected"]), 2)
+            self.assertEqual(
+                {i["package"]: i["action"] for i in report["selected"]},
+                {"devkit-plan-lib": "verify", "devkit-plan-tool": "verify"},
+            )
             from dependency_graph.cli import main
 
             stdout, stderr = io.StringIO(), io.StringIO()
             with redirect_stdout(stdout), redirect_stderr(stderr):
                 status = main(["plan", "--root", directory, "--check", "--json", base])
-            self.assertEqual(status, 1)
-            self.assertFalse(json.loads(stdout.getvalue())["valid"])
-            self.assertIn("requires a larger build number", stderr.getvalue())
+            self.assertEqual(status, 0)
+            self.assertTrue(json.loads(stdout.getvalue())["valid"])
             for name in ["lib", "tool"]:
                 path = root / "recipes" / name / "recipe.yaml"
                 path.write_text(path.read_text().replace("number: 0", "number: 1"))
-            self.assertTrue(repository_plan(options, base)["valid"])
+            report = repository_plan(options, base)
+            self.assertTrue(report["valid"])
+            self.assertEqual(
+                {i["package"]: i["action"] for i in report["selected"]},
+                {"devkit-plan-lib": "publish", "devkit-plan-tool": "publish"},
+            )
 
     def test_ordinary_levels_follow_selected_dependencies(self):
         a = output("a")
@@ -412,7 +500,11 @@ class PlanTests(unittest.TestCase):
         )
         # Bootstrap outputs are channels, not levels; every dependency kind
         # orders the level, and unrelated recipes share a level.
-        self.assertEqual(report["ordinary_levels"], [["a", "d", "f"], ["b"], ["c"]])
+        # c reaches the change only through b's run requirement, so its
+        # published archive is tested again instead of being rebuilt.
+        self.assertEqual(report["ordinary_levels"], [["a", "d", "f"], ["b"]])
+        self.assertEqual(report["retest_recipes"], ["c"])
+        self.assertEqual(actions(report)["c"], "retest")
         with self.assertRaisesRegex(RenderError, "cycle"):
             ordinary_levels(
                 build_graph([a, replace(b, requirements={"host": ["a", "c"]}), c]),
@@ -451,7 +543,8 @@ class PlanTests(unittest.TestCase):
         graph = build_graph([a, b])
         report = calculate_plan(graph, graph, set(), True, [])
         self.assertEqual(len(report["selected"]), 2)
-        self.assertFalse(report["valid"])
+        self.assertTrue(report["valid"])
+        self.assertEqual(report["ordinary_recipes"], ["a", "b"])
 
     def test_bootstrap_selected_through_consumer_expands_generation(self):
         a = output("a")

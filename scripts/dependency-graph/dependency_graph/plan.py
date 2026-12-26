@@ -82,14 +82,81 @@ def classify_changes(root: str, paths: list[str]) -> tuple[set[str], bool]:
 
 
 def revision_error(old: Any, new: Any) -> str | None:
+    """Reject the revisions the identity rules forbid.
+
+    A build number is the author's claim that the output changed, verified by
+    CI, not a duty owed by every selected output: the same number is valid.
+    """
     if old is None:
         return None
-    if old.version == new.version:
-        if new.build_number <= old.build_number:
-            return "same version requires a larger build number"
-        if old.build_string == new.build_string:
-            return "build string must change with the build number"
+    if old.version != new.version:
+        if new.build_number != 0:
+            return "a new version starts at build number 0"
+        return None
+    if new.build_number < old.build_number:
+        return "the build number of a version never decreases"
+    if old.build_string != new.build_string:
+        if new.build_number == old.build_number:
+            return "the build string changes only with the build number"
+        return None
+    if new.build_number > old.build_number:
+        return "build string must change with the build number"
     return None
+
+
+# What a build or a test installs, by the kind of the edge that names it. The
+# first hop follows the consumer's own requirement; the later hops follow the
+# run requirements of what the first hop installed. Build dependencies of a
+# build dependency are not installed, and neither are test requirements.
+BUILD_ENV_FIRST = ("build", "host")
+TEST_ENV_FIRST = ("run", "test")
+RUN_CLOSURE = ("run", "run_exports")
+
+
+def environment_members(
+    graph: DependencyGraph, consumer: str, first: tuple[str, ...]
+) -> set[str]:
+    """The outputs installed into a consumer's build or test environment."""
+    direct = {
+        edge.provider
+        for edge in graph.edges
+        if edge.consumer == consumer and edge.kind in first
+    }
+    members = set(direct)
+    frontier = list(direct)
+    while frontier:
+        member = frontier.pop()
+        for edge in graph.edges:
+            if edge.consumer == member and edge.kind in RUN_CLOSURE:
+                if edge.provider not in members:
+                    members.add(edge.provider)
+                    frontier.append(edge.provider)
+    return members
+
+
+def classify_action(
+    graph: DependencyGraph,
+    name: str,
+    changed_roots: set[str],
+    identity_changed: bool,
+    global_change: bool = False,
+) -> str:
+    """publish, verify or retest: what CI does with a selected output.
+
+    An output whose identity changed is built, tested and published. One whose
+    identity stayed but whose build environment holds a changed output is
+    rebuilt and must equal the published archive. One that a change reaches
+    only through its test environment is not rebuilt; the published archive is
+    tested again. The decision to skip a rebuild altogether needs the
+    fingerprints of phase 4 and is taken when a level starts.
+    """
+    if identity_changed:
+        return "publish"
+    if global_change or name in changed_roots:
+        return "verify"
+    if changed_roots & environment_members(graph, name, BUILD_ENV_FIRST):
+        return "verify"
+    return "retest"
 
 
 def ordinary_levels(
@@ -197,11 +264,24 @@ def calculate_plan(
         new = current.nodes[name].output
         old = before.nodes[name].output if name in before.nodes else None
         error = revision_error(old, new)
+        identity_changed = (
+            old is None
+            or old.version != new.version
+            or old.build_number != new.build_number
+        )
+        # Bootstrap outputs are rebuilt as one generation by the staged
+        # bootstrap; the classification below is for the ordinary levels.
+        action = (
+            "publish"
+            if new.bootstrap
+            else classify_action(current, name, roots, identity_changed, full)
+        )
         items.append(
             {
                 "package": name,
                 "recipe": new.recipe,
                 "bootstrap": new.bootstrap,
+                "action": action,
                 "reasons": reasons.get(name, []),
                 "version": new.version,
                 "build_number": new.build_number,
@@ -211,6 +291,23 @@ def calculate_plan(
                 "error": error,
             }
         )
+    build_recipes = list(
+        dict.fromkeys(
+            item["recipe"].removeprefix("recipes/")
+            for item in items
+            if not item["bootstrap"] and item["action"] in ("publish", "verify")
+        )
+    )
+    retest_recipes = [
+        recipe
+        for recipe in dict.fromkeys(
+            item["recipe"].removeprefix("recipes/")
+            for item in items
+            if not item["bootstrap"]
+        )
+        if recipe not in build_recipes
+    ]
+    build_paths = {f"recipes/{recipe}" for recipe in build_recipes}
     return {
         "schema": "devkit-affected-build-plan-v2",
         "retired": sorted(removed),
@@ -218,7 +315,19 @@ def calculate_plan(
         "global_change": full,
         "changed_recipes": sorted(changed),
         "selected": items,
-        "ordinary_levels": ordinary_levels(current, selected, bootstrap),
+        # ordinary_recipes are built in the levels; retest_recipes only have
+        # their published archives tested again.
+        "ordinary_recipes": build_recipes,
+        "retest_recipes": retest_recipes,
+        "ordinary_levels": ordinary_levels(
+            current,
+            {
+                name
+                for name, node in current.nodes.items()
+                if name in selected and node.output.recipe in build_paths
+            },
+            bootstrap,
+        ),
         "valid": all(item["error"] is None for item in items),
     }
 

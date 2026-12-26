@@ -1141,6 +1141,8 @@ else:
                 'ordinary_levels=[["first"],["second"]]',
                 "ordinary_level_count=2",
                 'ordinary_recipes=["first","second"]',
+                "retest_recipes=[]",
+                'test_recipes=["first","second"]',
             ],
         )
 
@@ -1156,6 +1158,8 @@ else:
                 "ordinary_levels=[]",
                 "ordinary_level_count=0",
                 "ordinary_recipes=[]",
+                "retest_recipes=[]",
+                "test_recipes=[]",
             ],
         )
 
