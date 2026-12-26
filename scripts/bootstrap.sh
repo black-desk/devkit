@@ -137,11 +137,15 @@ read_bootstrap_order() {
 }
 
 build() {
-  local recipe="$1" variant="$2" output="$3"
-  shift 3
+  local recipe="$1" variant="$2" output="$3" channel="$4"
+  shift 4
   local -a variant_args=()
   [[ -z "$variant" ]] || variant_args=(--variant-config "$ROOT/variants/$variant.yaml")
-  DEVKIT_RUN_TESTS="$RUN_UPSTREAM_TESTS" bash "$ROOT/scripts/build-package.sh" \
+  # Sidecars of this stage and of the input channel hold the payload hashes of
+  # the dependencies; the published manifest is added by the environment when
+  # the Plan job fetched it.
+  DEVKIT_FINGERPRINT_TABLES="${DEVKIT_FINGERPRINTS:-} $ROOT/channels/$channel ${input_channel_dir:-}" \
+    DEVKIT_RUN_TESTS="$RUN_UPSTREAM_TESTS" bash "$ROOT/scripts/build-package.sh" \
     --recipe "$recipe" --output-dir "$BUILD_ROOT/$output" "${variant_args[@]}" -- "$@"
 }
 
@@ -152,6 +156,10 @@ publish() {
   for subdir in linux-64 noarch; do
     compgen -G "$BUILD_ROOT/$output/$subdir/*.conda" >/dev/null || continue
     cp "$BUILD_ROOT/$output/$subdir/"*.conda "$ROOT/channels/$channel/$subdir/" || return
+    # The sidecars travel beside the archives: a later recipe's fingerprint
+    # looks its dependencies up in them.
+    compgen -G "$BUILD_ROOT/$output/$subdir/*.fingerprint.json" >/dev/null || continue
+    cp "$BUILD_ROOT/$output/$subdir/"*.fingerprint.json "$ROOT/channels/$channel/$subdir/"
   done
   rattler-index fs "$ROOT/channels/$channel" --target-platform linux-64 >/dev/null &&
     rattler-index fs "$ROOT/channels/$channel" --target-platform noarch >/dev/null
@@ -241,10 +249,14 @@ stage_state() {
 
 build_and_publish() {
   local recipe="$1" variant="$2" output="$3" channel="$4" stage_variant="$5" input_channel="$6"
+  local input_channel_dir=""
   if [[ "$stage_variant" == dirty ]]; then
-    build "$recipe" "$variant" "$output" --channel "$ROOT/channels/dirty" --channel "$ROOT/channels/seed"
+    build "$recipe" "$variant" "$output" dirty \
+      --channel "$ROOT/channels/dirty" --channel "$ROOT/channels/seed"
   else
-    build "$recipe" "$variant" "$output" --channel "$ROOT/channels/$input_channel"
+    input_channel_dir="$ROOT/channels/$input_channel"
+    build "$recipe" "$variant" "$output" "$channel" \
+      --channel "$input_channel_dir"
   fi &&
     publish "$output" "$channel"
 }

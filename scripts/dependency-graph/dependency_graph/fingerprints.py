@@ -255,12 +255,20 @@ def fingerprint(
     }
 
 
+def output_render(live: list[dict], name: str) -> dict:
+    """The render of one output of a recipe that may have several."""
+    for output in live:
+        if output["recipe"]["package"]["name"] == name:
+            return output
+    raise ValueError(f"the recipe renders no output named {name}")
+
+
 def sidecar_for(
-    archive: Path, render: dict, recipe_dir: Path, tables: list[dict], root: Path = ROOT
+    archive: Path, live: list[dict], recipe_dir: Path, tables: list[dict], root: Path = ROOT
 ) -> dict:
     """Everything the manifest records about one built archive."""
     info = archive_info(archive)
-    computed = fingerprint(render, recipe_dir, tables, root)
+    computed = fingerprint(output_render(live, info["name"]), recipe_dir, tables, root)
     if computed["fingerprint"] is None:
         raise ValueError(
             f"cannot fingerprint {archive.name}: no payload hash for {computed['unknown']}"
@@ -346,10 +354,7 @@ def render(
         raise RuntimeError(
             f"failed to render {recipe} (exit {result.returncode}):\n{result.stderr[-2000:]}"
         )
-    outputs = json.loads(result.stdout)
-    if len(outputs) != 1:
-        raise ValueError(f"{recipe} renders {len(outputs)} outputs, expected one")
-    return outputs[0]
+    return json.loads(result.stdout)
 
 
 def fetch(url: str, destination: Path) -> Path:
@@ -384,11 +389,27 @@ def newest_published(channel: str, subdir: str, name: str, version: str):
     return best
 
 
-def fetch_published(
-    channel: str, subdir: str, name: str, version: str, destination: Path
+def newest_published_build(
+    channel: str, subdir: str, name: str, version: str, number: int | None = None
 ):
-    """Download the newest published build of a version, if there is one."""
+    """The newest published build of a version, or the one with a given build
+    number when the caller names it."""
     best = newest_published(channel, subdir, name, version)
+    if best is None or (number is not None and best["build_number"] != number):
+        return None
+    return best
+
+
+def fetch_published(
+    channel: str,
+    subdir: str,
+    name: str,
+    version: str,
+    destination: Path,
+    number: int | None = None,
+):
+    """Download the newest published build of a version, or a given build."""
+    best = newest_published_build(channel, subdir, name, version, number)
     if best is None:
         return None
     return fetch(f"{channel.rstrip('/')}/{subdir}/{best['filename']}", destination)
@@ -398,57 +419,62 @@ def sidecar_path(archive: Path) -> Path:
     return archive.with_name(archive.name + SIDECAR_SUFFIX)
 
 
+def _untake(taken: list[str], reason: str) -> dict:
+    for path in taken:
+        Path(path).unlink(missing_ok=True)
+        sidecar_path(Path(path)).unlink(missing_ok=True)
+    return {"decision": "build", "reason": reason}
+
+
 def decide(
-    live: dict,
+    live: list[dict],
     recipe_dir: Path,
     tables: list[dict],
-    name: str,
-    version: str,
-    number: int,
     published_channel: str,
     destination: Path,
     cache_dir: Path | None = None,
     root: Path = ROOT,
 ) -> dict:
-    """skip: the published archive of this identity has the planned inputs and
-    is placed in the destination. build: with the reason it cannot be taken."""
-    computed = fingerprint(live, recipe_dir, tables, root)
-    if computed["fingerprint"] is None:
-        return {
-            "decision": "build",
-            "reason": f"no payload hash for {computed['unknown']}",
-        }
-    entry = published_entry(tables, name, version, number)
-    if entry is None:
-        return {"decision": "build", "reason": "no published build of this identity"}
-    if entry["fingerprint"] != computed["fingerprint"]:
-        return {
-            "decision": "build",
-            "reason": "inputs changed",
-            "planned": computed["fingerprint"],
-            "published": entry["fingerprint"],
-        }
-    archive = destination / entry["subdir"] / entry["filename"]
-    if cache_dir is not None:
-        cached = cache_dir / entry["subdir"] / entry["filename"]
-        if cached.is_file():
-            archive.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(cached, archive)
-    if not archive.is_file():
-        fetched = fetch_published(
-            published_channel, entry["subdir"], name, version, archive
-        )
-        if fetched is None:
-            return {"decision": "build", "reason": "published archive not found"}
-    if sha256_file(archive) != entry["sha256"]:
-        archive.unlink()
-        return {"decision": "build", "reason": "taken archive does not match"}
-    write_sidecar(archive, entry)
-    return {
-        "decision": "skip",
-        "archive": str(archive),
-        "fingerprint": computed["fingerprint"],
-    }
+    """skip: every output of the recipe has a published archive with the
+    planned inputs, and the archives are placed in the destination. build:
+    with the reason they cannot be taken. `live` is the recipe's render, which
+    lists one entry per output."""
+    taken = []
+    for output in live:
+        package = output["recipe"]["package"]["name"]
+        version = output["recipe"]["package"]["version"]
+        number = output["recipe"]["build"]["number"]
+        computed = fingerprint(output, recipe_dir, tables, root)
+        if computed["fingerprint"] is None:
+            return _untake(taken, f"no payload hash for {computed['unknown']}")
+        entry = published_entry(tables, package, version, number)
+        if entry is None:
+            return _untake(taken, f"no published build of {package} {number}")
+        if entry["fingerprint"] != computed["fingerprint"]:
+            return _untake(taken, f"inputs of {package} {number} changed")
+        archive = destination / entry["subdir"] / entry["filename"]
+        if cache_dir is not None:
+            cached = cache_dir / entry["subdir"] / entry["filename"]
+            if cached.is_file():
+                archive.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(cached, archive)
+        if not archive.is_file():
+            fetched = fetch_published(
+                published_channel,
+                entry["subdir"],
+                package,
+                version,
+                archive,
+                number,
+            )
+            if fetched is None:
+                return _untake(taken, f"published archive of {package} {number} not found")
+        if sha256_file(archive) != entry["sha256"]:
+            archive.unlink()
+            return _untake(taken, f"archive of {package} {number} does not match")
+        write_sidecar(archive, entry)
+        taken.append(str(archive))
+    return {"decision": "skip", "archives": taken}
 
 
 def main() -> int:
@@ -463,8 +489,15 @@ def main() -> int:
     p.add_argument("second", type=Path)
 
     p = sub.add_parser(
-        "sidecar", help="fingerprint a built archive from a fresh render"
+        "fetch-published", help="download the newest published build of a version"
     )
+    p.add_argument("--channel", required=True)
+    p.add_argument("--name", required=True)
+    p.add_argument("--version", required=True)
+    p.add_argument("--number", type=int, help="a given build instead of the newest")
+    p.add_argument("--destination", type=Path, required=True)
+
+    p = sub.add_parser("sidecar", help="fingerprint a built archive from a fresh render")
     p.add_argument("--archive", type=Path, required=True)
     p.add_argument("--recipe-dir", type=Path, required=True)
     p.add_argument("--variant-config", type=Path)
@@ -472,12 +505,9 @@ def main() -> int:
     p.add_argument("--tables", nargs="*", default=[], help="manifests or sidecars")
 
     p = sub.add_parser(
-        "decide", help="whether a planned build can take an existing archive instead"
+        "decide", help="whether a planned build can take existing archives instead"
     )
     p.add_argument("--recipe-dir", type=Path, required=True)
-    p.add_argument("--name", required=True)
-    p.add_argument("--version", required=True)
-    p.add_argument("--number", type=int, required=True)
     p.add_argument("--variant-config", type=Path)
     p.add_argument("--channel", action="append", default=[])
     p.add_argument("--published-channel", required=True)
@@ -497,12 +527,25 @@ def main() -> int:
         print("error: rattler-build not found", file=sys.stderr)
         return 2
 
+    if args.action == "fetch-published":
+        for subdir in ("linux-64", "noarch"):
+            archive = fetch_published(
+                args.channel,
+                subdir,
+                args.name,
+                args.version,
+                args.destination / subdir / "published.conda",
+                args.number,
+            )
+            if archive is not None:
+                print(archive)
+                return 0
+        return 1
     if args.action == "payload":
         print(payload_hash(args.archive))
     elif args.action == "compare":
-        report = compare(args.first, args.second)
-        print(json.dumps(report, indent=2))
-        return 0 if report["equal"] else 1
+        # The verdict is in the report; the caller decides what it means.
+        print(json.dumps(compare(args.first, args.second), indent=2))
     elif args.action == "sidecar":
         recipe_dir = args.recipe_dir.resolve()
         live = render(
@@ -521,9 +564,6 @@ def main() -> int:
             live,
             recipe_dir,
             tables_from(*sources),
-            args.name,
-            args.version,
-            args.number,
             args.published_channel,
             args.destination,
             args.cache_dir,

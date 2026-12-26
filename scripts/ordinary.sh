@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Ordinary packages: dependency-level builds, channel assembly, package tests.
+# Build the ordinary recipes the plan selected, in dependency levels, then
+# seal the channel and test the installed packages.
 #
-#   ordinary.sh level N      build the recipes of plan level N into channels/ordinary
-#   ordinary.sh seal         index, complete the manifest and seal the channel
-#   ordinary.sh test R...    run the installed-package tests of recipes R
-#
-# CI runs one level per job; the levels are chained so that a level resolves
-# against the archives of the levels before it. Package tests run after the
-# channel is sealed, one recipe per job, against the complete channel.
-# build-ordinary.sh runs the same steps serially for a local build.
+# A level takes an archive instead of building it when the planned inputs
+# match a published archive (scripts/dependency-graph/dependency_graph/
+# fingerprints.py). What it builds is compared with the published archive:
+# a bumped package must differ, an unbumped one must be equal. An unbumped
+# package that differs stays in the channel for this run, so that its
+# consumers can be verified too, and fails the level at its end.
 
 ROOT="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 DEVKIT_CHANNEL="${DEVKIT_CHANNEL:-https://prefix.dev/black-desk}"
 PLAN_FILE="${PLAN_FILE:-$ROOT/.build-output/affected-plan.json}"
+# The published manifest, the sidecars of an earlier run of this branch and
+# the place comparison downloads go; all optional.
+DEVKIT_FINGERPRINTS="${DEVKIT_FINGERPRINTS:-}"
+DEVKIT_ORDINARY_CACHE="${DEVKIT_ORDINARY_CACHE:-}"
 CHANNEL="$ROOT/channels/ordinary"
 MANIFEST="$CHANNEL/stage-packages.txt"
-# Recipe-to-archive mapping; the archive name carries a hash that the plan
-# does not know. It is a test input only and is not part of the sealed state.
+TAKEN="$CHANNEL/taken-packages.txt"
+FAILURES="$CHANNEL/verify-failures.txt"
 PACKAGE_MAP="$CHANNEL/recipe-packages.txt"
-
+PUBLISHED="$ROOT/.build-output/published"
+GRAPH="$ROOT/scripts/dependency-graph/graph"
 usage() {
   echo 'usage: ordinary.sh level N | seal | test RECIPE...' >&2
   [[ $# == 0 ]] || echo "error: $1" >&2
@@ -33,7 +37,7 @@ shift
 
 python3 "$ROOT/scripts/channel-artifact.py" validate-plan --plan "$PLAN_FILE"
 BOOTSTRAP_REQUIRED="$(jq -r '.bootstrap_required' "$PLAN_FILE")"
-if [[ "$(jq '.ordinary_recipes | length' "$PLAN_FILE")" == 0 ]]; then
+if [[ "$(jq '(.ordinary_recipes + .retest_recipes) | length' "$PLAN_FILE")" == 0 ]]; then
   echo 'No ordinary recipes selected.' >&2
   exit 1
 fi
@@ -56,7 +60,37 @@ verify_selfhost() {
       --channel "$ROOT/channels/result-rebuild" --stage selfhost
 }
 
-# Move a recipe's archives from its output directory into the channel.
+# The plan's outputs of one recipe: name, version, build number and action.
+plan_items() {
+  # A plan from before the classification existed publishes all it selects.
+  jq -c --arg recipe "recipes/$1" \
+    '[.selected[] | select(.recipe == $recipe) |
+      {name: .package, version, number: .build_number,
+       action: (.action // "publish")}]' "$PLAN_FILE"
+}
+
+fingerprint_tables() {
+  local -a tables=()
+  [[ -z "$DEVKIT_FINGERPRINTS" ]] || tables+=("$DEVKIT_FINGERPRINTS")
+  tables+=("$CHANNEL")
+  [[ "$BOOTSTRAP_REQUIRED" != true ]] || tables+=("$ROOT/channels/result-rebuild")
+  [[ -z "$DEVKIT_ORDINARY_CACHE" ]] || tables+=("$DEVKIT_ORDINARY_CACHE")
+  ((${#tables[@]})) || return 0
+  printf -- '--tables\n%s\n' "${tables[@]}"
+}
+
+# Place an archive in the channel: built ones are published, taken ones are
+# already published and only need to be there for consumers and tests.
+record_archive() {
+  local recipe="$1" subdir="$2" archive="$3" kind="$4"
+  printf '%s\t%s/%s\n' "$recipe" "$subdir" "${archive##*/}" >>"$PACKAGE_MAP"
+  if [[ "$kind" == built ]]; then
+    printf '%s/%s\n' "$subdir" "${archive##*/}" >>"$MANIFEST"
+  else
+    printf '%s/%s\n' "$subdir" "${archive##*/}" >>"$TAKEN"
+  fi
+}
+
 publish_recipe() {
   local recipe="$1"
   local output_dir="$ROOT/output/$recipe"
@@ -65,8 +99,8 @@ publish_recipe() {
     [[ -d "$output_dir/$subdir" ]] || continue
     while IFS= read -r -d '' archive; do
       cp "$archive" "$CHANNEL/$subdir/"
-      printf '%s/%s\n' "$subdir" "${archive##*/}" >>"$MANIFEST"
-      printf '%s\t%s/%s\n' "$recipe" "$subdir" "${archive##*/}" >>"$PACKAGE_MAP"
+      [[ ! -f "$archive.fingerprint.json" ]] || cp "$archive.fingerprint.json" "$CHANNEL/$subdir/"
+      record_archive "$recipe" "$subdir" "$CHANNEL/$subdir/${archive##*/}" built
       archive_count=$((archive_count + 1))
     done < <(
       find "$output_dir/$subdir" -maxdepth 1 -type f \
@@ -79,13 +113,82 @@ publish_recipe() {
   }
 }
 
+# Download the newest published archive of a version into the channel, for a
+# recipe whose published archive is tested again instead of rebuilt. The plan
+# names the build; a missing one is an error, since the channel and the plan
+# disagree about what was published.
+take_published() {
+  local recipe="$1" item name version number subdir archive
+  while IFS= read -r item; do
+    name="$(jq -r .name <<<"$item")"
+    version="$(jq -r .version <<<"$item")"
+    number="$(jq -r .number <<<"$item")"
+    archive="$(bash "$GRAPH" fingerprints fetch-published \
+      --channel "$DEVKIT_CHANNEL" --name "$name" --version "$version" \
+      --number "$number" --destination "$PUBLISHED/$name-$version-$number")" || {
+      printf 'error: published archive of %s %s %s not found for recipes/%s\n' \
+        "$name" "$version" "$number" "$recipe" >&2
+      return 1
+    }
+    for subdir in linux-64 noarch; do
+      [[ "$(basename "$(dirname "$archive")")" == "$subdir" ]] || continue
+      cp "$archive" "$CHANNEL/$subdir/"
+      record_archive "$recipe" "$subdir" "$CHANNEL/$subdir/${archive##*/}" taken
+    done
+  done < <(plan_items "$recipe" | jq -c '.[]')
+}
+
+# Compare a built recipe with the newest published archive of its version. A
+# bump claims a change in the payload or in depends; an unbumped rebuild must
+# be equal. The first build of a version has nothing to compare with.
+compare_published() {
+  local recipe="$1" item name version number published_dir archive report
+  while IFS= read -r item; do
+    name="$(jq -r .name <<<"$item")"
+    version="$(jq -r .version <<<"$item")"
+    number="$(jq -r .number <<<"$item")"
+    archive="$(awk -F '\t' -v r="$recipe" '$1 == r {print $2}' "$PACKAGE_MAP" |
+      awk -F '/' -v n="$name" '$2 == n".conda" || $2 ~ "^"n"-" {print; exit}')"
+    [[ -n "$archive" ]] || continue
+    subdir="${archive%%/*}"
+    published_dir="$PUBLISHED/$name-$version"
+    if ! bash "$GRAPH" fingerprints fetch-published --channel "$DEVKIT_CHANNEL" \
+      --name "$name" --version "$version" --destination "$published_dir" >/dev/null; then
+      [[ "$(jq -r .action <<<"$item")" == publish ]] || {
+        printf 'recipes/%s\t%s %s %s is not published; cannot verify that it is unchanged\n' \
+          "$recipe" "$name" "$version" "$number" >>"$FAILURES"
+      }
+      continue
+    fi
+    report="$(bash "$GRAPH" fingerprints compare \
+      "$CHANNEL/$archive" "$published_dir"/*/published.conda)"
+    if [[ "$(jq -r .action <<<"$item")" == publish ]]; then
+      jq -e .equal <<<"$report" >/dev/null && {
+        printf 'recipes/%s\t%s %s %s is bumped but equal to the published archive\n' \
+          "$recipe" "$name" "$version" "$number" >>"$FAILURES"
+      }
+    elif jq -e .equal <<<"$report" >/dev/null; then
+      # Equal to the published archive: it is that archive, so it is not
+      # published again. It stays in the channel for its consumers.
+      printf '%s/%s\n' "$subdir" "${archive##*/}" >>"$TAKEN"
+      awk -v line="$subdir/${archive##*/}" '$0 != line' "$MANIFEST" >"$MANIFEST.tmp"
+      mv "$MANIFEST.tmp" "$MANIFEST"
+    else
+      printf 'recipes/%s\t%s %s %s changed without a bump: %s\n' \
+        "$recipe" "$name" "$version" "$number" \
+        "$(jq -c '[.differences[].path] | unique | .[0:5]' <<<"$report")" >>"$FAILURES"
+    fi
+  done < <(plan_items "$recipe" | jq -c '.[]')
+}
+
 build_level() {
-  local level="$1" count recipe
+  local level="$1" count recipe decision
   count="$(jq '.ordinary_levels | length' "$PLAN_FILE")"
   [[ "$level" =~ ^[0-9]+$ ]] && ((level < count)) ||
     { echo "error: no ordinary level $level (plan has $count)" >&2; exit 1; }
   verify_selfhost
   index_channel
+  touch "$MANIFEST" "$TAKEN" "$FAILURES"
   local -a channel_args=()
   while IFS= read -r channel; do
     channel_args+=(--channel "$channel")
@@ -93,38 +196,66 @@ build_level() {
   while IFS= read -r recipe; do
     local -a variant_args=()
     case "$recipe" in
-      devkit-finalize-elf | patchelf | sysroot | llvm-libgcc | libcxx | clang | make | perl | pkgconf | openssl | ninja | cmake | zlib | zstd | ncurses | libiconv | liblzma | icu | libxml2)
+      patchelf | devkit-finalize-elf | sysroot | llvm-libgcc | libcxx | clang | make | perl | pkgconf | openssl | ninja | cmake | zlib | zstd | ncurses | libiconv | liblzma | icu | libxml2)
         variant_args=(--variant-config "$ROOT/variants/result.yaml")
         ;;
     esac
-    printf 'Building recipes/%s (level %s)\n' "$recipe" "$level"
+    # The take-or-build decision needs the solve the build will do; the
+    # caches of this run and of earlier runs are among its tables.
+    decision="$(bash "$GRAPH" fingerprints decide \
+      --recipe-dir "$ROOT/recipes/$recipe" "${variant_args[@]}" "${channel_args[@]}" \
+      --published-channel "$DEVKIT_CHANNEL" --destination "$CHANNEL" \
+      ${DEVKIT_ORDINARY_CACHE:+--cache-dir "$DEVKIT_ORDINARY_CACHE"} \
+      $(fingerprint_tables) </dev/null)" || {
+      echo "error: cannot plan recipes/$recipe against the channel" >&2
+      exit 1
+    }
+    if [[ "$(jq -r .decision <<<"$decision")" == skip ]]; then
+      while IFS= read -r archive; do
+        record_archive "$recipe" "$(basename "$(dirname "$archive")")" "$archive" taken
+      done < <(jq -r '.archives[]' <<<"$decision")
+      printf 'Taking recipes/%s (level %s): inputs match the published archive\n' "$recipe" "$level"
+      index_channel
+      continue
+    fi
+    printf 'Building recipes/%s (level %s): %s\n' "$recipe" "$level" "$(jq -r .reason <<<"$decision")"
     bash "$ROOT/scripts/build-package.sh" --recipe "$recipe" \
       --output-dir "$ROOT/output/$recipe" "${variant_args[@]}" -- "${channel_args[@]}"
     publish_recipe "$recipe"
+    compare_published "$recipe"
     index_channel
   done < <(jq -r ".ordinary_levels[$level][]" "$PLAN_FILE")
+  if [[ -s "$FAILURES" ]]; then
+    cat "$FAILURES" >&2
+    echo "error: level $level built packages that fail verification; see $FAILURES" >&2
+    exit 1
+  fi
 }
 
 seal_channel() {
-  local archive
+  local recipe archive
   index_channel
-  # Levels append in build order; remove repeats without reordering.
+  touch "$MANIFEST" "$TAKEN"
   awk '!seen[$0]++' "$MANIFEST" >"$MANIFEST.tmp"
   mv "$MANIFEST.tmp" "$MANIFEST"
+  # Recipes a change reaches only through their tests are not rebuilt: the
+  # published archive the plan names is placed in the channel and tested.
+  while IFS= read -r recipe; do
+    take_published "$recipe"
+  done < <(jq -r '.retest_recipes[]' "$PLAN_FILE")
+  index_channel
   while IFS= read -r archive; do
     [[ -f "$CHANNEL/$archive" ]] || {
       echo "error: manifest archive missing from channel: $archive" >&2
       exit 1
     }
-  done <"$MANIFEST"
-  # Every selected recipe must have arrived from its level job.
-  local recipe
+  done < <(cat "$MANIFEST" "$TAKEN" 2>/dev/null)
   while IFS= read -r recipe; do
     grep -q "^${recipe}$(printf '\t')" "$PACKAGE_MAP" 2>/dev/null || {
       echo "error: no archive of recipes/$recipe reached the ordinary channel" >&2
       exit 1
     }
-  done < <(jq -r '.ordinary_recipes[]' "$PLAN_FILE")
+  done < <(jq -r '.ordinary_recipes[], .retest_recipes[]' "$PLAN_FILE")
   local -a input_args=()
   [[ "$BOOTSTRAP_REQUIRED" != true ]] || input_args=(--input selfhost "$ROOT/channels/result-rebuild")
   python3 "$ROOT/scripts/channel-artifact.py" seal --plan "$PLAN_FILE" \

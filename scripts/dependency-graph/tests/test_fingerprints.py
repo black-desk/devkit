@@ -245,7 +245,7 @@ class FingerprintsTests(unittest.TestCase):
         )
         sidecar = FP.sidecar_for(
             archive,
-            render(number=3, string="h1_3"),
+            [render(number=3, string="h1_3")],
             self.recipe_dir,
             [table(dep_entry())],
             self.root,
@@ -288,21 +288,16 @@ class FingerprintsTests(unittest.TestCase):
         channel = self.root / "channel"
         published = make_conda(channel, "pkg", "1.0", 0, "h1_0", {"bin/x": b"one"})
         index(channel, published)
-        entry = {
-            **FP.sidecar_for(
-                published, render(), self.recipe_dir, [table(dep_entry())], self.root
-            ),
-        }
+        entry = FP.sidecar_for(
+            published, [render()], self.recipe_dir, [table(dep_entry())], self.root
+        )
         manifest = self.root / "manifest.json"
         manifest.write_text(json.dumps(table(dep_entry(), entry)))
         destination = self.root / "destination"
         decision = FP.decide(
-            render(),
+            [render()],
             self.recipe_dir,
             FP.tables_from(manifest),
-            "pkg",
-            "1.0",
-            0,
             channel.as_uri(),
             destination,
             root=self.root,
@@ -314,31 +309,25 @@ class FingerprintsTests(unittest.TestCase):
         # A changed test file changes the inputs: rebuild and compare.
         (self.recipe_dir / "tests" / "smoke.sh").write_text("false\n")
         decision = FP.decide(
-            render(),
+            [render()],
             self.recipe_dir,
             FP.tables_from(manifest),
-            "pkg",
-            "1.0",
-            0,
             channel.as_uri(),
             self.root / "d2",
             root=self.root,
         )
         self.assertEqual(decision["decision"], "build")
-        self.assertEqual(decision["reason"], "inputs changed")
+        self.assertEqual(decision["reason"], "inputs of pkg 0 changed")
         # No published build of the identity: a new output is built.
         decision = FP.decide(
-            render(number=1, string="h1_1"),
+            [render(number=1, string="h1_1")],
             self.recipe_dir,
             FP.tables_from(manifest),
-            "pkg",
-            "1.0",
-            1,
             channel.as_uri(),
             self.root / "d3",
             root=self.root,
         )
-        self.assertEqual(decision["reason"], "no published build of this identity")
+        self.assertEqual(decision["reason"], "no published build of pkg 1")
         # An earlier run's archive is taken before the channel is asked.
         (self.recipe_dir / "tests" / "smoke.sh").write_text("true\n")
         cache = self.root / "cache"
@@ -347,12 +336,9 @@ class FingerprintsTests(unittest.TestCase):
 
         shutil.copy2(published, cache / "linux-64" / published.name)
         decision = FP.decide(
-            render(),
+            [render()],
             self.recipe_dir,
             FP.tables_from(manifest),
-            "pkg",
-            "1.0",
-            0,
             "https://invalid.invalid/channel",
             self.root / "d4",
             cache,

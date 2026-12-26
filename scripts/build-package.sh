@@ -125,3 +125,16 @@ mapfile -d '' -t archives < <(
 if ((${#archives[@]})); then
   python3 "$ROOT/scripts/normalize-timestamps.py" "${archives[@]}"
 fi
+
+# Fingerprint every archive from a fresh render of the same recipe against the
+# same channels and variant. The sidecar travels beside the archive: the
+# levels after this one look the dependencies up in it, and the publish job
+# merges the sidecars into the channel's manifest.
+if ((${#archives[@]})); then
+  mapfile -t fingerprint_tables < <(tr ' ' '\n' <<<"${DEVKIT_FINGERPRINT_TABLES:-}" | grep -E '^.')
+  for archive in "${archives[@]}"; do
+    DEVKIT_RENDER_DIR="$WORK/out/render" bash "$ROOT/scripts/dependency-graph/graph" \
+      fingerprints sidecar --archive "$archive" --recipe-dir "$ROOT/recipes/$RECIPE" \
+      "${variant_args[@]}" "$@" ${fingerprint_tables[@]+"--tables" "${fingerprint_tables[@]}"}
+  done
+fi
