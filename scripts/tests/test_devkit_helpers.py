@@ -209,6 +209,18 @@ class CheckPackageTests(HelperTests):
             f"runtime ELF in metadata directory: {elf}\n",
         )
 
+    def test_non_ascii_file_names_are_found(self):
+        # Go's test data has a file named with U+00DE; paths.json decodes it to
+        # a character string, while the file system needs its UTF-8 bytes.
+        name = "lib/go/1.27.1/test/fixedbugs/issue27836.dir/Þfoo.go"
+        self.write(name, "package main\n")
+        self.write(
+            "conda-meta/tool-1.0-0.json",
+            json.dumps({"name": "tool", "files": [name]}),
+        )
+        result = self.check("--package", "tool")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_owned_files_only_and_invalid_paths(self):
         self.write("bin/tool", elf64(needed=["libdep.so.1"], runpath="$ORIGIN/../lib"))
         self.write("lib/libdep.so.1")
