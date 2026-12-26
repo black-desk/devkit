@@ -6,16 +6,16 @@ channel artifacts, one command, and an exit-code status. The plan job has a
 30-minute limit. Every bootstrap slot, the smoke job and each ordinary level
 have a 360-minute limit.
 
-| Job           | Input                                            | Work                                                                                                                               | Output                                    |
-| ------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| plan          | Base commit and checkout                         | Check revisions, calculate affected closure, recipe order and ordinary levels; on main, adopt the channels of the pull request run | build-plan, adopted channels              |
-| dirty         | Plan and seed-packages.tsv                       | Fetch/check seed; build with dirty preferred over seed; stage checks                                                               | dirty-channel, dirty work artifacts       |
-| result        | Plan and dirty-channel                           | Build using only complete dirty; stage checks                                                                                      | result-channel, result work artifacts     |
-| selfhost      | Plan and result-channel                          | Build using only immutable result; full upstream suites; closure check                                                             | selfhost-channel, selfhost work artifacts |
-| smoke         | Plan and selfhost-channel                        | Independent package tests, compiler/runtime policy and glibc baseline checks                                                       | Job success; input artifact unchanged     |
-| Build level N | Plan, earlier ordinary levels, optional selfhost | Build the recipes of one dependency level                                                                                          | ordinary-level-N                          |
-| Assemble      | Plan, all ordinary levels, optional selfhost     | Merge the levels, complete the manifest, seal                                                                                      | ordinary-channel                          |
-| Test R        | Plan, ordinary-channel, optional selfhost        | Installed-package tests of one recipe                                                                                              | Job success                               |
+| Job           | Input                                                          | Work                                                                                                                                                                           | Output                                     |
+| ------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| plan          | Base commit and checkout                                       | Check revisions, classify and order the selection; fetch the channel's fingerprints and the latest earlier run's archives; on main, adopt the channels of the pull request run | build-plan, level-inputs, adopted channels |
+| dirty         | Plan and seed-packages.tsv                                     | Fetch/check seed; build with dirty preferred over seed; stage checks                                                                                                           | dirty-channel, dirty work artifacts        |
+| result        | Plan and dirty-channel                                         | Build using only complete dirty; stage checks                                                                                                                                  | result-channel, result work artifacts      |
+| selfhost      | Plan and result-channel                                        | Build using only immutable result; full upstream suites; closure check                                                                                                         | selfhost-channel, selfhost work artifacts  |
+| smoke         | Plan and selfhost-channel                                      | Independent package tests, compiler/runtime policy and glibc baseline checks                                                                                                   | Job success; input artifact unchanged      |
+| Build level N | Plan, level inputs, earlier ordinary levels, optional selfhost | Take or build the recipes of one dependency level and compare what was built                                                                                                   | ordinary-level-N                           |
+| Assemble      | Plan, all ordinary levels, optional selfhost                   | Place the published builds of retest recipes, merge the levels, complete the manifest, seal                                                                                    | ordinary-channel                           |
+| Test R        | Plan, ordinary-channel, optional selfhost                      | Installed-package tests of one recipe, built or taken                                                                                                                          | Job success                                |
 
 Each bootstrap stage (dirty, result, selfhost) is one call of
 `bootstrap-stage.yml` with up to three sequential slots; see
@@ -215,9 +215,43 @@ pins such as `sysroot_linux-64 ==2.28`.
 Impact analysis conservatively matches local providers by name, regardless of
 version constraints. It does not expand the published channel's solved closure
 or external run exports. External channel changes alone do not trigger builds.
-Multiple variants of one package name remain unsupported. Revision checks
-compare against Git rather than reserving published filenames; concurrent PRs
-must be brought up to date before merge.
+Multiple variants of one package name remain unsupported.
+
+The planner compares revisions against Git and never requires a bump: a build
+number is the author's claim that the output changed, and CI verifies it. A new
+version starts at build number 0, the number of a version never decreases, and
+the build string changes only with the number. Every selected output gets an
+action from the planner. One whose identity, the version and the build number,
+changed is built, tested and published. One whose identity stayed but whose own
+recipe, a global build input or a changed output in its build environment
+requires a rebuild is built and must equal the published archive. One that a
+change reaches only through its test environment is not rebuilt: the published
+archive the plan names is placed in the channel when it is sealed and tested
+again. The build environment is the consumer's build and host requirements and
+the run requirements of what they install; the test environment is its run and
+test requirements and their run closures. The levels cover the outputs that are
+built, and the test matrix covers every selected recipe.
+
+A level decides each recipe before building it
+(`scripts/dependency-graph/dependency_graph/fingerprints.py`). It renders the
+recipe the way the build will, with the solved dependencies, and compares the
+fingerprint of the inputs with the published archive of the same identity: the
+rendered recipe with its number and string, the recipe's files, the variant, the
+build driver and every dependency of the build environment as (kind, name,
+version, payload hash). A dependency enters by its payload, so a rebuilt
+dependency with the same files does not disturb its consumers; the number is
+part of the fingerprint, so a bumped package is never taken. An equal
+fingerprint takes the archive instead of building it, from the ordinary channel
+of the latest earlier run of the same branch or from the published channel. A
+different one builds, and the result is compared with the newest published
+archive of the version: a bump must differ in the payload or in `depends`, an
+unbumped rebuild must be equal. An unbumped rebuild that differs stays in the
+channel so that its consumers are verified in the same run, and the level fails
+at its end with the complete list; `scripts/bump-build-numbers.py` turns that
+list into the bump for the next round, which then takes everything else from the
+cache or the channel. An unbumped rebuild that is equal is the published archive
+and is not published again. The publication merge skips everything the stage
+took.
 
 A change to the build driver, to `variants/` or to one of the global input files
 the planner lists selects every output and changes the bootstrap cache key. The
@@ -227,8 +261,8 @@ now or ship with the interpreter they serve, so a recipe uses them by depending
 on it; see [development-layout.md](development-layout.md#packaging-helpers).
 
 The `h<hash>` part of a build string identifies variant parameters, rather than
-source contents or the complete resolved dependency set. Changing a dependency
-constraint need not change that hash and does not replace a build-number bump.
+source contents or the complete resolved dependency set; the fingerprint above
+is what identifies the inputs of a build.
 
 ## Reproducibility audit
 
@@ -303,12 +337,26 @@ level artifacts `ordinary-level-N` are partial, unsealed copies of
 channels/ordinary; only the Assemble job seals and the merge step accepts
 ordinary-channel. Publishing verifies and merges those applicable artifacts into
 channels/result, rejects colliding archive names, recreates indexes and invokes
-the existing OIDC uploader. A bootstrap-only build publishes selfhost directly;
-an ordinary-only build publishes only its new packages. No placeholder artifact
-is needed for a skipped stage. After a successful publish, the `channel-cleanup`
-job deletes superseded builds of the same version from the manifest of uploaded
-archives. The channel does not support lockfiles or exact build pins on a
-superseded build.
+the existing OIDC uploader. An archive whose identity the channel already holds
+with the same payload is not uploaded again, which makes a publish of an
+unchanged tree a no-op; one with another payload is refused, because the channel
+would keep a build that differs from the one this tree verified. A
+bootstrap-only build publishes selfhost directly; an ordinary-only build
+publishes only its new packages. No placeholder artifact is needed for a skipped
+stage.
+
+The publish job also publishes the channel's fingerprint table as the noarch
+package `devkit-manifest`, version `0.<run id>`: the previous table with the
+sidecars of this run's archives merged in, and the superseded builds of the
+uploaded packages removed, which is what the cleanup deletes. Before the first
+table exists, the job derives it from the channel: every published archive's
+payload hash, then every recipe's fingerprint from a live render, so that the
+next run can take anything that did not change. The upload is refused when the
+channel already holds a higher build of an uploaded version, which can happen
+when another branch was published in the meantime. After a successful publish,
+the `channel-cleanup` job deletes superseded builds of the same version from the
+manifest of uploaded archives, and every older version of `devkit-manifest`. The
+channel does not support lockfiles or exact build pins on a superseded build.
 
 ## Reusing completed bootstrap builds
 
@@ -397,8 +445,8 @@ Relaxing it would publish binaries that no reviewed code built.
 
 Adoption is all-or-nothing per stage. When the plan of the merge selects a
 package that the pull request run did not build, for example because another
-pull request was published in between, the whole stage is rebuilt. Taking
-packages one by one needs the fingerprints of the maintenance plan's phase 4.
+pull request was published in between, the whole stage is rebuilt; the levels
+then still take every package whose fingerprint matches.
 
 ## Local entry points
 

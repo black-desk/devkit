@@ -84,8 +84,8 @@ if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     printf 'ordinary_levels=%s\n' "$(jq -c '.ordinary_levels' "$PLAN_FILE")"
     printf 'ordinary_level_count=%s\n' "$(jq '.ordinary_levels | length' "$PLAN_FILE")"
     printf 'ordinary_recipes=%s\n' "$(jq -c '.ordinary_recipes' "$PLAN_FILE")"
-  printf 'retest_recipes=%s\n' "$(jq -c '.retest_recipes' "$PLAN_FILE")"
-  printf 'test_recipes=%s\n' "$(jq -c '(.ordinary_recipes + .retest_recipes) | unique' "$PLAN_FILE")"
+    printf 'retest_recipes=%s\n' "$(jq -c '.retest_recipes' "$PLAN_FILE")"
+    printf 'test_recipes=%s\n' "$(jq -c '(.ordinary_recipes + .retest_recipes) | unique' "$PLAN_FILE")"
   } >>"$GITHUB_OUTPUT"
 fi
 if [[ "$(jq '.selected | length' "$PLAN_FILE")" == 0 ]]; then

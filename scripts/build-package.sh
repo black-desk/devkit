@@ -50,7 +50,12 @@ fi
 python3 "$ROOT/scripts/clean-build-outputs.py" "$OUTPUT_DIR"
 
 variant_args=()
-[[ -z "$VARIANT_CONFIG" ]] || variant_args=(--variant-config "$VARIANT_CONFIG")
+if [[ -n "$VARIANT_CONFIG" ]]; then
+  # The fingerprint render runs from another directory; the variant file
+  # must reach it as an absolute path, as the build itself sees it.
+  VARIANT_CONFIG="$(realpath -m "$VARIANT_CONFIG")"
+  variant_args=(--variant-config "$VARIANT_CONFIG")
+fi
 
 # Build in a fixed absolute path. Every build then sees the same build prefix
 # and the same SOURCE_FILENAME, so ThinLTO module hashes do not depend on the

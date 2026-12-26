@@ -321,6 +321,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if argv and argv[0] == "fingerprints":
+        # The fingerprint tool shares the project but has its own command line.
+        from .fingerprints import main as fingerprints_main
+
+        return fingerprints_main(argv[1:])
     parser = build_parser()
     args = parser.parse_args(argv)
     options = _options(args)

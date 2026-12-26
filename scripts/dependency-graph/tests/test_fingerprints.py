@@ -6,6 +6,7 @@ import json
 import tarfile
 import tempfile
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -100,16 +101,44 @@ def render(
 
 
 def index(channel: Path, *archives):
-    """A minimal repodata.json for a local channel directory."""
-    packages = {}
-    for archive in archives:
-        info = FP.archive_info(archive)
-        packages[archive.name] = info
-    path = channel / "linux-64" / "repodata.json"
+    """A minimal repodata.json per subdirectory of a local channel."""
+    for subdir in ("linux-64", "noarch"):
+        packages = {}
+        for archive in archives:
+            if archive.parent.name != subdir:
+                continue
+            packages[archive.name] = FP.archive_info(archive)
+        path = channel / subdir / "repodata.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps({"info": {}, "packages": packages, "packages.conda": {}})
+        )
+
+
+def manifest_archive(directory: Path, table: dict, version: str) -> Path:
+    """A devkit-manifest package carrying a fingerprint table."""
+    import compression.zstd
+
+    payload = zst_tar({"fingerprints.json": json.dumps(table).encode()})
+    stem = f"devkit-manifest-{version}-noarch"
+    index = {
+        "name": "devkit-manifest",
+        "version": version,
+        "build": "noarch",
+        "build_number": 0,
+        "subdir": "noarch",
+        "depends": [],
+    }
+    path = directory / "noarch" / f"{stem}.conda"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps({"info": {}, "packages": packages, "packages.conda": {}})
-    )
+    with zipfile.ZipFile(path, "w") as bundle:
+        bundle.writestr("metadata.json", "{}")
+        bundle.writestr(f"pkg-{stem}.tar.zst", payload)
+        bundle.writestr(
+            f"info-{stem}.tar.zst",
+            zst_tar({"info/index.json": json.dumps(index).encode()}),
+        )
+    return path
 
 
 def dep_entry(name="dep", version="2.0", build="h2_0", payload="payload-dep"):
@@ -284,6 +313,172 @@ class FingerprintsTests(unittest.TestCase):
             ["dep-2.0-h2_10.conda", "other-2.0-o_0.conda"],
         )
 
+    def test_manifest_package_round_trips_through_a_channel(self):
+        channel = self.root / "manifest-channel"
+        table = {"schema": 1, "packages": [dep_entry()]}
+        newest = manifest_archive(channel, table, "0.2000000000")
+        manifest_archive(channel, {"schema": 1, "packages": []}, "0.1000000000")
+        index(channel, newest, *sorted(channel.glob("noarch/*.conda")))
+        output = self.root / "fingerprints.json"
+        self.assertIs(FP.fetch_manifest(channel.as_uri(), output), output)
+        self.assertEqual(FP.load_json(output), table)
+        # Before the first publish there is nothing to fetch.
+        empty = self.root / "empty"
+        empty.mkdir()
+        index(empty)
+        self.assertIsNone(FP.fetch_manifest(empty.as_uri(), output))
+
+    def test_variant_config_follows_the_recipe_condition(self):
+        # A recipe that selects its toolchain with the bare condition needs
+        # the variant; one that reads it through the default filter does not.
+        self.assertIsNone(FP.variant_config_for(self.recipe_dir, self.root))
+        (self.recipe_dir / "recipe.yaml").write_text(
+            "requirements:\n"
+            "  build:\n"
+            "    - if: sysroot_triplet == 'x86_64-conda-linux-gnu'\n"
+            "      then:\n"
+            "        - clang-23 23.1.*\n"
+        )
+        self.assertEqual(
+            FP.variant_config_for(self.recipe_dir, self.root),
+            self.root / "variants/result.yaml",
+        )
+        (self.recipe_dir / "recipe.yaml").write_text(
+            "build:\n"
+            "  script:\n"
+            "    env:\n"
+            '      SYSROOT_TRIPLET: "${{ sysroot_triplet }}"\n'
+        )
+        self.assertEqual(
+            FP.variant_config_for(self.recipe_dir, self.root),
+            self.root / "variants/result.yaml",
+        )
+        (self.recipe_dir / "recipe.yaml").write_text(
+            "tests:\n"
+            "  - script:\n"
+            "      - echo ${{ sysroot_triplet | default('') }}\n"
+        )
+        self.assertIsNone(FP.variant_config_for(self.recipe_dir, self.root))
+
+    def test_upload_plan_skips_equal_and_refuses_changed_builds(self):
+        channel = self.root / "channel"
+        published = make_conda(channel, "pkg", "1.0", 0, "h1_0", {"bin/x": b"one"})
+        index(channel, published)
+        entry = FP.sidecar_for(
+            published, [render()], self.recipe_dir, [table(dep_entry())], self.root
+        )
+        manifest = self.root / "manifest.json"
+        manifest.write_text(json.dumps(table(entry)))
+        tables = FP.tables_from(manifest)
+        # The published archive itself is already published: nothing to upload.
+        self.assertEqual(FP.upload_plan([published], tables), ([], []))
+        # A rebuild with the same payload and other container bytes is the
+        # same build, whatever its archive bytes are.
+        import shutil
+        import zipfile
+
+        rebuilt = self.root / "rebuilt.conda"
+        shutil.copy2(published, rebuilt)
+        with zipfile.ZipFile(rebuilt, "a") as bundle:
+            bundle.comment = b"another build"
+        self.assertEqual(FP.upload_plan([rebuilt], tables), ([], []))
+        # Another payload under the same identity must not replace it.
+        changed = make_conda(
+            self.root / "changed", "pkg", "1.0", 0, "h1_0", {"bin/x": b"two"}
+        )
+        upload, conflicts = FP.upload_plan([changed], tables)
+        self.assertEqual(upload, [])
+        self.assertEqual(len(conflicts), 1)
+        # A new identity is uploaded.
+        new = make_conda(self.root / "new", "pkg", "1.0", 1, "h1_1", {"bin/x": b"two"})
+        self.assertEqual(FP.upload_plan([new], tables), ([new], []))
+
+    def test_number_conflicts_name_builds_below_the_published_one(self):
+        channel = self.root / "numbers"
+        published = make_conda(channel, "pkg", "1.0", 7, "h1_7", {"bin/x": b"one"})
+        index(channel, published)
+        conflicts = FP.number_conflicts(
+            channel.as_uri(),
+            [
+                {
+                    "name": "pkg",
+                    "version": "1.0",
+                    "subdir": "linux-64",
+                    "build_number": 7,
+                },
+                {
+                    "name": "pkg",
+                    "version": "1.0",
+                    "subdir": "linux-64",
+                    "build_number": 3,
+                },
+                {
+                    "name": "pkg",
+                    "version": "2.0",
+                    "subdir": "linux-64",
+                    "build_number": 0,
+                },
+            ],
+        )
+        self.assertEqual(len(conflicts), 1)
+        self.assertIn("build 3 is below the published build 7", conflicts[0])
+
+    def test_table_init_seeds_payload_hashes_then_fingerprints(self):
+        channel = self.root / "init-channel"
+        dep = make_conda(channel, "dep", "2.0", 0, "h2_0", {"lib/libdep.so": b"d"})
+        pkg = make_conda(channel, "pkg", "1.0", 0, "h1_0", {"bin/x": b"one"})
+        index(channel, dep, pkg)
+        recipes = self.root / "recipes"
+        # pkg's recipe is at build 0; the channel also holds a newer build 1.
+        (recipes / "dep").mkdir(parents=True)
+        (recipes / "dep" / "recipe.yaml").write_text("name: dep\n")
+
+        def fake_render(recipe, rattler_build, channels, variant_config):
+            name = recipe.parent.name
+            if name == "pkg":
+                return [render()]
+            return [
+                {
+                    "recipe": {
+                        "package": {"name": "dep", "version": "2.0"},
+                        "build": {"number": 0, "string": "h2_0"},
+                    },
+                    "build_configuration": {},
+                    "finalized_dependencies": None,
+                }
+            ]
+
+        with unittest.mock.patch.object(FP, "render", side_effect=fake_render):
+            table = FP.table_init(
+                channel.as_uri(),
+                "rattler-build",
+                [self.recipe_dir, recipes / "dep"],
+                self.root,
+            )
+        by_name = {e["name"]: e for e in table["packages"]}
+        self.assertEqual(sorted(by_name), ["dep", "pkg"])
+        self.assertEqual(by_name["pkg"]["build_number"], 0)
+        self.assertEqual(by_name["pkg"]["payload_hash"], FP.payload_hash(pkg))
+        # dep's fingerprint needs no dependency; pkg's needs dep's payload.
+        self.assertEqual(
+            by_name["pkg"]["fingerprint"],
+            FP.fingerprint(render(), self.recipe_dir, [table], self.root)[
+                "fingerprint"
+            ],
+        )
+        # A recipe whose identity is not the published build gets no entry.
+        newer = make_conda(channel, "pkg", "1.0", 1, "h1_1", {"bin/x": b"two"})
+        index(channel, dep, pkg, newer)
+        FP._REPODATA.clear()
+        with unittest.mock.patch.object(FP, "render", side_effect=fake_render):
+            table = FP.table_init(
+                channel.as_uri(),
+                "rattler-build",
+                [self.recipe_dir, recipes / "dep"],
+                self.root,
+            )
+        self.assertEqual([e["name"] for e in table["packages"]], ["dep"])
+
     def test_decide_takes_the_published_archive_or_builds(self):
         channel = self.root / "channel"
         published = make_conda(channel, "pkg", "1.0", 0, "h1_0", {"bin/x": b"one"})
@@ -345,6 +540,42 @@ class FingerprintsTests(unittest.TestCase):
             root=self.root,
         )
         self.assertEqual(decision["decision"], "skip")
+
+    def test_decide_takes_an_equal_rebuild_with_other_container_bytes(self):
+        # The payload is the identity: a rebuild that compares equal is taken
+        # even when its archive bytes differ from the published one's.
+        channel = self.root / "channel"
+        published = make_conda(channel, "pkg", "1.0", 0, "h1_0", {"bin/x": b"one"})
+        index(channel, published)
+        entry = FP.sidecar_for(
+            published, [render()], self.recipe_dir, [table(dep_entry())], self.root
+        )
+        manifest = self.root / "manifest.json"
+        manifest.write_text(json.dumps(table(dep_entry(), entry)))
+        import shutil
+        import zipfile
+
+        cache = self.root / "cache"
+        (cache / "linux-64").mkdir(parents=True)
+        rebuilt = cache / "linux-64" / published.name
+        shutil.copy2(published, rebuilt)
+        with zipfile.ZipFile(rebuilt, "a") as bundle:
+            bundle.comment = b"another build"
+        self.assertNotEqual(FP.sha256_file(rebuilt), entry["sha256"])
+        self.assertEqual(FP.payload_hash(rebuilt), entry["payload_hash"])
+        decision = FP.decide(
+            [render()],
+            self.recipe_dir,
+            FP.tables_from(manifest),
+            "https://invalid.invalid/channel",
+            self.root / "destination",
+            cache,
+            root=self.root,
+        )
+        self.assertEqual(decision["decision"], "skip")
+        self.assertEqual(
+            FP.sha256_file(Path(decision["archives"][0])), FP.sha256_file(rebuilt)
+        )
 
 
 if __name__ == "__main__":

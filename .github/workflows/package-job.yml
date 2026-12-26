@@ -59,6 +59,10 @@ on:
         description: Days the uploaded channel artifact is kept
         type: number
         default: 3
+      file-artifact:
+        description: Artifact with the published fingerprints and the cache, extracted into .build-output/inputs
+        type: string
+        default: level-inputs
     outputs:
       status:
         description: complete, incomplete or failed
@@ -74,6 +78,11 @@ jobs:
     env:
       PLAN_FILE: ${{ github.workspace }}/.build-output/affected-plan.json
       DEVKIT_CHANNEL: https://prefix.dev/black-desk
+      # The Plan job publishes the channel's fingerprint table and the archives
+      # of an earlier run of the branch as one artifact; the scripts read them
+      # from there, and a missing file means there is none.
+      DEVKIT_FINGERPRINTS: ${{ github.workspace }}/.build-output/inputs/fingerprints.json
+      DEVKIT_ORDINARY_CACHE: ${{ github.workspace }}/.build-output/inputs/cache
       RESUME_STAGE: ${{ inputs.resume-stage }}
       # The selfhost stage publishes into the result-rebuild channel.
       WORK_CHANNEL: ${{ inputs.resume-stage == 'selfhost' && 'result-rebuild' || inputs.resume-stage }}
@@ -104,6 +113,13 @@ jobs:
         with:
           name: build-plan
           path: .build-output
+
+      - name: Download the fingerprints and the cache
+        if: inputs.file-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.file-artifact }}
+          path: .build-output/inputs
 
       - name: Download channel
         if: inputs.channel-artifact != ''

@@ -21,6 +21,9 @@ DEFAULT_GRAPHQL = "https://prefix.dev/api/graphql"
 DEFAULT_MINT = "https://prefix.dev/api/oidc/mint_token"
 PAGE_SIZE = 100
 BATCH_SIZE = 100
+# The fingerprint table is published as this package, once per publish with a
+# version that is its time; only the newest one is of any use.
+MANIFEST_PACKAGE = "devkit-manifest"
 
 VARIANTS = """\
 query($channel: String!, $name: String!, $limit: Int!, $page: Int!) {
@@ -127,7 +130,9 @@ def compute_stale(
     items: list[dict] = []
     for (name, version, platform), filenames in sorted(keep.items()):
         for variant in variants_by_name.get(name, []):
-            if variant["platform"] != platform or variant["version"] != version:
+            if variant["platform"] != platform:
+                continue
+            if name != MANIFEST_PACKAGE and variant["version"] != version:
                 continue
             if variant["filename"] in filenames:
                 continue

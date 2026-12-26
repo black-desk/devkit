@@ -111,6 +111,35 @@ class StaleTests(unittest.TestCase):
         variants = {"zlib": [variant("zlib-1.2.13-h1_5.conda", "1.2.13")]}
         self.assertEqual(CLEANUP.compute_stale(manifest, variants), [])
 
+    def test_newest_manifest_replaces_the_older_manifest_versions(self):
+        manifest = [
+            {
+                "name": "devkit-manifest",
+                "version": "0.2000000000",
+                "subdir": "noarch",
+                "filename": "devkit-manifest-0.2000000000-noarch_0.conda",
+            }
+        ]
+        variants = [
+            {
+                "filename": "devkit-manifest-0.2000000000-noarch_0.conda",
+                "platform": "noarch",
+                "version": "0.2000000000",
+                "yankedReason": None,
+            },
+            {
+                "filename": "devkit-manifest-0.1000000000-noarch_0.conda",
+                "platform": "noarch",
+                "version": "0.1000000000",
+                "yankedReason": None,
+            },
+        ]
+        items = CLEANUP.compute_stale(manifest, {"devkit-manifest": variants})
+        self.assertEqual(
+            [item["filename"] for item in items],
+            ["devkit-manifest-0.1000000000-noarch_0.conda"],
+        )
+
     def test_already_yanked_variants_are_left_alone(self):
         manifest = [
             {

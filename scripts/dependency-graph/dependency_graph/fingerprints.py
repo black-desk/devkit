@@ -23,6 +23,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,7 @@ GLOBAL_INPUT_FILES = (
 )
 KINDS = ("build", "host", "run")
 SIDECAR_SUFFIX = ".fingerprint.json"
+MANIFEST_PACKAGE = "devkit-manifest"
 _COMPARE = None
 
 
@@ -264,7 +266,11 @@ def output_render(live: list[dict], name: str) -> dict:
 
 
 def sidecar_for(
-    archive: Path, live: list[dict], recipe_dir: Path, tables: list[dict], root: Path = ROOT
+    archive: Path,
+    live: list[dict],
+    recipe_dir: Path,
+    tables: list[dict],
+    root: Path = ROOT,
 ) -> dict:
     """Everything the manifest records about one built archive."""
     info = archive_info(archive)
@@ -419,6 +425,229 @@ def sidecar_path(archive: Path) -> Path:
     return archive.with_name(archive.name + SIDECAR_SUFFIX)
 
 
+def version_key(version: str) -> tuple:
+    """A version as comparable numbers; the manifest's 0.<time> sorts by time."""
+    return tuple(int(part) for part in re.findall(r"\d+", version))
+
+
+def newest_of_name(channel: str, name: str):
+    """The newest published build of a package, over every version."""
+    best = None
+    for subdir in ("linux-64", "noarch"):
+        base = f"{channel.rstrip('/')}/{subdir}/repodata.json"
+        if base.startswith(("http://", "https://")):
+            base += f"?ts={time.time_ns()}"
+        try:
+            repodata = fetch_json(base)
+        except (urllib.error.URLError, OSError, ValueError):
+            continue
+        for section in ("packages", "packages.conda"):
+            for filename, info in (repodata.get(section) or {}).items():
+                if info.get("name") != name:
+                    continue
+                key = version_key(info["version"])
+                if best is None or key > best[0]:
+                    best = (key, {**info, "filename": filename, "subdir": subdir})
+    return best[1] if best else None
+
+
+def fetch_json(url: str):
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=120) as response:
+        return json.load(response)
+
+
+def fetch_manifest(channel: str, output: Path) -> Path | None:
+    """The published fingerprint table, or None before the first publish."""
+    best = newest_of_name(channel, MANIFEST_PACKAGE)
+    if best is None:
+        return None
+    archive = fetch(
+        f"{channel.rstrip('/')}/{best['subdir']}/{best['filename']}",
+        output.with_suffix(".conda"),
+    )
+    table = json.loads(read_member(archive, "fingerprints.json"))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(table, indent=2, sort_keys=True) + "\n")
+    archive.unlink()
+    return output
+
+
+def number_conflicts(channel: str, uploaded: list[dict]) -> list[str]:
+    """Uploaded builds whose version already has a higher build published."""
+    conflicts = []
+    for entry in uploaded:
+        newest = newest_published(
+            channel, entry["subdir"], entry["name"], entry["version"]
+        )
+        build = entry.get("build_number")
+        if build is None:
+            continue
+        if newest is not None and newest["build_number"] > build:
+            conflicts.append(
+                f"{entry['name']} {entry['version']} build {build} is below the "
+                f"published build {newest['build_number']}"
+            )
+    return conflicts
+
+
+def upload_plan(
+    archives: list[Path], tables: list[dict]
+) -> tuple[list[Path], list[str]]:
+    """The archives to upload, and the conflicts with published builds.
+
+    An archive whose identity the table records with the same payload is
+    already published and is left out. One with another payload must not be
+    uploaded over it: the channel would hold a build that differs from the
+    one this tree verified.
+    """
+    index = table_index(tables)
+    upload = []
+    conflicts = []
+    for archive in archives:
+        info = archive_info(archive)
+        identity = f"{info['name']} {info['version']} {info['build']}"
+        published = index["by_build"].get(
+            (info["name"], info["version"], info["build"])
+        )
+        if published is None:
+            upload.append(archive)
+        elif payload_hash(archive) != published:
+            conflicts.append(
+                f"{archive.name} differs from the published build of {identity}"
+            )
+    return upload, conflicts
+
+
+def recipe_dirs(root: Path = ROOT) -> list[Path]:
+    return sorted(path.parent for path in (root / "recipes").glob("*/recipe.yaml"))
+
+
+def variant_config_for(recipe_dir: Path, root: Path = ROOT):
+    """The variant file the recipe is built with, as bootstrap.sh picks it.
+
+    A recipe that selects its toolchain with `if: sysroot_triplet == ...`, or
+    reads the variant without the `default` filter, has no value for it unless
+    one is given; the recipes that only use it through that filter render
+    without one, as ordinary recipes do. Reading the usage from the recipe
+    keeps the list in one place.
+    """
+    text = (recipe_dir / "recipe.yaml").read_text()
+    if re.search(r"\bif:\s*sysroot_triplet\s*==", text) or re.search(
+        r"\$\{\{\s*sysroot_triplet\s*\}\}", text
+    ):
+        return root / "variants/result.yaml"
+    return None
+
+
+_REPODATA: dict[tuple[str, str], dict | None] = {}
+
+
+def repodata(channel: str, subdir: str):
+    """A subdirectory's repodata, fetched once per process."""
+    key = (channel, subdir)
+    if key not in _REPODATA:
+        base = f"{channel.rstrip('/')}/{subdir}/repodata.json"
+        if base.startswith(("http://", "https://")):
+            # The index is regenerated asynchronously; do not read a cached copy.
+            base += f"?ts={time.time_ns()}"
+        try:
+            _REPODATA[key] = fetch_json(base)
+        except (urllib.error.URLError, OSError, ValueError):
+            _REPODATA[key] = None
+    return _REPODATA[key]
+
+
+def published_build(channel: str, name: str, version: str):
+    """(subdir, info) of the newest published build of a version, over both
+    subdirectories, or None."""
+    best = None
+    for subdir in ("linux-64", "noarch"):
+        rep = repodata(channel, subdir)
+        for section in ("packages", "packages.conda"):
+            for filename, info in ((rep or {}).get(section) or {}).items():
+                if info.get("name") != name or info.get("version") != version:
+                    continue
+                candidate = {**info, "filename": filename}
+                if best is None or info["build_number"] > best[1]["build_number"]:
+                    best = (subdir, candidate)
+    return best
+
+
+def table_init(
+    channel: str,
+    rattler_build: str,
+    directories: list[Path],
+    root: Path = ROOT,
+    work: Path | None = None,
+) -> dict:
+    """The table of a channel that has none: every published archive with its
+    payload hash, and the fingerprint of every recipe whose identity is
+    published, rendered against the channel the way the build would be.
+
+    Dependencies enter the fingerprint by payload hash, so the table is built
+    in two passes: the payload hashes of all published archives first, then the
+    fingerprints, which look their dependencies up in that first pass.
+    """
+    import tempfile
+
+    work = work or Path(tempfile.mkdtemp(prefix="devkit-table-init-"))
+    entries: list[dict] = []
+    renders: list[tuple[Path, dict]] = []
+    for recipe_dir in directories:
+        live = render(
+            recipe_dir / "recipe.yaml",
+            rattler_build,
+            [channel],
+            variant_config_for(recipe_dir, root),
+        )
+        for output in live:
+            package = output["recipe"]["package"]["name"]
+            version = output["recipe"]["package"]["version"]
+            number = output["recipe"]["build"]["number"]
+            best = published_build(channel, package, version)
+            if best is None or best[1]["build_number"] != number:
+                continue
+            subdir, info = best
+            archive = fetch(
+                f"{channel.rstrip('/')}/{subdir}/{info['filename']}",
+                work / subdir / info["filename"],
+            )
+            entries.append(
+                {
+                    "name": package,
+                    "version": version,
+                    "build_number": info["build_number"],
+                    "build_string": info["build"],
+                    "subdir": subdir,
+                    "filename": archive.name,
+                    "sha256": sha256_file(archive),
+                    "payload_hash": payload_hash(archive),
+                    "fingerprint": None,
+                }
+            )
+            renders.append((recipe_dir, output))
+    seeded = {"schema": 1, "packages": entries}
+    for recipe_dir, output in renders:
+        computed = fingerprint(output, recipe_dir, [seeded], root)
+        if computed["fingerprint"] is None:
+            raise ValueError(
+                f"cannot fingerprint {output['recipe']['package']['name']}: "
+                f"no payload hash for {computed['unknown']}"
+            )
+        package = output["recipe"]["package"]["name"]
+        number = output["recipe"]["build"]["number"]
+        for entry in entries:
+            if entry["name"] == package and entry["build_number"] == number:
+                entry["fingerprint"] = computed["fingerprint"]
+    return {
+        "schema": 1,
+        "packages": sorted(
+            entries, key=lambda e: (e["name"], e["version"], e["subdir"])
+        ),
+    }
+
+
 def _untake(taken: list[str], reason: str) -> dict:
     for path in taken:
         Path(path).unlink(missing_ok=True)
@@ -468,8 +697,15 @@ def decide(
                 number,
             )
             if fetched is None:
-                return _untake(taken, f"published archive of {package} {number} not found")
-        if sha256_file(archive) != entry["sha256"]:
+                return _untake(
+                    taken, f"published archive of {package} {number} not found"
+                )
+        # The payload is the published identity; the container bytes of an
+        # equal rebuild need not be the same.
+        if (
+            sha256_file(archive) != entry["sha256"]
+            and payload_hash(archive) != entry["payload_hash"]
+        ):
             archive.unlink()
             return _untake(taken, f"archive of {package} {number} does not match")
         write_sidecar(archive, entry)
@@ -477,7 +713,7 @@ def decide(
     return {"decision": "skip", "archives": taken}
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
 
@@ -497,7 +733,9 @@ def main() -> int:
     p.add_argument("--number", type=int, help="a given build instead of the newest")
     p.add_argument("--destination", type=Path, required=True)
 
-    p = sub.add_parser("sidecar", help="fingerprint a built archive from a fresh render")
+    p = sub.add_parser(
+        "sidecar", help="fingerprint a built archive from a fresh render"
+    )
     p.add_argument("--archive", type=Path, required=True)
     p.add_argument("--recipe-dir", type=Path, required=True)
     p.add_argument("--variant-config", type=Path)
@@ -515,18 +753,77 @@ def main() -> int:
     p.add_argument("--cache-dir", type=Path, help="archives of earlier runs")
     p.add_argument("--destination", type=Path, required=True)
 
+    p = sub.add_parser(
+        "fetch-manifest", help="download the published fingerprint table"
+    )
+    p.add_argument("--channel", required=True)
+    p.add_argument("--output", type=Path, required=True)
+
+    p = sub.add_parser(
+        "check-numbers", help="uploaded builds below a published build of the version"
+    )
+    p.add_argument("--channel", required=True)
+    p.add_argument("--manifest", type=Path, required=True)
+
+    p = sub.add_parser(
+        "upload-plan", help="archives to upload, refusing changed published builds"
+    )
+    p.add_argument("--tables", nargs="*", default=[])
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("archives", type=Path, nargs="+")
+
+    p = sub.add_parser(
+        "table-init", help="the table of a channel that has none, from live renders"
+    )
+    p.add_argument("--channel", required=True)
+    p.add_argument("--root", type=Path, default=ROOT)
+    p.add_argument("--recipe-dir", type=Path, action="append", default=[])
+    p.add_argument("--output", type=Path, required=True)
+
     p = sub.add_parser("table-merge", help="the manifest after a publish")
     p.add_argument("--previous", type=Path)
     p.add_argument("--sidecars", type=Path, nargs="*", default=[])
     p.add_argument("--uploaded", type=Path, required=True, help="published manifest")
     p.add_argument("--output", type=Path, required=True)
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     rattler_build = os.environ.get("RATTLER_BUILD") or shutil.which("rattler-build")
     if not rattler_build:
         print("error: rattler-build not found", file=sys.stderr)
         return 2
 
+    if args.action == "fetch-manifest":
+        table = fetch_manifest(args.channel, args.output)
+        if table is None:
+            print("error: no published manifest", file=sys.stderr)
+            return 1
+        print(f"manifest: {len(load_json(table)['packages'])} package(s)")
+        return 0
+    if args.action == "table-init":
+        directories = args.recipe_dir or recipe_dirs(args.root)
+        table = table_init(args.channel, rattler_build, directories, args.root)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(table, indent=2, sort_keys=True) + "\n")
+        print(f"manifest: {len(table['packages'])} package(s)")
+        return 0
+    if args.action == "check-numbers":
+        conflicts = number_conflicts(args.channel, load_json(args.manifest)["packages"])
+        for line in conflicts:
+            print(line, file=sys.stderr)
+        return 1 if conflicts else 0
+    if args.action == "upload-plan":
+        upload, conflicts = upload_plan(args.archives, tables_from(*args.tables))
+        for line in conflicts:
+            print(line, file=sys.stderr)
+        if conflicts:
+            return 1
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text("".join(f"{archive}\n" for archive in upload))
+        print(
+            f"upload: {len(upload)} archive(s); already published: "
+            f"{len(args.archives) - len(upload)}"
+        )
+        return 0
     if args.action == "fetch-published":
         for subdir in ("linux-64", "noarch"):
             archive = fetch_published(

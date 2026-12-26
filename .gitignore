@@ -29,3 +29,5 @@ build/
 
 # Local staging output used while building and testing packages.
 .build-output/
+# Written by the publish job from the merged fingerprint table.
+scripts/manifest-recipe/fingerprints.json
