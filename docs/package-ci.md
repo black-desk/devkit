@@ -373,6 +373,10 @@ publisher can finish before prefix.dev refreshes the index. A missing archive
 can be skipped during initialization once repodata shows a newer build of its
 version.
 
+Plan uploads the fingerprint table and cached archives as `level-inputs` when
+the plan selects packages. This upload includes files under
+`.build-output/level-inputs`, a hidden directory.
+
 ## Reusing completed bootstrap builds
 
 `scripts/bootstrap-fingerprint.py` hashes the entire bootstrap closure as one
