@@ -57,8 +57,8 @@ for tool in "${PREFIX}/lib/devkit/sbin/"*; do
   patchelf --set-rpath '$ORIGIN:$ORIGIN/../lib' "${tool}"
 done
 
-# Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
-# aliases for them; result/selfhost install exclusively in the private libdir.
+# The seed stage supplied public runtime SONAME aliases for its tools; the
+# closure installs exclusively in the private libdir.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   for library in "${PREFIX}/lib/devkit/lib/"libkeyutils.so.*; do
     [[ -f "${library}" ]] || continue

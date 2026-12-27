@@ -1,6 +1,7 @@
 [
   "devkit-check-package",
   "gnuconfig",
+  "tzdata",
   "sysroot",
   "llvm-libgcc",
   "libcxx",

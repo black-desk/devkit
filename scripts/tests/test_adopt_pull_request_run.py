@@ -32,7 +32,7 @@ def run(run_id, number, **changes):
 
 
 class SelectTests(unittest.TestCase):
-    REQUIRED = {"selfhost-channel", "ordinary-channel"}
+    REQUIRED = {"closure-channel", "ordinary-channel"}
 
     def select(self, pulls, runs, artifacts, required=None, trees=None):
         notes = []

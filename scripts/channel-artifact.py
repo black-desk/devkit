@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -12,21 +13,46 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-STAGES = ("dirty", "result", "selfhost", "ordinary")
+STAGES = ("closure", "ordinary")
 # The channel directory that each published artifact carries.
-ARTIFACT_DIR = {"selfhost": "result-rebuild", "ordinary": "ordinary"}
+ARTIFACT_DIR = {"closure": "closure", "ordinary": "ordinary"}
 
 
-# Keep the standalone scripts importable without changing runner PYTHONPATH.
-SPEC = importlib.util.spec_from_file_location(
-    "bootstrap_fingerprint", ROOT / "scripts/bootstrap-fingerprint.py"
+# The driver files whose content reaches a package; the closure input binds to
+# them beside the fingerprint table and the closure recipes.
+DRIVER = (
+    "scripts/build-package.sh",
+    "scripts/build-in-namespace.sh",
+    "scripts/normalize-timestamps.py",
 )
-FINGERPRINT = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(FINGERPRINT)
 
 
-def bootstrap_digest():
-    return FINGERPRINT.fingerprint(ROOT)
+def closure_digest():
+    """The inputs of the closure iteration: the published channel's fingerprint
+    table, the closure recipes, the variant and the build driver."""
+    table = os.environ.get("DEVKIT_FINGERPRINTS")
+    if not table or not Path(table).is_file():
+        raise ValueError("no fingerprint table for the closure input")
+    hasher = hashlib.sha256()
+    hasher.update(b"devkit-closure-v1\0")
+    for name in ("bootstrap-order.json", "variants", *DRIVER):
+        path = ROOT / name
+        if path.is_dir():
+            for file in sorted(path.rglob("*")):
+                if file.is_file():
+                    hasher.update(str(file.relative_to(ROOT)).encode())
+                    hasher.update(digest(file).encode())
+        else:
+            hasher.update(name.encode())
+            hasher.update(digest(path).encode())
+    order = json.loads((ROOT / "bootstrap-order.json").read_text())
+    for recipe in order:
+        for file in sorted((ROOT / "recipes" / recipe).rglob("*")):
+            if file.is_file() and not file.name.endswith("README.md"):
+                hasher.update(str(file.relative_to(ROOT)).encode())
+                hasher.update(digest(file).encode())
+    hasher.update(digest(Path(table)).encode())
+    return hasher.hexdigest()
 
 
 def digest(path):
@@ -95,12 +121,10 @@ def validate_plan(path):
 
 
 def expected_parents(stage, plan):
-    if stage == "result":
-        return {"dirty"}
-    if stage == "selfhost":
-        return {"result"}
+    if stage == "closure":
+        return set()
     if stage == "ordinary" and plan["bootstrap_required"]:
-        return {"selfhost"}
+        return {"closure"}
     return set()
 
 
@@ -149,14 +173,10 @@ def check_integrity(channel, stage, report):
     commit and plan, which only the ordinary stage records; see verify.
     """
     state = json.loads((channel / "stage-state.json").read_text())
-    if (
-        state["schema"] != 2
-        or state["stage"] != stage
-        or state["seed_manifest_sha256"] != digest(ROOT / "seed-packages.tsv")
-    ):
-        raise ValueError("channel stage/seed provenance mismatch")
-    if stage != "ordinary" and state["bootstrap_input_sha256"] != bootstrap_digest():
-        raise ValueError("channel bootstrap input provenance mismatch")
+    if state["schema"] != 2 or state["stage"] != stage:
+        raise ValueError("channel stage provenance mismatch")
+    if stage == "closure" and state["bootstrap_input_sha256"] != closure_digest():
+        raise ValueError("channel closure input provenance mismatch")
     if set(state["inputs"]) != expected_parents(stage, report):
         raise ValueError("channel has incorrect input stage provenance")
     if state["files"] != channel_files(channel):
@@ -168,7 +188,7 @@ def check_integrity(channel, stage, report):
 def verify(channel, stage, plan):
     report = validate_plan(plan)
     state = check_integrity(channel, stage, report)
-    if stage == "ordinary" and (
+    if stage in ("closure", "ordinary") and (
         state["head_sha"] != head() or state["plan_sha256"] != digest(plan)
     ):
         raise ValueError("channel commit/plan provenance mismatch")
@@ -176,12 +196,12 @@ def verify(channel, stage, plan):
 
 
 def plan_archives(report):
-    """Archives each stage expects to supply for publication."""
-    archives = {"selfhost": set(), "ordinary": set()}
+    """Archives the plan expects to publish, by stage."""
+    archives = {"closure": set(), "ordinary": set()}
     for item in report["selected"]:
-        stage = "selfhost" if item["bootstrap"] else "ordinary"
-        if stage == "ordinary" and item.get("action", "publish") != "publish":
+        if item.get("action", "publish") != "publish":
             continue
+        stage = "closure" if item["bootstrap"] else "ordinary"
         archives[stage].add(
             f"{item['package']}-{item['version']}-{item['build_string']}.conda"
         )
@@ -195,9 +215,9 @@ def adopt(adopt_dir, plan, output_dir):
     request head whose run produced the artifacts and that the run succeeded.
     The archives must be exactly the plan's selection, so the merge publishes
     nothing this commit did not select. The ordinary channel is then sealed to
-    this commit and plan like a channel built here. The selfhost channel's seal
-    binds it to the bootstrap inputs only, and check_integrity has confirmed
-    they match. Returns the adopted stages.
+    this commit and plan like a channel built here. The closure channel's seal
+    binds it to the fingerprint table and the closure inputs, and
+    check_integrity has confirmed they match. Returns the adopted stages.
     """
     report = validate_plan(plan)
     expected = plan_archives(report)
@@ -206,10 +226,10 @@ def adopt(adopt_dir, plan, output_dir):
     }
     channels = {}
     required = {
-        "selfhost": report["bootstrap_required"],
+        "closure": report["bootstrap_required"],
         "ordinary": bool(report["ordinary_recipes"] or report.get("retest_recipes")),
     }
-    for stage in ("selfhost", "ordinary"):
+    for stage in ("closure", "ordinary"):
         if not required[stage]:
             continue
         tarball = tarballs.get(f"{stage}-channel")
@@ -235,7 +255,7 @@ def adopt(adopt_dir, plan, output_dir):
             )
         channels[stage] = channel
     if "ordinary" in channels:
-        inputs = [("selfhost", channels["selfhost"])] if "selfhost" in channels else []
+        inputs = [("closure", channels["closure"])] if "closure" in channels else []
         seal(channels["ordinary"], "ordinary", plan, inputs)
     output_dir.mkdir(parents=True, exist_ok=True)
     for stage, channel in channels.items():
@@ -269,8 +289,7 @@ def seal(channel, stage, plan, inputs):
         "stage": stage,
         "head_sha": head(),
         "plan_sha256": digest(plan),
-        "seed_manifest_sha256": digest(ROOT / "seed-packages.tsv"),
-        "bootstrap_input_sha256": (bootstrap_digest() if stage != "ordinary" else None),
+        "bootstrap_input_sha256": closure_digest() if stage == "closure" else None,
         "inputs": parents,
         "files": channel_files(channel),
     }
@@ -282,7 +301,7 @@ def merge(output, plan, inputs):
     report = validate_plan(plan)
     expected = set()
     if report["bootstrap_required"]:
-        expected.add("selfhost")
+        expected.add("closure")
     if report["ordinary_recipes"]:
         expected.add("ordinary")
     if not expected or {stage for stage, _ in inputs} != expected:
@@ -293,16 +312,7 @@ def merge(output, plan, inputs):
         states[stage] = verify(channel, stage, plan)
         if channel.resolve() == output.resolve():
             raise ValueError("merge output must differ from its input channels")
-        if stage == "selfhost":
-            # Selfhost also carries the seed's tzdata outside its test manifest.
-            candidates = [
-                str(archive.relative_to(channel))
-                for subdir in ("linux-64", "noarch")
-                for archive in (channel / subdir).glob("*.conda")
-            ]
-        else:
-            candidates = (channel / "stage-packages.txt").read_text().splitlines()
-        for key in candidates:
+        for key in (channel / "stage-packages.txt").read_text().splitlines():
             if key in archives:
                 raise ValueError(f"duplicate publication archive: {key}")
             archives[key] = channel / key

@@ -2,7 +2,7 @@
 set -euo pipefail
 unset LD_LIBRARY_PATH LD_PRELOAD
 if (($# != 2)); then
-  echo 'usage: test-bootstrap-stage.sh CHANNEL PACKAGE_MANIFEST' >&2
+  echo 'usage: test-closure-channel.sh CHANNEL PACKAGE_MANIFEST' >&2
   exit 2
 fi
 CHANNEL="$(cd -- "$1" && pwd)"

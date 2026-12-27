@@ -17,8 +17,7 @@ meson = "1.10.*"
 uv = ">=0.12.20,<0.13"
 
 [tasks]
-bootstrap = "bash scripts/bootstrap.sh"
-check-seed = "bash scripts/check-seed.sh"
+closure = "bash scripts/closure.sh"
 check-result = "bash scripts/check-result.sh"
 graph-audit = "bash scripts/dependency-graph/graph audit"
 graph-test = "bash scripts/dependency-graph/test"

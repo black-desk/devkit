@@ -70,8 +70,8 @@ make install ICU_CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/icu/bin" \
 # TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
 
-# Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
-# aliases for them; result/selfhost install exclusively in the private libdir.
+# The seed stage supplied public runtime SONAME aliases for its tools; the
+# closure installs exclusively in the private libdir.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   for library in "${PREFIX}/lib/devkit/lib/"libicudata.so.* "${PREFIX}/lib/devkit/lib/"libicui18n.so.* "${PREFIX}/lib/devkit/lib/"libicuio.so.* "${PREFIX}/lib/devkit/lib/"libicutest.so.* "${PREFIX}/lib/devkit/lib/"libicutu.so.* "${PREFIX}/lib/devkit/lib/"libicuuc.so.*; do
     [[ -f "${library}" ]] || continue

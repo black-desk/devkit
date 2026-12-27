@@ -74,8 +74,8 @@ done
 # TODO: configure upstream target-specific install RUNPATH.
 devkit-finalize-elf "${PREFIX}"
 
-# Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
-# aliases for them; result/selfhost install exclusively in the private libdir.
+# The seed stage supplied public runtime SONAME aliases for its tools; the
+# closure installs exclusively in the private libdir.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   for library in "${PREFIX}/lib/devkit/lib/"libform.so.* "${PREFIX}/lib/devkit/lib/"libformw.so.* "${PREFIX}/lib/devkit/lib/"libmenu.so.* "${PREFIX}/lib/devkit/lib/"libmenuw.so.* "${PREFIX}/lib/devkit/lib/"libncurses.so.* "${PREFIX}/lib/devkit/lib/"libncurses++.so.* "${PREFIX}/lib/devkit/lib/"libncurses++w.so.* "${PREFIX}/lib/devkit/lib/"libncursesw.so.* "${PREFIX}/lib/devkit/lib/"libpanel.so.* "${PREFIX}/lib/devkit/lib/"libpanelw.so.* "${PREFIX}/lib/devkit/lib/"libtinfo.so.* "${PREFIX}/lib/devkit/lib/"libtinfow.so.*; do
     [[ -f "${library}" ]] || continue

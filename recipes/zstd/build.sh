@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-# Bootstrap skips suites in dirty/result; standalone builds run them by default.
+# The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
   0 | 1) ;;
   *)
@@ -81,8 +81,8 @@ make -C contrib/pzstd -j"${CPU_COUNT}" \
   LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN/../lib/devkit/lib'" all
 install -m 0755 contrib/pzstd/pzstd "${PREFIX}/bin/pzstd"
 
-# Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
-# aliases for them; result/selfhost install exclusively in the private libdir.
+# The seed stage supplied public runtime SONAME aliases for its tools; the
+# closure installs exclusively in the private libdir.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   for library in "${PREFIX}/lib/devkit/lib/"libzstd.so.*; do
     [[ -f "${library}" ]] || continue

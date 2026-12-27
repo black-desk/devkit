@@ -1,0 +1,100 @@
+# The closure iteration as three sequential rounds. Called from
+# packages.yml when the plan selects a closure recipe.
+#
+# Each slot runs one round of scripts/closure.sh: it exits 0 when the round
+# converged and the closure channel is uploaded, 75 when another round is
+# needed, and 1 when round three differs from round two or a
+# verification failure remains. Each following slot runs only after an
+# "incomplete" slot and resumes the round from the work artifact. The status
+# job folds the slot results: "complete" when slot three verified the candidate, otherwise
+# "incomplete"; a failed slot already fails the caller.
+name: Closure stage
+
+on:
+  workflow_call:
+    inputs:
+      output-artifact:
+        type: string
+        required: true
+    outputs:
+      status:
+        description: complete or incomplete
+        value: ${{ jobs.status.outputs.status }}
+
+env:
+  # The driver's deadline leaves room for the round checks and for packing and
+  # uploading the work; a job killed by the timeout cannot upload.
+  STAGE_BUDGET_MINUTES: "320"
+
+jobs:
+  slot-1:
+    uses: ./.github/workflows/package-job.yml
+    with:
+      command: |
+        args=()
+        if [[ "$DEVKIT_RESUME" == true ]]; then args+=(--resume); fi
+        pixi run bash scripts/closure.sh "${args[@]}" --deadline "$DEVKIT_DEADLINE"
+      timeout-minutes: 360
+      budget-minutes: 320
+      file-artifact: level-inputs
+      artifact-name: ${{ inputs.output-artifact }}
+      archive-dir: closure
+      resume-stage: closure
+      work-slot: 1
+      # A merge adopts the tested closure channel of the pull request run.
+      retention-days: 14
+
+  slot-2:
+    needs: [slot-1]
+    if: needs.slot-1.outputs.status == 'incomplete'
+    uses: ./.github/workflows/package-job.yml
+    with:
+      command: |
+        args=()
+        if [[ "$DEVKIT_RESUME" == true ]]; then args+=(--resume); fi
+        pixi run bash scripts/closure.sh "${args[@]}" --deadline "$DEVKIT_DEADLINE"
+      timeout-minutes: 360
+      budget-minutes: 320
+      file-artifact: level-inputs
+      artifact-name: ${{ inputs.output-artifact }}
+      archive-dir: closure
+      resume-stage: closure
+      work-slot: 2
+      retention-days: 14
+
+  slot-3:
+    needs: [slot-2]
+    if: needs.slot-2.outputs.status == 'incomplete'
+    uses: ./.github/workflows/package-job.yml
+    with:
+      command: |
+        args=()
+        if [[ "$DEVKIT_RESUME" == true ]]; then args+=(--resume); fi
+        pixi run bash scripts/closure.sh "${args[@]}" --deadline "$DEVKIT_DEADLINE"
+      timeout-minutes: 360
+      budget-minutes: 320
+      file-artifact: level-inputs
+      artifact-name: ${{ inputs.output-artifact }}
+      archive-dir: closure
+      resume-stage: closure
+      work-slot: 3
+      retention-days: 14
+
+  status:
+    needs: [slot-1, slot-2, slot-3]
+    if: always()
+    runs-on: ubuntu-latest
+    outputs:
+      status: ${{ steps.status.outputs.status }}
+    steps:
+      - name: Fold slot results
+        id: status
+        env:
+          SLOT_3: ${{ needs.slot-3.outputs.status }}
+        run: |
+          if [[ "$SLOT_1" == complete || "$SLOT_2" == complete ||
+                "$SLOT_3" == complete || "$SLOT_4" == complete ]]; then
+            echo "status=complete" >> "$GITHUB_OUTPUT"
+          else
+            echo "status=incomplete" >> "$GITHUB_OUTPUT"
+          fi

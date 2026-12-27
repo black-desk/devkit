@@ -84,8 +84,8 @@ jobs:
       DEVKIT_FINGERPRINTS: ${{ github.workspace }}/.build-output/inputs/fingerprints.json
       DEVKIT_ORDINARY_CACHE: ${{ github.workspace }}/.build-output/inputs/cache
       RESUME_STAGE: ${{ inputs.resume-stage }}
-      # The selfhost stage publishes into the result-rebuild channel.
-      WORK_CHANNEL: ${{ inputs.resume-stage == 'selfhost' && 'result-rebuild' || inputs.resume-stage }}
+      # The closure stage publishes into the closure channel.
+      WORK_CHANNEL: ${{ inputs.resume-stage }}
       WORK_ARTIFACT: ${{ inputs.resume-stage }}-work-${{ github.run_attempt }}-${{ inputs.work-slot }}
     steps:
       - name: Check out repository
@@ -155,8 +155,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/fetch-stage-work.py "$RESUME_STAGE" "${{ inputs.work-slot }}"
 
-      # Stage work restores the current stage's output. A resumed slot still
-      # needs the preceding stage's channel in its separate directory.
+      # Stage work restores the current stage's output. Any downloaded input
+      # channels still need to be extracted into their own directories.
       - name: Extract channels
         if: inputs.channel-artifact != '' || inputs.channel-artifact-pattern != '' || inputs.extra-channel-artifact != ''
         run: |

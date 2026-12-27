@@ -8,9 +8,9 @@ The channel uses canonical package names and does not aim to make its toolchain
 co-installable with conda-forge's toolchain stack in the same environment.
 
 Package outputs, versions, dependencies and tests are defined by
-[`recipes/`](recipes/). [`seed-packages.tsv`](seed-packages.tsv) defines the
-imported seed; [`bootstrap-order.json`](bootstrap-order.json) defines bootstrap
-membership and order. Ordinary build scheduling uses rendered recipe metadata.
+[`recipes/`](recipes/). [`bootstrap-order.json`](bootstrap-order.json) defines
+the closure membership and order. Ordinary build scheduling uses rendered recipe
+metadata.
 
 See [usage notes](docs/usage.md) for channel-specific user configuration,
 [installation policy](docs/development-layout.md) for the shared layout, and
@@ -48,7 +48,7 @@ tests does not establish a self-hosting fixed point.
 - `bootstrap-order.json`: ordered bootstrap membership.
 - `retired-packages.json`: explicitly retired outputs; unlisted removal is
   rejected.
-- `seed-packages.tsv`: fixed seed archive manifest; update deliberately. It
+- `bootstrap-order.json`: the closure's build order; update deliberately. It
   carries Perl for the audit the closure's tests run; the closure has no Python.
   `patchelf` is built from source as a closure recipe, because the finalizer
   depends on it and the later bootstrap stages resolve the closure alone.
@@ -275,59 +275,36 @@ compared equal; the remaining packages are classified in phase 3b. Prefix
 relocation and `info/paths.json` still make installed payload hashes useful for
 logical comparisons.
 
-## Bootstrap generation model
+## Closure iteration
 
-The generated channels represent stages, not the eventual public release layout:
+The published channel is the bootstrap input. The closure is one strongly
+connected component through build and host edges, so a change to one member can
+change the payloads of the others. `scripts/closure.sh` starts from the
+published channel and runs three rounds in `bootstrap-order.json` order. Each
+recipe takes an archive with matching inputs or builds it. The next recipe can
+use that archive immediately. Round three must reproduce round two's archive
+identities, payloads and `depends` before the channel is sealed as
+`channels/closure`. `tzdata` has a recipe, so the channel carries no seed
+archive. The audit is a manual single-round workflow.
 
-```text
-channels/seed     Fixed imported bootstrap input
-channels/dirty    Compiler carrier built from the seed
-channels/result   Self-hosted result generation
-```
+## Running the closure
 
-The eventual channel roles may resemble:
-
-```text
-devkit-bootstrap-<generation>   Verified internal bootstrap generation
-devkit-next                     Candidate release channel
-devkit                          Stable user channel
-```
-
-Names above are channel names, not conda package-name prefixes. Bootstrap
-artifacts should not be promoted merely because they were built; promotion
-should consume a release manifest and a successful verification run.
-
-## Running the bootstrap
-
-The new full bootstrap driver is implemented but its complete fixed point is
-still under validation. After installing Pixi, its entry point is:
+After installing Pixi, the local entry point is:
 
 ```bash
-pixi run bootstrap
+pixi run bash scripts/closure.sh
 ```
 
-This is the canonical command. It removes generated dirty/result channels and
-compilation outputs while retaining seed archives and the per-recipe
-Rattler-Build `src_cache/` directories. A recipe's output directory is shared by
-all bootstrap stages, so later stages reuse its downloaded sources but still
-compile in a freshly cleaned build directory. Package-manager caches use their
-tool defaults. The bootstrap verifies and indexes the seed, builds and publishes
-the dirty and result stages, reruns the result-only fixed point, and executes
-the result checks, including an actual result-only installation and both
-compiler-policy probes. These probes require host GCC development files. Every
-stage follows `bootstrap-order.json`; only its visible channels and variant
-configuration change between stages. Each build stage records per-recipe status
-and duration in `.build-output/stage-work/<channel>/state.json` and can be
-continued after an interruption:
-
-```bash
-pixi run bash scripts/bootstrap.sh dirty --resume
-```
-
-Without `--resume` a stage starts from scratch. `--deadline TIME` stops a stage
-with exit code 75 before a recipe whose estimate would end after the deadline.
-The options, the estimates file and the CI slots are described in the
-[package CI reference](docs/package-ci.md#resumable-bootstrap-stages).
+It reads `.build-output/affected-plan.json`; `PLAN_FILE` overrides it. The
+published channel is `DEVKIT_CHANNEL` (default `https://prefix.dev/black-desk`).
+The iteration reads the fingerprint table from `DEVKIT_FINGERPRINTS` and the
+earlier run's archives from `DEVKIT_ORDINARY_CACHE`; both are optional. Each
+round records its per-recipe progress in
+`.build-output/stage-work/closure/state.json`; `--resume` continues a round and
+`--deadline TIME` stops with exit code 75 before a recipe whose estimate would
+end after the deadline. `scripts/closure.sh test` runs the smoke checks against
+the converged channel. The options, the estimates file and the CI slots are
+described in the [package CI reference](docs/package-ci.md#closure-iteration).
 
 The Pixi environment provides `rattler-build`, `rattler-index`, mamba, and the
 archive tools required by the scripts. The direct script is also available when
@@ -335,18 +312,17 @@ that environment is already active, or when `RATTLER_BUILD` points to a suitable
 executable and the remaining tools are on `PATH`:
 
 ```bash
-./scripts/bootstrap.sh
+./scripts/closure.sh
 ```
 
 Individual checks are available through:
 
 ```bash
-pixi run check-seed
 pixi run check-result
 ```
 
 Local channels passed to rattler-build should use an explicit `./` prefix, for
-example `./channels/result`. A bare relative path can be interpreted as a named
+example `./channels/closure`. A bare relative path can be interpreted as a named
 remote channel.
 
 ### GitHub Actions
@@ -368,31 +344,28 @@ audit workflow described in the
 
 Package builds live in `.github/workflows/packages.yml`. A planning job checks
 version/build-number revisions and calculates the affected closure and the
-ordinary dependency levels once. Three bootstrap jobs build dirty, result and
-selfhost, each as up to three sequential slots of a resumable driver; a slot
-stops itself at a deadline below the six-hour job limit and uploads its state
-and channel, and the next slot resumes from that artifact. They are followed by
-a job for independent package tests and channel smoke checks, then one job per
-ordinary dependency level, a job that assembles the channel and one job per
-recipe for the installed-package tests. Bootstrap stages are skipped when only
-ordinary recipes change; all execution jobs are skipped when no target packages
-change. The
-[resumable bootstrap stages](docs/package-ci.md#resumable-bootstrap-stages) and
+ordinary dependency levels once. A closure job iterates the closure against the
+published channel as three sequential rounds; a round stops itself at a deadline
+below the six-hour job limit and uploads its state and channel, and the next
+round resumes from that artifact. It is followed by a job for independent
+package tests and channel smoke checks, then one job per ordinary dependency
+level, a job that assembles the channel and one job per recipe for the
+installed-package tests. The closure is skipped when only ordinary recipes
+change; all execution jobs are skipped when no target packages change. The
+[closure iteration](docs/package-ci.md#closure-iteration) and
 [the ordinary build](docs/package-ci.md#ordinary-build-and-tests) are described
 in the package CI reference.
 
 The plan travels as an artifact and small job outputs control scheduling.
 Channel artifacts contain archives, repodata, relative package manifests and
-checksums tied to the bootstrap inputs, or to the checkout and plan for ordinary
-outputs. Exact bootstrap cache hits skip the three compilation jobs and still
-run independent tests and smoke checks. Only successfully tested selfhost
-channels enter the cache; a miss rebuilds normally. Each runner creates fresh
-environments; no installed environment or build tree is transferred. The only
-state that crosses jobs for a build is the bootstrap driver's `state.json`
-together with the stage channel it published, and only within one run. Ordinary
-output remains separate from the immutable, tested selfhost input. Publication
-verifies and merges the required artifacts into channels/result. Intentional
-skips pass the final gate; failures, cancellations and unexpected skips do not.
+checksums tied to the closure inputs, or to the checkout and plan for ordinary
+outputs. Each runner creates fresh environments; no installed environment or
+build tree is transferred. The only state that crosses jobs for a build is the
+closure driver's `state.json` together with the channel it published, and only
+within one run. Ordinary output remains separate from the immutable, tested
+closure input. Publication verifies and merges the required artifacts into
+channels/result. Intentional skips pass the final gate; failures, cancellations
+and unexpected skips do not.
 
 Pull requests validate without publishing. Main pushes retain prefix.dev OIDC
 trusted publishing after every required build and test succeeds. The workflow
@@ -403,7 +376,7 @@ lists every uploaded archive; a rerun of a timed-out publish uploads nothing.
 After a successful publish, a cleanup job deletes superseded builds of the same
 version. The channel does not support lockfiles or exact build pins on a
 superseded build; re-resolve against the channel. Planning and stage outcomes
-appear in job summaries. Artifacts are retained for three days, the selfhost and
+appear in job summaries. Artifacts are retained for three days, the closure and
 ordinary channels for fourteen, and logs remain available through Actions.
 
 A build number is the claim that an output changed, and CI verifies the claim
@@ -418,9 +391,10 @@ binary therefore comes from the pull request's run of the same tree. See
 `docs/package-ci.md`.
 
 See [the stage interfaces and artifact protocol](docs/package-ci.md) for input
-channels, skip rules, local commands and validation. `pixi run bootstrap` and
-`scripts/affected-build.sh BASE_SHA` remain local one-command entry points using
-the same independently executable stages as CI.
+channels, skip rules, local commands and validation.
+`pixi run bash scripts/closure.sh` and `scripts/affected-build.sh BASE_SHA`
+remain local one-command entry points using the same independently executable
+stages as CI.
 
 ## Package splits and compatibility names
 
@@ -458,17 +432,12 @@ and [usage notes](docs/usage.md#compiler-modes) for invocation examples.
   execution on hosts with older system runtimes.
 - Define and test the oldest supported host glibc baseline.
 
-## Bootstrap-stage command reference
+## Closure command reference
 
-For individual experiments use `rattler-build build --no-config`, the dirty or
-result variant file, and explicit local channels. Dirty uses dirty then seed;
-result uses completed dirty only; the final rebuild uses completed result only.
-Index each output before a dependent build and avoid stale generation archives.
-Seed GNU libgcc remains public while LLVM-libgcc installs privately. No
-seed-derived libgcc variant or replacement meta package is needed. Dirty
-libraries supply public SONAME compatibility links for seed tools; result and
-selfhost omit those links. The focused seed runtime check is
-`bash scripts/check-seed-llvm-runtime.sh INSTALL_PREFIX`.
+For individual experiments use `rattler-build build --no-config`, the result
+variant file, and explicit local channels: the published channel provides the
+closure and a local overlay provides the packages being rebuilt. Index each
+output before a dependent build and avoid stale generation archives.
 
 After installing a complete compiler/runtime/sysroot environment, run:
 

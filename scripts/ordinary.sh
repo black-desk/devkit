@@ -44,7 +44,7 @@ fi
 
 channels() {
   printf '%s\n' "$CHANNEL"
-  [[ "$BOOTSTRAP_REQUIRED" != true ]] || printf '%s\n' "$ROOT/channels/result-rebuild"
+  [[ "$BOOTSTRAP_REQUIRED" != true ]] || printf '%s\n' "$ROOT/channels/closure"
   printf '%s\n' "$DEVKIT_CHANNEL"
 }
 
@@ -54,10 +54,10 @@ index_channel() {
   rattler-index fs "$CHANNEL" --target-platform noarch >/dev/null
 }
 
-verify_selfhost() {
+verify_closure() {
   [[ "$BOOTSTRAP_REQUIRED" != true ]] || \
     python3 "$ROOT/scripts/channel-artifact.py" verify --plan "$PLAN_FILE" \
-      --channel "$ROOT/channels/result-rebuild" --stage selfhost
+      --channel "$ROOT/channels/closure" --stage closure
 }
 
 # The plan's outputs of one recipe: name, version, build number and action.
@@ -73,7 +73,7 @@ fingerprint_tables() {
   local -a tables=()
   [[ -z "$DEVKIT_FINGERPRINTS" ]] || tables+=("$DEVKIT_FINGERPRINTS")
   tables+=("$CHANNEL")
-  [[ "$BOOTSTRAP_REQUIRED" != true ]] || tables+=("$ROOT/channels/result-rebuild")
+  [[ "$BOOTSTRAP_REQUIRED" != true ]] || tables+=("$ROOT/channels/closure")
   printf '%s\n' "${tables[@]}"
 }
 
@@ -191,7 +191,7 @@ build_level() {
   count="$(jq '.ordinary_levels | length' "$PLAN_FILE")"
   [[ "$level" =~ ^[0-9]+$ ]] && ((level < count)) ||
     { echo "error: no ordinary level $level (plan has $count)" >&2; exit 1; }
-  verify_selfhost
+  verify_closure
   index_channel
   touch "$MANIFEST" "$TAKEN" "$FAILURES"
   local -a channel_args=() tables=() sidecar_args=()
@@ -264,7 +264,7 @@ seal_channel() {
     }
   done < <(jq -r '.ordinary_recipes[], .retest_recipes[]' "$PLAN_FILE")
   local -a input_args=()
-  [[ "$BOOTSTRAP_REQUIRED" != true ]] || input_args=(--input selfhost "$ROOT/channels/result-rebuild")
+  [[ "$BOOTSTRAP_REQUIRED" != true ]] || input_args=(--input closure "$ROOT/channels/closure")
   python3 "$ROOT/scripts/channel-artifact.py" seal --plan "$PLAN_FILE" \
     --channel "$CHANNEL" --stage ordinary "${input_args[@]}"
 }

@@ -20,8 +20,9 @@ lands. Numbers below come from `graph audit --json` on the current recipes.
   recipe builds with `clang` and `clang` itself hosts `libcxx`, `libxml2`,
   `zlib` and `zstd`. Only `gettext`, `sysroot` and `ca-certificates` sit outside
   it.
-- `packages.yml` runs `dirty`, `result` and `selfhost` as three serial jobs.
-  Since phase 1 each stage runs as up to three slots of one resumable driver.
+- Before phase 5, `packages.yml` runs `dirty`, `result` and `selfhost` as three
+  serial jobs. Since phase 1 each stage runs as up to three slots of one
+  resumable driver.
 - `rustup` imports the upstream `rustup-init` binary; `python` installs a
   python-build-standalone archive through uv.
 
@@ -133,7 +134,7 @@ for the resulting behavior.
   state being restored only from an artifact of the same run; a state that
   outlives its run, for example in durable storage, needs an input check before
   a `done` entry may be trusted.
-- Validate this step locally with a test beside `test-bootstrap-stage.sh`; it
+- Validate this step locally with a test beside `test-closure-channel.sh`; it
   does not change CI.
 
 #### 1b. Artifacts, deadline and continuation jobs
@@ -569,10 +570,10 @@ has to be configured elsewhere.
 
 ### 4. Output-equality pruning
 
-Status: the ordinary pipeline implements fingerprint reuse and manifest
-publication. The manual audit verifies the manifest and published outputs. The
-first full-scope audit after publication and the independent second build in the
-PR design below are pending.
+Status: the branch implements the fingerprint and publication path and the
+manual audit with manifest validation. A full-scope audit against the published
+channel is pending. The independent second build in the PR design below is also
+pending.
 
 The channel is a fixed point of rebuilding: every published package rebuilds to
 the same payload and `depends` from the published channel. Phase 3 verified that
@@ -654,11 +655,11 @@ dependencies up in them and they are the cache index of the next run. The Plan
 job fetches the table and the ordinary channel of the latest earlier run of the
 branch as one artifact for the levels. Publish merges the previous table with
 the run's sidecars and the uploaded set and uploads the result; the cleanup
-keeps only its newest version. Plan initializes a missing table from the
-published archives before any build starts. It records published contents and
-uses them for dependency payload hashes. The staged bootstrap records its
-archives without a build fingerprint. Ordinary builds record the inputs used to
-produce their archives.
+keeps only its newest version. When there is no table, the Plan job reads the
+published archives to record their contents (`fingerprints.py table-init`). The
+initial table supplies dependency payload hashes. A recipe's input fingerprint
+comes from a verified build, since a live render cannot establish which inputs
+produced an already published archive.
 
 #### Build numbers, pins and helpers
 
@@ -704,16 +705,19 @@ build inputs; only the build driver is, until it becomes a package.
    the skip at level start, the upload plan that leaves an equal published build
    alone and refuses a different one, manifest publication and its cleanup
    exception. The bootstrap cache key stays the raw-file hash of the driver and
-   the closure's recipes; the stages rebuild the closure as one generation, and
-   taking single members is deferred until a closure change is frequent enough
-   to measure.
-5. Audit: compare the installation payload and run dependencies at full scope,
-   and check the published manifest.
+   the closure's recipes; the stages rebuild the closure as one generation until
+   phase 5 replaces them with the fingerprint iteration.
+5. Audit: the same comparison at full scope and manifest validation, as a manual
+   single-round workflow. A failed audit does nothing. Host differences are
+   accepted as a cost limitation and are not audited; the audit of the build
+   process and the occasional manual run are the fallback.
 
 ### 5. Bootstrap the closure from the published channel
 
-Status: planned. Phase 4 keeps the staged bootstrap while the fingerprint
-manifest is published and the full-scope audit is run.
+Status: the closure iteration is implemented on the branch. The rollout still
+requires a successful full-scope phase 4 audit against the published channel.
+The iteration replaces the seed and the three fixed stages, and tzdata is a
+recipe.
 
 Dependencies: phase 4, including the full-scope audit of step 5: the published
 channel must be a verified fixed point before it becomes the bootstrap input.
@@ -888,28 +892,14 @@ a superseded build are not supported.
   revisit with a per-recipe resumable build.
 - Per-recipe resumable builds (`long` recipes). Only when a single recipe
   approaches one job's budget.
-- Taking single members of the bootstrap closure by fingerprint. The result and
-  selfhost stages resolve from the closure alone and rebuild every member; a
-  member whose inputs match the input channel's archive could be taken instead.
-  Only when a closure change is frequent enough to measure.
-- Per-package reuse inside the bootstrap closure. The bootstrap cache has one
-  key for the whole generation, so a changed closure member reruns the three
-  stages even when every other member would hit. Only when closure changes are
-  frequent enough to measure.
 - Splitting `python` into an interpreter package and a standard-library package.
   The split lets the bytecode normalizer declare the interpreter as a run
   dependency instead of shipping inside `python`, and a from-source build
   (phase 6) needs an existing Python as a build dependency anyway, so the
   planner then has to accept a recipe that depends on the published build of its
   own package. Decide both with phase 6.
-- Bootstrapping from the published channel instead of the seed. The published
-  run-time closure already names no package outside the channel; the seed only
-  starts the first generation. Dropping it means a broken channel cannot be
-  rebuilt from nothing, which Debian also accepts. Decide with phase 5.
 - Node.js from source. Its build fits the job limit; its test suite is the part
   to schedule separately. Requires phase 6 first.
-- Moving the whole-closure bootstrap cache from artifacts to durable storage.
-  Only if measurement shows the three-day retention causes repeated builds.
 
 ## Rejected
 

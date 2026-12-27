@@ -70,7 +70,10 @@ jq --arg head "$HEAD_SHA" --arg base "$BASE_SHA" '
   } + {
     head_sha: $head,
     base_sha: $base,
-    bootstrap_required: any(.selected[]; .bootstrap)
+    bootstrap_required: any(.selected[]; .bootstrap),
+    # The closure is iterated against the published channel in the pull
+    # request path; the old staged bootstrap is gone.
+    closure_iteration: true
   }
 ' "$PLAN_FILE" >"$PLAN_FILE.tmp"
 mv "$PLAN_FILE.tmp" "$PLAN_FILE"

@@ -62,7 +62,7 @@ def is_noarch(recipe: str) -> bool:
 
 
 def variant_config(recipe: str) -> Path | None:
-    """Match bootstrap.sh: closure recipes build with the result variant.
+    """Match the closure iteration: closure recipes build with the result variant.
 
     The two noarch closure packages and every ordinary package build without a
     variant config, exactly as the published channel did.
