@@ -139,13 +139,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/fetch-stage-work.py "$RESUME_STAGE" "${{ inputs.work-slot }}"
 
-      # A resumed slot already contains the input channel in its work
-      # artifact; extracting the input channel again would overwrite the
-      # repodata that lists the partially built packages.
+      # Stage work restores the current stage's output. A resumed slot still
+      # needs the preceding stage's channel in its separate directory.
       - name: Extract channels
-        if: >-
-          (inputs.channel-artifact != '' || inputs.channel-artifact-pattern != '' || inputs.extra-channel-artifact != '')
-          && (inputs.resume-stage == '' || steps.work.outputs.resume != 'true')
+        if: inputs.channel-artifact != '' || inputs.channel-artifact-pattern != '' || inputs.extra-channel-artifact != ''
         run: |
           mkdir -p channels
           # Level artifacts carry a cumulative recipe map, so the highest
