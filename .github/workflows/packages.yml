@@ -73,11 +73,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" != push ]]; then
-            echo "base=$PR_BASE" >>"$GITHUB_OUTPUT"
-            exit 0
-          fi
-          base="$EVENT_BEFORE"
+          base="${PR_BASE:-$EVENT_BEFORE}"
           runs_url="repos/$GITHUB_REPOSITORY/actions/workflows/packages.yml/runs"
           runs_url+='?branch=main&event=push&status=completed&per_page=30'
           runs="$(gh api --paginate "$runs_url")"
@@ -90,7 +86,8 @@ jobs:
                 jq -sr '[.[].jobs[] | select(.name == "Publish")] | first | .conclusion // "missing"'
             )"
             if [[ "$publish" == success ]]; then
-              base="$sha"
+              echo "published_run=$run_id" >>"$GITHUB_OUTPUT"
+              if [[ "$EVENT_NAME" == push ]]; then base="$sha"; fi
               break
             fi
           done < <(jq -r '.workflow_runs[] | "\(.id) \(.head_sha)"' <<<"$runs")
@@ -240,6 +237,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ORDINARY_REQUIRED: ${{ steps.plan.outputs.ordinary_required }}
           BOOTSTRAP_REQUIRED: ${{ steps.plan.outputs.bootstrap_required }}
+          PUBLISHED_RUN: ${{ steps.base.outputs.published_run }}
         run: |
           set -euo pipefail
           mkdir -p .build-output/level-inputs
@@ -252,6 +250,16 @@ jobs:
             status=$?
             [[ "$status" == 3 ]] || exit "$status"
             if [[ "$ORDINARY_REQUIRED" == true || "$BOOTSTRAP_REQUIRED" == true ]]; then
+              # A legacy publish may finish before prefix.dev indexes the new builds.
+              if [[ -n "$PUBLISHED_RUN" ]]; then
+                manifest_available="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLISHED_RUN/artifacts?per_page=100" \
+                  --jq 'any(.artifacts[]; .name == "published-manifest" and (.expired | not))')"
+                if [[ "$manifest_available" == true ]]; then
+                  gh run download "$PUBLISHED_RUN" --name published-manifest --dir .build-output/baseline
+                  pixi run python scripts/channel-index.py wait --channel "$DEVKIT_CHANNEL" \
+                    --manifest .build-output/baseline/published-manifest.json
+                fi
+              fi
               pixi run bash "$graph" fingerprints table-init --channel "$DEVKIT_CHANNEL" \
                 --output .build-output/level-inputs/fingerprints.json
             fi
