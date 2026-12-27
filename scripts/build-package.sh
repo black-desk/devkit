@@ -12,14 +12,16 @@ set -euo pipefail
 ROOT="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
 RECIPE='' OUTPUT_DIR='' VARIANT_CONFIG=''
+fingerprint_tables=()
 while (($#)); do
   case "$1" in
-    --recipe | --output-dir | --variant-config)
+    --recipe | --output-dir | --variant-config | --fingerprint-table)
       (($# >= 2)) || { echo "error: $1 needs a value" >&2; exit 2; }
       case "$1" in
         --recipe) RECIPE="$2" ;;
         --output-dir) OUTPUT_DIR="$2" ;;
         --variant-config) VARIANT_CONFIG="$2" ;;
+        --fingerprint-table) fingerprint_tables+=("$2") ;;
       esac
       shift
       ;;
@@ -27,7 +29,7 @@ while (($#)); do
       shift
       break
       ;;
-    *) echo "usage: build-package.sh --recipe NAME --output-dir DIR [--variant-config FILE] -- [rattler-build build args]" >&2; exit 2 ;;
+    *) echo "usage: build-package.sh --recipe NAME --output-dir DIR [--variant-config FILE] [--fingerprint-table PATH] -- [rattler-build build args]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -135,11 +137,10 @@ fi
 # same channels and variant. The sidecar travels beside the archive: the
 # levels after this one look the dependencies up in it, and the publish job
 # merges the sidecars into the channel's manifest.
-if ((${#archives[@]})); then
-  mapfile -t fingerprint_tables < <(tr ' ' '\n' <<<"${DEVKIT_FINGERPRINT_TABLES:-}" | grep -E '^.')
+if ((${#fingerprint_tables[@]})); then
   for archive in "${archives[@]}"; do
     DEVKIT_RENDER_DIR="$WORK/out/render" bash "$ROOT/scripts/dependency-graph/graph" \
       fingerprints sidecar --archive "$archive" --recipe-dir "$ROOT/recipes/$RECIPE" \
-      "${variant_args[@]}" "$@" ${fingerprint_tables[@]+"--tables" "${fingerprint_tables[@]}"}
+      "${variant_args[@]}" "$@" --tables "${fingerprint_tables[@]}"
   done
 fi

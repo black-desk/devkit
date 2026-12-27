@@ -467,11 +467,13 @@ if sub == 'decide':
             archives.append(str(target))
     print(json.dumps({'decision': 'skip' if archives else 'build', 'archives': archives,
                       'reason': 'fixture'}))
+elif sub == 'sidecar':
+    pass
 elif sub == 'fetch-published':
     name = args[args.index('--name') + 1]
     source = Path(os.environ.get('PIPELINE_PUBLISHED_DIR', '/nonexistent')) / (name + '.conda')
     if not source.is_file():
-        sys.exit(1)
+        sys.exit(3)
     destination = Path(args[args.index('--destination') + 1]) / 'linux-64'
     destination.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination / 'published.conda')
@@ -517,7 +519,12 @@ if args[0]=='build' and os.environ.get('FAIL_BUILD')==recipe:
  sys.exit(1)
 output=Path(args[args.index('--output-dir')+1])/'linux-64'
 output.mkdir(parents=True,exist_ok=True)
-(output/(recipe+'.conda')).write_text(recipe)
+filename = recipe + '.conda'
+if recipe in ('first', 'second'):
+ plan = json.loads(Path(os.environ['PLAN_FILE']).read_text())
+ item = next(item for item in plan['selected'] if item['recipe'] == 'recipes/' + recipe)
+ filename = f"{recipe}-{item['version']}-{item['build_string']}.conda"
+(output / filename).write_text(recipe)
 """,
         )
         self.write_script(
@@ -597,7 +604,16 @@ PY
     ):
         selected = [{"bootstrap": True, "recipe": "recipes/cmake"}] if bootstrap else []
         selected += [
-            {"bootstrap": False, "recipe": "recipes/" + r, **(fields or {}).get(r, {})}
+            {
+                "bootstrap": False,
+                "recipe": "recipes/" + r,
+                "package": r,
+                "version": "1.0",
+                "build_number": 0,
+                "build_string": "h0_0",
+                "action": "publish",
+                **(fields or {}).get(r, {}),
+            }
             for r in ordinary
         ]
         selected += [
@@ -1061,13 +1077,21 @@ else:
         return directory
 
     def test_level_takes_an_archive_whose_inputs_match_the_published_one(self):
-        self.set_plan(False, ["first", "second"], levels=[["first", "second"]])
+        self.set_plan(
+            False,
+            ["first", "second"],
+            levels=[["first", "second"]],
+            fields={"first": {"action": "verify"}},
+        )
         skip = self.root / "skip"
         skip.mkdir()
         (skip / "first-1.0-h0_0.conda").write_text("taken")
         self.run_cmd(
             ["bash", "scripts/ordinary.sh", "level", "0"],
-            extra={"PIPELINE_SKIP_DIR": str(skip)},
+            extra={
+                "PIPELINE_SKIP_DIR": str(skip),
+                "PIPELINE_PUBLISHED_DIR": str(self.published("first")),
+            },
         )
         self.assertEqual(self.builds(), ["second"])
         channel = self.root / "channels/ordinary"
@@ -1077,7 +1101,7 @@ else:
         )
         self.assertEqual(
             (channel / "stage-packages.txt").read_text().splitlines(),
-            ["linux-64/second.conda"],
+            ["linux-64/second-1.0-h0_0.conda"],
         )
         self.assertIn(
             "first\tlinux-64/first-1.0-h0_0.conda",
@@ -1111,7 +1135,7 @@ else:
         self.assertIn("first 1.0 0 changed without a bump", result.stderr)
         # The differing archive stays in the channel so consumers can be verified.
         self.assertTrue(
-            (self.root / "channels/ordinary/linux-64/first.conda").is_file()
+            (self.root / "channels/ordinary/linux-64/first-1.0-h0_0.conda").is_file()
         )
 
     def test_unbumped_rebuild_that_is_equal_is_not_published(self):
@@ -1137,7 +1161,7 @@ else:
         self.assertEqual((channel / "stage-packages.txt").read_text(), "")
         self.assertEqual(
             (channel / "taken-packages.txt").read_text().splitlines(),
-            ["linux-64/first.conda"],
+            ["linux-64/first-1.0-h0_0.conda"],
         )
 
     def test_bumped_rebuild_that_is_equal_fails_the_level(self):
@@ -1223,7 +1247,10 @@ else:
             (self.root / "channels/ordinary/recipe-packages.txt")
             .read_text()
             .splitlines(),
-            ["first\tlinux-64/first.conda", "second\tlinux-64/second.conda"],
+            [
+                "first\tlinux-64/first-1.0-h0_0.conda",
+                "second\tlinux-64/second-1.0-h0_0.conda",
+            ],
         )
         for call in builds + tests:
             args = call["args"]
@@ -1239,7 +1266,7 @@ else:
             (self.root / "channels/ordinary/stage-packages.txt")
             .read_text()
             .splitlines(),
-            ["linux-64/first.conda", "linux-64/second.conda"],
+            ["linux-64/first-1.0-h0_0.conda", "linux-64/second-1.0-h0_0.conda"],
         )
 
     def test_ordinary_after_bootstrap_preserves_selfhost_input(self):
@@ -1284,7 +1311,7 @@ else:
                 p.name
                 for p in (self.root / "channels/publication/linux-64").glob("*.conda")
             },
-            {"llvm-libgcc.conda", "cmake.conda", "first.conda"},
+            {"llvm-libgcc.conda", "cmake.conda", "first-1.0-h0_0.conda"},
         )
         self.assertEqual(state.read_bytes(), before)
 

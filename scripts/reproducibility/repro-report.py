@@ -63,6 +63,8 @@ def detail(item: dict) -> str:
         ]
         paths = []
         for comparison in comparisons:
+            if comparison.get("compare", {}).get("depends_equal") is False:
+                paths.append("info/index.json (depends)")
             paths.extend(
                 difference["path"]
                 for difference in comparison.get("compare", {}).get("differences", [])
@@ -79,7 +81,10 @@ def detail(item: dict) -> str:
         ]
         return errors[0] if errors else "not published"
     if status == "error":
-        return (item.get("error") or "error").strip().splitlines()[-1]
+        errors = [c["error"] for c in item.get("comparisons", []) if c.get("error")]
+        return (
+            (item.get("error") or next(iter(errors), "error")).strip().splitlines()[-1]
+        )
     if status == "missing":
         return "no result artifact"
     if status == "no-archive":

@@ -6,7 +6,6 @@ import json
 import tarfile
 import tempfile
 import unittest
-import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -210,7 +209,15 @@ class FingerprintsTests(unittest.TestCase):
         rebuilt_dep = FP.fingerprint(
             render(deps=(("build", "dep", "2.0", "h2_1", "sha-dep-2", None),)),
             self.recipe_dir,
-            [table({**dep_entry(build="h2_1"), "payload_hash": "payload-dep"})],
+            [
+                table(
+                    {
+                        **dep_entry(build="h2_1"),
+                        "payload_hash": "payload-dep",
+                        "sha256": "sha-dep-2",
+                    }
+                )
+            ],
             self.root,
         )
         self.assertEqual(base["fingerprint"], rebuilt_dep["fingerprint"])
@@ -301,13 +308,17 @@ class FingerprintsTests(unittest.TestCase):
             "filename": "other-2.0-o_0.conda",
         }
         # dep was not uploaded: both of its builds stay, the new package joins.
-        merged = FP.merge_table(old, [other], {("other", "2.0", "linux-64")})
+        merged = FP.merge_table(
+            old, [other, uploaded_pkg], {("other", "2.0", "linux-64", "o_0")}
+        )
         self.assertEqual(
             sorted((p["name"], p["build_string"]) for p in merged["packages"]),
             [("dep", "h2_0"), ("dep", "h2_9"), ("other", "o_0")],
         )
         # Uploading dep replaces its superseded builds; other stays.
-        merged = FP.merge_table(merged, [uploaded_pkg], {("dep", "2.0", "linux-64")})
+        merged = FP.merge_table(
+            merged, [uploaded_pkg], {("dep", "2.0", "linux-64", "h2_10")}
+        )
         self.assertEqual(
             sorted(p["filename"] for p in merged["packages"]),
             ["dep-2.0-h2_10.conda", "other-2.0-o_0.conda"],
@@ -327,6 +338,23 @@ class FingerprintsTests(unittest.TestCase):
         empty.mkdir()
         index(empty)
         self.assertIsNone(FP.fetch_manifest(empty.as_uri(), output))
+
+    def test_merge_keeps_published_checksum_for_equal_bootstrap_archive(self):
+        published = make_conda(
+            self.root / "old", "pkg", "1.0", 0, "h1_0", {"bin/x": b"one"}
+        )
+        rebuilt = make_conda(
+            self.root / "rebuilt", "pkg", "1.0", 0, "h1_0", {"bin/x": b"one"}
+        )
+        with zipfile.ZipFile(rebuilt, "a") as bundle:
+            bundle.comment = b"different container bytes"
+        entry = FP.archive_entry(published)
+        rebuilt_entry = FP.archive_entry(rebuilt)
+        self.assertNotEqual(entry["sha256"], rebuilt_entry["sha256"])
+        merged = FP.merge_table(
+            table(entry), [rebuilt_entry], {("pkg", "1.0", "linux-64", "h1_0")}
+        )
+        self.assertEqual(merged["packages"], [entry])
 
     def test_variant_config_follows_the_recipe_condition(self):
         # A recipe that selects its toolchain with the bare condition needs
@@ -377,7 +405,7 @@ class FingerprintsTests(unittest.TestCase):
         import shutil
         import zipfile
 
-        rebuilt = self.root / "rebuilt.conda"
+        rebuilt = self.root / published.name
         shutil.copy2(published, rebuilt)
         with zipfile.ZipFile(rebuilt, "a") as bundle:
             bundle.comment = b"another build"
@@ -387,6 +415,18 @@ class FingerprintsTests(unittest.TestCase):
             self.root / "changed", "pkg", "1.0", 0, "h1_0", {"bin/x": b"two"}
         )
         upload, conflicts = FP.upload_plan([changed], tables)
+        self.assertEqual(upload, [])
+        self.assertEqual(len(conflicts), 1)
+        changed_depends = make_conda(
+            self.root / "changed-depends",
+            "pkg",
+            "1.0",
+            0,
+            "h1_0",
+            {"bin/x": b"one"},
+            ["dep >=3"],
+        )
+        upload, conflicts = FP.upload_plan([changed_depends], tables)
         self.assertEqual(upload, [])
         self.assertEqual(len(conflicts), 1)
         # A new identity is uploaded.
@@ -423,61 +463,23 @@ class FingerprintsTests(unittest.TestCase):
         self.assertEqual(len(conflicts), 1)
         self.assertIn("build 3 is below the published build 7", conflicts[0])
 
-    def test_table_init_seeds_payload_hashes_then_fingerprints(self):
+    def test_table_init_records_published_contents_without_guessing_inputs(self):
         channel = self.root / "init-channel"
         dep = make_conda(channel, "dep", "2.0", 0, "h2_0", {"lib/libdep.so": b"d"})
         pkg = make_conda(channel, "pkg", "1.0", 0, "h1_0", {"bin/x": b"one"})
-        index(channel, dep, pkg)
-        recipes = self.root / "recipes"
-        # pkg's recipe is at build 0; the channel also holds a newer build 1.
-        (recipes / "dep").mkdir(parents=True)
-        (recipes / "dep" / "recipe.yaml").write_text("name: dep\n")
-
-        def fake_render(recipe, rattler_build, channels, variant_config):
-            name = recipe.parent.name
-            if name == "pkg":
-                return [render()]
-            return [
-                {
-                    "recipe": {
-                        "package": {"name": "dep", "version": "2.0"},
-                        "build": {"number": 0, "string": "h2_0"},
-                    },
-                    "build_configuration": {},
-                    "finalized_dependencies": None,
-                }
-            ]
-
-        with unittest.mock.patch.object(FP, "render", side_effect=fake_render):
-            table = FP.table_init(
-                channel.as_uri(),
-                "rattler-build",
-                [self.recipe_dir, recipes / "dep"],
-                self.root,
-            )
-        by_name = {e["name"]: e for e in table["packages"]}
-        self.assertEqual(sorted(by_name), ["dep", "pkg"])
-        self.assertEqual(by_name["pkg"]["build_number"], 0)
-        self.assertEqual(by_name["pkg"]["payload_hash"], FP.payload_hash(pkg))
-        # dep's fingerprint needs no dependency; pkg's needs dep's payload.
-        self.assertEqual(
-            by_name["pkg"]["fingerprint"],
-            FP.fingerprint(render(), self.recipe_dir, [table], self.root)[
-                "fingerprint"
-            ],
-        )
-        # A recipe whose identity is not the published build gets no entry.
         newer = make_conda(channel, "pkg", "1.0", 1, "h1_1", {"bin/x": b"two"})
         index(channel, dep, pkg, newer)
-        FP._REPODATA.clear()
-        with unittest.mock.patch.object(FP, "render", side_effect=fake_render):
-            table = FP.table_init(
-                channel.as_uri(),
-                "rattler-build",
-                [self.recipe_dir, recipes / "dep"],
-                self.root,
-            )
-        self.assertEqual([e["name"] for e in table["packages"]], ["dep"])
+        manifest = FP.table_init(channel.as_uri())
+        entries = {e["filename"]: e for e in manifest["packages"]}
+        self.assertEqual(set(entries), {dep.name, pkg.name, newer.name})
+        self.assertEqual(entries[pkg.name]["payload_hash"], FP.payload_hash(pkg))
+        self.assertIsNone(entries[pkg.name]["fingerprint"])
+        FP.validate_manifest(channel.as_uri(), manifest)
+        manifest["packages"] = [
+            entry for entry in manifest["packages"] if entry["filename"] != newer.name
+        ]
+        with self.assertRaisesRegex(ValueError, "missing from manifest"):
+            FP.validate_manifest(channel.as_uri(), manifest)
 
     def test_decide_takes_the_published_archive_or_builds(self):
         channel = self.root / "channel"
@@ -512,7 +514,7 @@ class FingerprintsTests(unittest.TestCase):
             root=self.root,
         )
         self.assertEqual(decision["decision"], "build")
-        self.assertEqual(decision["reason"], "inputs of pkg 0 changed")
+        self.assertEqual(decision["reason"], "no matching fingerprint for pkg 0")
         # No published build of the identity: a new output is built.
         decision = FP.decide(
             [render(number=1, string="h1_1")],
@@ -522,7 +524,7 @@ class FingerprintsTests(unittest.TestCase):
             self.root / "d3",
             root=self.root,
         )
-        self.assertEqual(decision["reason"], "no published build of pkg 1")
+        self.assertEqual(decision["reason"], "no matching fingerprint for pkg 1")
         # An earlier run's archive is taken before the channel is asked.
         (self.recipe_dir / "tests" / "smoke.sh").write_text("true\n")
         cache = self.root / "cache"

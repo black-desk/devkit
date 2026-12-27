@@ -240,18 +240,18 @@ rendered recipe with its number and string, the recipe's files, the variant, the
 build driver and every dependency of the build environment as (kind, name,
 version, payload hash). A dependency enters by its payload, so a rebuilt
 dependency with the same files does not disturb its consumers; the number is
-part of the fingerprint, so a bumped package is never taken. An equal
-fingerprint takes the archive instead of building it, from the ordinary channel
-of the latest earlier run of the same branch or from the published channel. A
-different one builds, and the result is compared with the newest published
-archive of the version: a bump must differ in the payload or in `depends`, an
-unbumped rebuild must be equal. An unbumped rebuild that differs stays in the
-channel so that its consumers are verified in the same run, and the level fails
-at its end with the complete list; `scripts/bump-build-numbers.py` turns that
-list into the bump for the next round, which then takes everything else from the
-cache or the channel. An unbumped rebuild that is equal is the published archive
-and is not published again. The publication merge skips everything the stage
-took.
+part of the fingerprint, so a cached archive with a different number cannot be
+taken. An equal fingerprint takes the archive from the working channel, the
+latest earlier run of the branch or the published channel. A cache hit skips the
+build. Both cached and freshly built archives are compared with the newest
+published archive of the version: a bump must differ in the payload or in
+`depends`, an unbumped rebuild must be equal. An unbumped rebuild that differs
+stays in the channel so that its consumers are verified in the same run, and the
+level fails at its end with the complete list; `scripts/bump-build-numbers.py`
+turns that list into the bump for the next round, which then takes everything
+else from the cache or the channel. The stage publication manifest contains the
+verified new archives, including any reused from cache. Publishing reads that
+manifest and leaves equal existing builds in place.
 
 A change to the build driver, to `variants/` or to one of the global input files
 the planner lists selects every output and changes the bootstrap cache key. The
@@ -272,19 +272,19 @@ channel. The inputs are the published channel URL (default
 `https://prefix.dev/black-desk`) and an optional space-separated recipe list; an
 empty list selects every recipe.
 
-- The plan job writes one matrix entry per recipe.
+- The plan job writes one matrix entry per recipe and validates the published
+  fingerprint table against repodata.
 - Each audit job checks out the repository, runs
   `scripts/reproducibility/repro-audit.py` for one recipe and uploads its result
   and rebuilt archives. The script builds with the published channel as the only
   channel, using the same variant selection as the pipeline: closure recipes use
   `variants/result.yaml`, noarch closure packages and ordinary recipes use no
   variant config. It then downloads the newest published archive with the same
-  name and version and compares it with `scripts/compare-archives.py`.
-- A build failure, a missing published archive or a payload difference is a
-  recorded result, not a job failure. The matrix runs to the end of the
-  repository; the report job aggregates the result artifacts into `summary.json`
-  and `report.md`, uploads them as `reproducibility-report` and writes the
-  report to the job summary.
+  name and version, checks its archive checksum, payload and run dependencies
+  against the table, and compares the rebuilt payload and run dependencies.
+- Each matrix job records its result. The report job uploads `summary.json` and
+  `report.md` as `reproducibility-report` and writes the job summary before
+  failing if any selected recipe did not match.
 
 The audit's scripts and tests live under `scripts/reproducibility/`. The planner
 does not treat them as global inputs, so a change to the audit does not select a
@@ -354,15 +354,18 @@ skipped stage.
 The publish job also publishes the channel's fingerprint table as the noarch
 package `devkit-manifest`, version `0.<run id>`: the previous table with the
 sidecars of this run's archives merged in, and the superseded builds of the
-uploaded packages removed, which is what the cleanup deletes. Before the first
-table exists, the job derives it from the channel: every published archive's
-payload hash, then every recipe's fingerprint from a live render, so that the
-next run can take anything that did not change. The upload is refused when the
-channel already holds a higher build of an uploaded version, which can happen
-when another branch was published in the meantime. After a successful publish,
-the `channel-cleanup` job deletes superseded builds of the same version from the
-manifest of uploaded archives, and every older version of `devkit-manifest`. The
-channel does not support lockfiles or exact build pins on a superseded build.
+uploaded packages removed, which is what the cleanup deletes. If the channel has
+no table, Plan records the published archives and their payload hashes and run
+dependencies before any build starts. Published archives acquire an input
+fingerprint only once a build has established it and the outputs compare equal.
+The same initialization can recover hashes after a missing table. Archives from
+the staged bootstrap have their contents recorded without a build fingerprint.
+The upload is refused when the channel already holds a higher build of an
+uploaded version, which can happen when another branch was published in the
+meantime. After a successful publish, the `channel-cleanup` job deletes
+superseded builds of the same version from the manifest of uploaded archives,
+and every older version of `devkit-manifest`. The channel does not support
+lockfiles or exact build pins on a superseded build.
 
 ## Reusing completed bootstrap builds
 

@@ -120,6 +120,24 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(result["status"], "different")
         self.assertEqual(result["comparisons"][0]["status"], "different")
 
+    def test_different_run_dependencies_are_different(self):
+        payload = {"lib/data": b"hello"}
+        published = self.root / "published.conda"
+        make_conda(
+            published,
+            payload,
+            {"name": "test", "version": "1.0", "build": "h1_1", "depends": ["perl"]},
+        )
+        with (
+            patch.object(REPRO, "build", self.build_ok(payload)),
+            patch.object(REPRO.FETCH, "fetch", return_value=published),
+        ):
+            result = REPRO.audit(
+                "test", "https://example.test", self.output, self.result
+            )
+        self.assertEqual(result["status"], "different")
+        self.assertFalse(result["comparisons"][0]["compare"]["depends_equal"])
+
     def test_build_failure_is_recorded(self):
         def build(recipe, channel, output_dir, log_path):
             log_path.parent.mkdir(parents=True, exist_ok=True)
