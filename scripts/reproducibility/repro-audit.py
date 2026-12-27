@@ -30,7 +30,9 @@ def load(name: str, path: Path):
 
 
 FETCH = load("fetch_published", Path(__file__).with_name("fetch-published.py"))
-COMPARE = load("compare_archives", ROOT / "scripts/compare-archives.py")
+FP = load(
+    "fingerprints", ROOT / "scripts/dependency-graph/dependency_graph/fingerprints.py"
+)
 
 
 def bootstrap_order() -> set[str]:
@@ -85,7 +87,7 @@ def build(recipe: str, channel: str, output_dir: Path, log_path: Path) -> int:
     command += ["--", "--channel", channel]
     log_path.parent.mkdir(parents=True, exist_ok=True)
     # Source-tree tests belong to the pull-request pipeline; the audit measures
-    # payload equality and uses the same test skipping as the bootstrap stages.
+    # payload equality and uses the same test skipping as the closure builds.
     env = dict(os.environ, DEVKIT_RUN_TESTS="0")
     with log_path.open("wb") as log:
         process = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, env=env)
@@ -108,7 +110,9 @@ def truncate(report: dict) -> dict:
     return result
 
 
-def audit(recipe: str, channel: str, output_dir: Path, result_path: Path) -> dict:
+def audit(
+    recipe: str, channel: str, output_dir: Path, result_path: Path, table=None
+) -> dict:
     result = {
         "recipe": recipe,
         "channel": channel,
@@ -130,6 +134,10 @@ def audit(recipe: str, channel: str, output_dir: Path, result_path: Path) -> dic
         result["build_log_tail"] = tail(log_path)
         return result
     statuses = []
+    published_entries = {
+        (entry["subdir"], entry["filename"]): entry
+        for entry in (table or {}).get("packages", [])
+    }
     for archive in archives:
         comparison = {"archive": archive.name, "status": "error"}
         try:
@@ -144,9 +152,17 @@ def audit(recipe: str, channel: str, output_dir: Path, result_path: Path) -> dic
             statuses.append(comparison["status"])
             continue
         try:
-            report = COMPARE.compare(
-                COMPARE.members(archive), COMPARE.members(published)
-            )
+            if table is not None:
+                entry = published_entries[(published.parent.name, published.name)]
+                if (
+                    FP.sha256_file(published) != entry["sha256"]
+                    or FP.payload_hash(published) != entry["payload_hash"]
+                    or FP.depends(published) != entry["depends"]
+                ):
+                    raise ValueError(
+                        f"published archive disagrees with manifest: {published.name}"
+                    )
+            report = FP.compare(archive, published)
             comparison["status"] = "equal" if report["equal"] else "different"
             comparison["compare"] = truncate(report)
         except Exception as error:  # noqa: BLE001 - recorded per package
@@ -173,10 +189,17 @@ def main() -> None:
     parser.add_argument("--channel", required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--result", type=Path, required=True)
+    parser.add_argument("--fingerprints", type=Path, required=True)
     args = parser.parse_args()
     args.result.parent.mkdir(parents=True, exist_ok=True)
     try:
-        result = audit(args.recipe, args.channel, args.output_dir, args.result)
+        result = audit(
+            args.recipe,
+            args.channel,
+            args.output_dir,
+            args.result,
+            FP.load_json(args.fingerprints),
+        )
     except Exception:  # noqa: BLE001 - the matrix must keep going
         result = {
             "recipe": args.recipe,

@@ -176,10 +176,12 @@ def verify(channel, stage, plan):
 
 
 def plan_archives(report):
-    """Archive file names the plan selects, by the stage that builds them."""
+    """Archives each stage expects to supply for publication."""
     archives = {"selfhost": set(), "ordinary": set()}
     for item in report["selected"]:
         stage = "selfhost" if item["bootstrap"] else "ordinary"
+        if stage == "ordinary" and item.get("action", "publish") != "publish":
+            continue
         archives[stage].add(
             f"{item['package']}-{item['version']}-{item['build_string']}.conda"
         )
@@ -203,8 +205,12 @@ def adopt(adopt_dir, plan, output_dir):
         path.name[: -len(".tar.gz")]: path for path in adopt_dir.glob("*.tar.gz")
     }
     channels = {}
+    required = {
+        "selfhost": report["bootstrap_required"],
+        "ordinary": bool(report["ordinary_recipes"] or report.get("retest_recipes")),
+    }
     for stage in ("selfhost", "ordinary"):
-        if not expected[stage]:
+        if not required[stage]:
             continue
         tarball = tarballs.get(f"{stage}-channel")
         if tarball is None:
@@ -287,21 +293,19 @@ def merge(output, plan, inputs):
         states[stage] = verify(channel, stage, plan)
         if channel.resolve() == output.resolve():
             raise ValueError("merge output must differ from its input channels")
-        # Archives the ordinary stage took from the channel instead of
-        # building are already published; they are there for consumers and
-        # tests only.
-        taken = set()
-        taken_list = channel / "taken-packages.txt"
-        if taken_list.is_file():
-            taken = {line.strip() for line in taken_list.read_text().splitlines()}
-        for subdir in ("linux-64", "noarch"):
-            for archive in (channel / subdir).glob("*.conda"):
-                key = f"{subdir}/{archive.name}"
-                if key in taken:
-                    continue
-                if key in archives:
-                    raise ValueError(f"duplicate publication archive: {key}")
-                archives[key] = archive
+        if stage == "selfhost":
+            # Selfhost also carries the seed's tzdata outside its test manifest.
+            candidates = [
+                str(archive.relative_to(channel))
+                for subdir in ("linux-64", "noarch")
+                for archive in (channel / subdir).glob("*.conda")
+            ]
+        else:
+            candidates = (channel / "stage-packages.txt").read_text().splitlines()
+        for key in candidates:
+            if key in archives:
+                raise ValueError(f"duplicate publication archive: {key}")
+            archives[key] = channel / key
     for state in states.values():
         for parent, checksum in state["inputs"].items():
             for stage, channel in inputs:

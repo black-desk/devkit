@@ -26,6 +26,7 @@ def manifest(channel: Path) -> dict:
                         "name": info["name"],
                         "version": info["version"],
                         "build": info["build"],
+                        "build_number": info["build_number"],
                         "subdir": subdir,
                         "filename": filename,
                     }

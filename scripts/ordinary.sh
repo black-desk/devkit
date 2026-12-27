@@ -65,7 +65,7 @@ plan_items() {
   # A plan from before the classification existed publishes all it selects.
   jq -c --arg recipe "recipes/$1" \
     '[.selected[] | select(.recipe == $recipe) |
-      {name: .package, version, number: .build_number,
+      {name: .package, version, number: .build_number, build: .build_string,
        action: (.action // "publish")}]' "$PLAN_FILE"
 }
 
@@ -74,17 +74,15 @@ fingerprint_tables() {
   [[ -z "$DEVKIT_FINGERPRINTS" ]] || tables+=("$DEVKIT_FINGERPRINTS")
   tables+=("$CHANNEL")
   [[ "$BOOTSTRAP_REQUIRED" != true ]] || tables+=("$ROOT/channels/result-rebuild")
-  [[ -z "$DEVKIT_ORDINARY_CACHE" ]] || tables+=("$DEVKIT_ORDINARY_CACHE")
-  ((${#tables[@]})) || return 0
-  printf -- '--tables\n%s\n' "${tables[@]}"
+  printf '%s\n' "${tables[@]}"
 }
 
-# Place an archive in the channel: built ones are published, taken ones are
-# already published and only need to be there for consumers and tests.
+# Record an archive for testing. Candidates are checked against the published
+# channel before they stay in the stage publication manifest.
 record_archive() {
   local recipe="$1" subdir="$2" archive="$3" kind="$4"
   printf '%s\t%s/%s\n' "$recipe" "$subdir" "${archive##*/}" >>"$PACKAGE_MAP"
-  if [[ "$kind" == built ]]; then
+  if [[ "$kind" == candidate ]]; then
     printf '%s/%s\n' "$subdir" "${archive##*/}" >>"$MANIFEST"
   else
     printf '%s/%s\n' "$subdir" "${archive##*/}" >>"$TAKEN"
@@ -100,7 +98,7 @@ publish_recipe() {
     while IFS= read -r -d '' archive; do
       cp "$archive" "$CHANNEL/$subdir/"
       [[ ! -f "$archive.fingerprint.json" ]] || cp "$archive.fingerprint.json" "$CHANNEL/$subdir/"
-      record_archive "$recipe" "$subdir" "$CHANNEL/$subdir/${archive##*/}" built
+      record_archive "$recipe" "$subdir" "$CHANNEL/$subdir/${archive##*/}" candidate
       archive_count=$((archive_count + 1))
     done < <(
       find "$output_dir/$subdir" -maxdepth 1 -type f \
@@ -142,26 +140,32 @@ take_published() {
 # bump claims a change in the payload or in depends; an unbumped rebuild must
 # be equal. The first build of a version has nothing to compare with.
 compare_published() {
-  local recipe="$1" item name version number published_dir archive report
+  local recipe="$1" item name version number build published_dir published archive report status
   while IFS= read -r item; do
     name="$(jq -r .name <<<"$item")"
     version="$(jq -r .version <<<"$item")"
     number="$(jq -r .number <<<"$item")"
+    build="$(jq -r .build <<<"$item")"
     archive="$(awk -F '\t' -v r="$recipe" '$1 == r {print $2}' "$PACKAGE_MAP" |
-      awk -F '/' -v n="$name" '$2 == n".conda" || $2 ~ "^"n"-" {print; exit}')"
-    [[ -n "$archive" ]] || continue
+      awk -F '/' -v filename="$name-$version-$build" '$2 == filename".conda" || $2 == filename".tar.bz2" {print; exit}')"
+    [[ -n "$archive" ]] || {
+      printf 'error: no archive for planned output %s %s %s\n' "$name" "$version" "$build" >&2
+      return 1
+    }
     subdir="${archive%%/*}"
     published_dir="$PUBLISHED/$name-$version"
-    if ! bash "$GRAPH" fingerprints fetch-published --channel "$DEVKIT_CHANNEL" \
-      --name "$name" --version "$version" --destination "$published_dir" >/dev/null; then
+    if published="$(bash "$GRAPH" fingerprints fetch-published --channel "$DEVKIT_CHANNEL" \
+      --name "$name" --version "$version" --destination "$published_dir")"; then
+      report="$(bash "$GRAPH" fingerprints compare "$CHANNEL/$archive" "$published")"
+    else
+      status=$?
+      [[ "$status" == 3 ]] || return "$status"
       [[ "$(jq -r .action <<<"$item")" == publish ]] || {
         printf 'recipes/%s\t%s %s %s is not published; cannot verify that it is unchanged\n' \
           "$recipe" "$name" "$version" "$number" >>"$FAILURES"
       }
       continue
     fi
-    report="$(bash "$GRAPH" fingerprints compare \
-      "$CHANNEL/$archive" "$published_dir"/*/published.conda)"
     if [[ "$(jq -r .action <<<"$item")" == publish ]]; then
       jq -e .equal <<<"$report" >/dev/null && {
         printf 'recipes/%s\t%s %s %s is bumped but equal to the published archive\n' \
@@ -189,7 +193,9 @@ build_level() {
   verify_selfhost
   index_channel
   touch "$MANIFEST" "$TAKEN" "$FAILURES"
-  local -a channel_args=()
+  local -a channel_args=() tables=() sidecar_args=()
+  mapfile -t tables < <(fingerprint_tables)
+  for table in "${tables[@]}"; do sidecar_args+=(--fingerprint-table "$table"); done
   while IFS= read -r channel; do
     channel_args+=(--channel "$channel")
   done < <(channels)
@@ -206,22 +212,22 @@ build_level() {
       --recipe-dir "$ROOT/recipes/$recipe" "${variant_args[@]}" "${channel_args[@]}" \
       --published-channel "$DEVKIT_CHANNEL" --destination "$CHANNEL" \
       ${DEVKIT_ORDINARY_CACHE:+--cache-dir "$DEVKIT_ORDINARY_CACHE"} \
-      $(fingerprint_tables) </dev/null)" || {
+      --tables "${tables[@]}" </dev/null)" || {
       echo "error: cannot plan recipes/$recipe against the channel" >&2
       exit 1
     }
     if [[ "$(jq -r .decision <<<"$decision")" == skip ]]; then
       while IFS= read -r archive; do
-        record_archive "$recipe" "$(basename "$(dirname "$archive")")" "$archive" taken
+        record_archive "$recipe" "$(basename "$(dirname "$archive")")" "$archive" candidate
       done < <(jq -r '.archives[]' <<<"$decision")
-      printf 'Taking recipes/%s (level %s): inputs match the published archive\n' "$recipe" "$level"
-      index_channel
-      continue
+      printf 'Taking recipes/%s (level %s): inputs match an existing archive\n' "$recipe" "$level"
+    else
+      printf 'Building recipes/%s (level %s): %s\n' "$recipe" "$level" "$(jq -r .reason <<<"$decision")"
+      bash "$ROOT/scripts/build-package.sh" --recipe "$recipe" \
+        --output-dir "$ROOT/output/$recipe" "${variant_args[@]}" "${sidecar_args[@]}" \
+        -- "${channel_args[@]}"
+      publish_recipe "$recipe"
     fi
-    printf 'Building recipes/%s (level %s): %s\n' "$recipe" "$level" "$(jq -r .reason <<<"$decision")"
-    bash "$ROOT/scripts/build-package.sh" --recipe "$recipe" \
-      --output-dir "$ROOT/output/$recipe" "${variant_args[@]}" -- "${channel_args[@]}"
-    publish_recipe "$recipe"
     compare_published "$recipe"
     index_channel
   done < <(jq -r ".ordinary_levels[$level][]" "$PLAN_FILE")

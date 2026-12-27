@@ -567,9 +567,10 @@ has to be configured elsewhere.
 
 ### 4. Output-equality pruning
 
-Status (2026-12-26): the design is settled and implemented in the five steps at
-the end of this section. Steps 1 to 4 are done; step 5, the audit at full scope
-with the manifest check, is next.
+Status: the ordinary pipeline implements fingerprint reuse and manifest
+publication. The manual audit verifies the manifest and published outputs. The
+first full-scope audit after publication and the independent second build in the
+PR design below are pending.
 
 The channel is a fixed point of rebuilding: every published package rebuilds to
 the same payload and `depends` from the published channel. Phase 3 verified that
@@ -651,11 +652,11 @@ dependencies up in them and they are the cache index of the next run. The Plan
 job fetches the table and the ordinary channel of the latest earlier run of the
 branch as one artifact for the levels. Publish merges the previous table with
 the run's sidecars and the uploaded set and uploads the result; the cleanup
-keeps only its newest version. Before the first table exists, the publish job
-derives it from the channel (`fingerprints.py table-init`): the payload hash of
-every published archive, then every recipe's fingerprint from a live render
-against the channel, in that order because the fingerprints look their
-dependencies up in the payload hashes. The same command is the recovery path.
+keeps only its newest version. Plan initializes a missing table from the
+published archives before any build starts. It records published contents and
+uses them for dependency payload hashes. The staged bootstrap records its
+archives without a build fingerprint. Ordinary builds record the inputs used to
+produce their archives.
 
 #### Build numbers, pins and helpers
 
@@ -704,34 +705,53 @@ build inputs; only the build driver is, until it becomes a package.
    the closure's recipes; the stages rebuild the closure as one generation, and
    taking single members is deferred until a closure change is frequent enough
    to measure.
-5. Audit: the same comparison at full scope, manifest validation, host profiles.
+5. Audit: compare the installation payload and run dependencies at full scope,
+   and check the published manifest.
 
-### 5. Separate bootstrap audit from the daily pipeline
+### 5. Bootstrap the closure from the published channel
 
-Dependencies: phase 4. The pull-request path that this phase leaves behind is an
-affected build with pruning; without it every closure change still selects the
-complete generation.
+Status: planned. Phase 4 keeps the staged bootstrap while the fingerprint
+manifest is published and the full-scope audit is run.
 
-Not moved earlier, although the selfhost stage costs 89 minutes in every run
-that builds the closure: a closure built in one generation with the published
-toolchain cannot cover every change. `clang` pins its build dependency to its
-own version and hosts the matching `libcxx`, so a toolchain version bump, a new
-member or a changed build method needs the staged path from the seed. Deciding
-per package whether the published channel suffices is planner work that belongs
-with the selection rules of phase 4. Dropping only the selfhost stage would save
-the 89 minutes and keep the staged path, at the price of publishing the result
-generation without the per-request proof that it rebuilds itself; it was left
-undone to keep one bootstrap policy until the audit exists.
+Dependencies: phase 4, including the full-scope audit of step 5: the published
+channel must be a verified fixed point before it becomes the bootstrap input.
 
-- Add `bootstrap.yml`: the full seed-to-selfhost build and an unpruned
-  self-iteration of the closure, triggered on schedule, manually, and when the
-  seed, `bootstrap-order.json` or a closure recipe's build method changes.
-- Each audit writes a transcript: input channel hash, output channel hash,
-  convergence result.
-- `packages.yml` keeps plan, affected build with pruning, installed tests and
-  publication. The three six-hour stage jobs leave the pull-request path.
-- Update the README sections on bootstrap validation and rebuild policy: the
-  fixed point is an audit property, not a per-change requirement.
+The seed and the three fixed stages leave the pipeline. The published channel
+names no package outside itself in its run-time closure (checked against the
+repodata), so the closure can be rebuilt against it. The closure is one strongly
+connected component through build and host edges; the three bootstrap stages
+were the iteration over that component and the selfhost stage its convergence
+check. The same iteration now runs in the pull-request path with the ordinary
+pruning:
+
+- A closure job runs three rounds in `bootstrap-order.json` order. Each round
+  renders every closure recipe against the working channel, including earlier
+  outputs within that round, takes an archive whose fingerprint matches and
+  builds the rest.
+- Round three must reproduce round two's archive identities, payloads and run
+  dependencies. Differences fail the job and list the affected archives. The
+  final archives are compared with the published channel to select what to
+  publish. The work artifact preserves the round and per-recipe progress for the
+  next slot or a rerun.
+- An update may adjust the order so that a changed toolchain is built before
+  consumers whose builds were bumped because of it. The published dependencies
+  used to start that build must satisfy its recipe.
+- An unbumped package whose payload changed is reported like an ordinary one:
+  the level finishes, lists it, and the author bumps it; the next run takes the
+  converged archives from the cache.
+- `packages.yml` keeps plan, the closure iteration, smoke, the affected build
+  with pruning, the installed tests and publication. The seed fetch and checks,
+  `bootstrap-stage.yml`, the stage driver, the per-stage estimates and the
+  whole-closure cache key are removed; the fingerprint table replaces them.
+- `smoke` runs against the converged closure channel; the seed runtime aliases
+  and the bootstrap cache step go away. Adoption takes the closure channel in
+  place of the selfhost channel.
+- `tzdata` gets a recipe, so the published channel no longer carries a seed
+  archive.
+- Build dependencies are relaxed only when a toolchain bump needs the previous
+  version; there is no blanket range policy.
+- The audit stays a manual single-round workflow: rebuild every recipe against
+  the published channel and compare. A failed audit does nothing.
 
 ### 6. Python from source
 
