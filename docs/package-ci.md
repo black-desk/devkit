@@ -375,7 +375,9 @@ version.
 
 Plan uploads the fingerprint table and cached archives as `level-inputs` when
 the plan selects packages. This upload includes files under
-`.build-output/level-inputs`, a hidden directory.
+`.build-output/level-inputs`, a hidden directory. Plan and Publish pass
+workspace-absolute artifact paths to the graph launcher, which runs from its
+own project directory.
 
 ## Reusing completed bootstrap builds
 

@@ -243,9 +243,11 @@ jobs:
           set -euo pipefail
           mkdir -p .build-output/level-inputs
           graph="$GITHUB_WORKSPACE/scripts/dependency-graph/graph"
+          # The graph launcher changes into its project directory.
+          table="$GITHUB_WORKSPACE/.build-output/level-inputs/fingerprints.json"
           if pixi run bash "$graph" fingerprints fetch-manifest \
               --channel "$DEVKIT_CHANNEL" \
-              --output .build-output/level-inputs/fingerprints.json; then
+              --output "$table"; then
             :
           else
             status=$?
@@ -262,9 +264,10 @@ jobs:
                 fi
               fi
               pixi run bash "$graph" fingerprints table-init --channel "$DEVKIT_CHANNEL" \
-                --output .build-output/level-inputs/fingerprints.json
+                --output "$table"
             fi
           fi
+          test -s "$table"
           # The table is also what a publish merges into; the cache only
           # serves the ordinary levels.
           if [[ "$ORDINARY_REQUIRED" != true ]]; then
@@ -773,18 +776,18 @@ jobs:
         run: |
           set -euo pipefail
           graph="$GITHUB_WORKSPACE/scripts/dependency-graph/graph"
-          previous=.build-output/level-inputs/fingerprints.json
+          previous="$GITHUB_WORKSPACE/.build-output/level-inputs/fingerprints.json"
           sidecars=()
-          for directory in channels/ordinary channels/result-rebuild; do
+          for directory in "$GITHUB_WORKSPACE/channels/ordinary" "$GITHUB_WORKSPACE/channels/result-rebuild"; do
             [[ -d "$directory" ]] && compgen -G "$directory/*/*.fingerprint.json" >/dev/null &&
               sidecars+=("$directory")
           done
           pixi run bash "$graph" fingerprints table-merge \
             --previous "$previous" \
             ${sidecars[@]+"--sidecars" "${sidecars[@]}"} \
-            --uploaded .build-output/published-manifest.json \
-            --archive-dir channels/result \
-            --output scripts/manifest-recipe/fingerprints.json
+            --uploaded "$GITHUB_WORKSPACE/.build-output/published-manifest.json" \
+            --archive-dir "$GITHUB_WORKSPACE/channels/result" \
+            --output "$GITHUB_WORKSPACE/scripts/manifest-recipe/fingerprints.json"
           pixi run rattler-build build --recipe scripts/manifest-recipe/recipe.yaml --no-config \
             --output-dir output/manifest --channel "$DEVKIT_CHANNEL" \
             >.build-output/manifest-build.log
