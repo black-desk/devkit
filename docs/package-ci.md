@@ -367,6 +367,12 @@ superseded builds of the same version from the manifest of uploaded archives,
 and every older version of `devkit-manifest`. The channel does not support
 lockfiles or exact build pins on a superseded build.
 
+For the first table, Plan waits for the last main publication to appear in
+repodata when the publication manifest artifact is available. The legacy
+publisher can finish before prefix.dev refreshes the index. A missing archive
+can be skipped during initialization once repodata shows a newer build of its
+version.
+
 ## Reusing completed bootstrap builds
 
 `scripts/bootstrap-fingerprint.py` hashes the entire bootstrap closure as one

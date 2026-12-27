@@ -597,11 +597,24 @@ def archive_entry(archive: Path) -> dict:
 def table_init(channel: str) -> dict:
     """Record published contents without asserting how they were built."""
     entries = []
+    indexed = list(channel_packages(channel))
+    newest = latest_build_numbers(indexed)
     with tempfile.TemporaryDirectory(prefix="devkit-table-init-") as directory:
-        for subdir, filename, info in channel_packages(channel):
-            archive = fetch(
-                f"{channel.rstrip('/')}/{subdir}/{filename}", Path(directory) / filename
-            )
+        for subdir, filename, info in indexed:
+            try:
+                archive = fetch(
+                    f"{channel.rstrip('/')}/{subdir}/{filename}",
+                    Path(directory) / filename,
+                )
+            except urllib.error.HTTPError as error:
+                group = (subdir, info["name"], info["version"])
+                error.close()
+                # Storage can delete an old build before the index drops it.
+                if error.code == 404 and info["build_number"] < newest[group]:
+                    continue
+                raise ValueError(
+                    f"cannot fetch published archive {subdir}/{filename}: {error}"
+                ) from error
             entry = archive_entry(archive)
             if info.get("sha256") and entry["sha256"] != info["sha256"]:
                 raise ValueError(f"{filename}: published archive checksum mismatch")
@@ -613,15 +626,19 @@ def table_init(channel: str) -> dict:
     }
 
 
-def validate_manifest(channel: str, table: dict):
-    indexed = {
-        (subdir, filename): info for subdir, filename, info in channel_packages(channel)
-    }
-    recorded = {}
+def latest_build_numbers(indexed):
     newest = {}
-    for key, info in indexed.items():
-        group = (key[0], info["name"], info["version"])
+    for subdir, _, info in indexed:
+        group = (subdir, info["name"], info["version"])
         newest[group] = max(newest.get(group, -1), info["build_number"])
+    return newest
+
+
+def validate_manifest(channel: str, table: dict):
+    packages = list(channel_packages(channel))
+    indexed = {(subdir, filename): info for subdir, filename, info in packages}
+    recorded = {}
+    newest = latest_build_numbers(packages)
     for entry in table["packages"]:
         key = (entry["subdir"], entry["filename"])
         info = indexed.get(key)

@@ -8,6 +8,8 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
+from urllib.error import HTTPError
 
 from dependency_graph import fingerprints as FP
 
@@ -480,6 +482,28 @@ class FingerprintsTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "missing from manifest"):
             FP.validate_manifest(channel.as_uri(), manifest)
+
+    def test_table_init_tolerates_only_superseded_missing_builds(self):
+        channel = self.root / "stale-index"
+        old = make_conda(channel, "pkg", "1.0", 0, "h1_0", {"bin/x": b"old"})
+        new = make_conda(channel, "pkg", "1.0", 1, "h1_1", {"bin/x": b"new"})
+        index(channel, old, new)
+        fetch = FP.fetch
+
+        def fetch_from_storage(url, destination):
+            filename = url.rsplit("/", 1)[-1]
+            if not (channel / "linux-64" / filename).exists():
+                raise HTTPError(url, 404, "Not found", None, None)
+            return fetch(url, destination)
+
+        with patch.object(FP, "fetch", fetch_from_storage):
+            old.unlink()
+            self.assertEqual(
+                FP.table_init(channel.as_uri())["packages"], [FP.archive_entry(new)]
+            )
+            new.unlink()
+            with self.assertRaisesRegex(ValueError, new.name):
+                FP.table_init(channel.as_uri())
 
     def test_decide_takes_the_published_archive_or_builds(self):
         channel = self.root / "channel"
