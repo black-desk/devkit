@@ -94,7 +94,8 @@ In CI, each stage runs as three slots:
   fails ends the stage as failed.
 - Every slot uploads its work artifact, also after an incomplete or failed run.
   A rerun of a failed slot therefore continues from its own earlier artifact of
-  the same run.
+  the same run. Result and Selfhost also extract the previous stage's sealed
+  input channel into a separate directory on every attempt.
 - The stage is `complete` when any slot finished it, otherwise `incomplete`. The
   next stage runs only after `complete`; packages-pass fails an `incomplete`
   stage, so running out of slots is a failure even though every slot job
