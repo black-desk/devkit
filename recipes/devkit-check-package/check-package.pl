@@ -13,7 +13,7 @@ use File::Basename qw(dirname basename);
 use File::Spec;
 use File::Find;
 use Getopt::Long qw(GetOptions);
-use JSON::PP;
+use JSON::PP qw(decode_json);
 
 my @PUBLIC_DEVELOPMENT = ("include", "lib/pkgconfig", "lib/cmake", "share/cmake");
 my $TEST_INPUTS = "etc/conda/test-files";
@@ -156,17 +156,21 @@ sub package_files {
     my ($prefix, $package) = @_;
     my @records;
     for my $record (glob("$prefix/conda-meta/*.json")) {
-        open my $stream, "<", $record or die "cannot read $record: $!";
+        open my $stream, "<:raw", $record or die "cannot read $record: $!";
         my $data = do {local $/; <$stream>};
         close $stream;
-        my $json = JSON::PP->new->decode($data);
+        my $json = decode_json($data);
         push @records, $json if ($json->{name} // "") eq $package;
     }
     die "expected one installed record for $package, got " . scalar(@records) . "\n"
         unless @records == 1;
     die "missing file ownership list for $package\n"
         unless exists $records[0]{files};
-    return @{$records[0]{files}};
+    # The installer writes UTF-8 JSON. Return filesystem bytes, like File::Find
+    # does for the whole-prefix audit, for both literal and escaped JSON paths.
+    my @files = @{$records[0]{files}};
+    utf8::encode($_) for @files;
+    return @files;
 }
 
 sub runpath_errors {
@@ -256,10 +260,6 @@ sub check_prefix {
     my %seen;
     my @errors;
     for my $name (sort grep {!$seen{$_}++} @$files) {
-        # paths.json is decoded to characters; the filesystem needs UTF-8
-        # bytes. A non-ASCII file name (Go's test data has one) otherwise
-        # fails the -f checks below even though the file exists.
-        utf8::encode($name) if utf8::is_utf8($name);
         my @parts = parts($name);
         my $is_absolute = $name =~ m{^/};
         if ($is_absolute || grep {$_ eq ".."} @parts) {
