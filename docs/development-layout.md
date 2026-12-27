@@ -115,19 +115,18 @@ one by depending on it and the dependency is recorded in the package:
   recipes run it before Python exists in the channel. Before it was a package,
   every one of its users took `patchelf` and, when it was still Python, the
   interpreter from the CI environment without declaring either. `patchelf` is a
-  closure recipe now, built before the finalizer: the result and selfhost stages
-  resolve a recipe's dependencies from the closure alone, so a seed package
-  cannot be a dependency of a closure recipe. It gives its own installed binary
-  the relocatable RUNPATH with the build-tree copy of itself, because the
-  finalizer does not exist yet when it is built; three of its upstream tests
-  assume GNU ld or GNU objcopy and fail with lld and llvm-objcopy, which the
-  recipe records and tolerates. It must not be a script: patchelf rewrites files
-  in place, and an interpreter that lives in the same prefix as the files it
-  rewrites rewrites its own loaded modules. The Perl version died that way
-  during the perl recipe's build, where rattler-build's shared placeholder
-  prefix let the freshly built perl replace the seed perl the finalizer had
-  started with; the process crashed in Cwd.so right after patchelf had rewritten
-  it.
+  closure recipe now, built before the finalizer: the closure iteration resolve
+  a recipe's dependencies from the closure alone, so a seed package cannot be a
+  dependency of a closure recipe. It gives its own installed binary the
+  relocatable RUNPATH with the build-tree copy of itself, because the finalizer
+  does not exist yet when it is built; three of its upstream tests assume GNU ld
+  or GNU objcopy and fail with lld and llvm-objcopy, which the recipe records
+  and tolerates. It must not be a script: patchelf rewrites files in place, and
+  an interpreter that lives in the same prefix as the files it rewrites rewrites
+  its own loaded modules. The Perl version died that way during the perl
+  recipe's build, where rattler-build's shared placeholder prefix let the
+  freshly built perl replace the seed perl the finalizer had started with; the
+  process crashed in Cwd.so right after patchelf had rewritten it.
 - `devkit-check-package` audits a package's files or a completed prefix. It is a
   Perl script that parses the ELF dynamic section itself, so the test
   environment needs neither Python nor binutils; the earlier script ran the
@@ -145,8 +144,8 @@ one by depending on it and the dependency is recorded in the package:
   python recipe; the recipe installs it beside the interpreter and runs it with
   the interpreter it just built.
 
-The two helpers lead the bootstrap order, so the dirty stage can resolve them
-for the closure's recipes.
+The two helpers lead the closure order, so the iteration can resolve them for
+the closure's recipes.
 
 ## Python bytecode
 
@@ -165,17 +164,17 @@ file.
 ## Bootstrap compatibility
 
 Seed GNU libgcc remains in public `lib`, while channel LLVM-libgcc installs in
-private `lib/devkit/lib`. These packages no longer collide, so the dirty libgcc
-metadata-only replacement and seed-version variant generator are removed. Seed
-tools can use GNU's runtime; rebuilt tools select the private runtime. Identical
-SONAMEs still allow a process to reuse an already loaded runtime, so this is
-directory separation, not guaranteed per-process runtime isolation.
+private `lib/devkit/lib`. These packages no longer collide, so the closure
+libgcc metadata-only replacement and seed-version variant generator are removed.
+Seed tools can use GNU's runtime; rebuilt tools select the private runtime.
+Identical SONAMEs still allow a process to reuse an already loaded runtime, so
+this is directory separation, not guaranteed per-process runtime isolation.
 
 Dirty library packages additionally provide public SONAME aliases needed by seed
 tools' existing public RPATH entries. Do not expose unversioned linker `.so`
 names or private metadata there. Include libc++/ABI aliases because seed tools
-may load dirty C++ dependencies through a public runtime alias. Never alias
-LLVM's `libgcc_s.so.1` over seed GNU libgcc. Result/selfhost omit these
+may load C++ dependencies through a public runtime alias. Never alias LLVM's
+`libgcc_s.so.1` over GNU libgcc. The closure installs only the private
 compatibility aliases and contain no GNU libgcc/libstdcxx package.
 
 Imported sysroot/data and language toolchain trees keep their upstream layouts
@@ -195,8 +194,8 @@ private runtime libraries; normal tests do not. Imported binaries retain their
 existing `--skip-runpath-check` exceptions.
 
 Bootstrap recipes are built with package tests skipped. Run all installed recipe
-tests after selfhost completes; earlier stages receive stage closure and runtime
-smoke checks. Ordinary packages run their installed tests immediately. Test
-actual pkg-config/CMake consumers with channel pkgconf, host-default discovery,
-and relative RUNPATH after installation at a different prefix. Unit and render
-checks alone do not establish that the whole bootstrap works.
+tests after the closure converges; the closure builds receive stage closure and
+runtime smoke checks. Ordinary packages run their installed tests immediately.
+Test actual pkg-config/CMake consumers with channel pkgconf, host-default
+discovery, and relative RUNPATH after installation at a different prefix. Unit
+and render checks alone do not establish that the whole bootstrap works.

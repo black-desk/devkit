@@ -1,16 +1,8 @@
 # Local package archives and generated channel indexes.
-channels/seed/*
-channels/dirty/*
-channels/result/*
-channels/result-rebuild/
 channels/ordinary/
-!channels/seed/.gitkeep
-!channels/dirty/.gitkeep
-!channels/result/.gitkeep
+channels/closure/
+channels/result/
 
-# Generated solver records.
-seed-resolve.json
-seed-channel-verify.json
 
 # Build and tool caches.
 .cache/

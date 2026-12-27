@@ -70,8 +70,8 @@ rm -f "${PREFIX}/lib/devkit/lib/libcurl.la" "${PREFIX}/bin/wcurl"
 # TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
 
-# Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
-# aliases for them; result/selfhost install exclusively in the private libdir.
+# The seed stage supplied public runtime SONAME aliases for its tools; the
+# closure installs exclusively in the private libdir.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   for library in "${PREFIX}/lib/devkit/lib/"libcurl.so.*; do
     [[ -f "${library}" ]] || continue

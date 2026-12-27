@@ -18,13 +18,29 @@ if [[ "$(jq '.selected | length' "$PLAN_FILE")" != 0 && -z "${DEVKIT_FINGERPRINT
 fi
 inputs=()
 if [[ "$(jq -r '.bootstrap_required' "$PLAN_FILE")" == true ]]; then
-  bash "$ROOT/scripts/bootstrap.sh" dirty
-  bash "$ROOT/scripts/bootstrap.sh" result
-  bash "$ROOT/scripts/bootstrap.sh" selfhost
-  bash "$ROOT/scripts/bootstrap.sh" test
-  inputs+=(--input selfhost "$ROOT/channels/result-rebuild")
+  # Build two rounds and verify the second round in the third.
+  converged=false
+  for ((round = 1; round <= 3; round++)); do
+    args=()
+    ((round > 1)) && args=(--resume)
+    set +e
+    bash "$ROOT/scripts/closure.sh" "${args[@]}"
+    code=$?
+    set -e
+    ((code == 0)) && {
+      converged=true
+      break
+    }
+    ((code == 75)) || exit "$code"
+  done
+  [[ "$converged" == true ]] || {
+    echo 'error: the closure did not finish verification in three rounds' >&2
+    exit 1
+  }
+  bash "$ROOT/scripts/closure.sh" test
+  inputs+=(--input closure "$ROOT/channels/closure")
 fi
-if [[ "$(jq '.ordinary_recipes + .retest_recipes | length' "$PLAN_FILE")" != 0 ]]; then
+if [[ "$(jq '(.ordinary_recipes + .retest_recipes) | length' "$PLAN_FILE")" != 0 ]]; then
   bash "$ROOT/scripts/build-ordinary.sh"
   if [[ "$(jq '.ordinary_recipes | length' "$PLAN_FILE")" != 0 ]]; then
     inputs+=(--input ordinary "$ROOT/channels/ordinary")

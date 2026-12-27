@@ -50,9 +50,9 @@ class VariantTests(unittest.TestCase):
         self.assertIsNone(REPRO.variant_config("ca-certificates"))
         self.assertIsNone(REPRO.variant_config("gnuconfig"))
 
-    def test_variant_rule_matches_bootstrap_sh(self):
-        text = (REPRO.ROOT / "scripts/bootstrap.sh").read_text()
-        function = re.search(r"recipe_variant\(\) \{\n(.*?)\n\}\n", text, re.S)
+    def test_variant_rule_matches_the_closure_driver(self):
+        text = (REPRO.ROOT / "scripts/closure.sh").read_text()
+        function = re.search(r"variant_args\(\) \{\n(.*?)\n\}\n", text, re.S)
         self.assertIsNotNone(function)
         body = re.search(r'case "\$recipe" in\n(.*?)\)\n', function.group(1), re.S)
         self.assertIsNotNone(body)

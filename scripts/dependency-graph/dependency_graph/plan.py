@@ -27,7 +27,6 @@ DRIVER_INPUTS = {
 # it and the variant configuration.
 GLOBAL_INPUTS = {
     "bootstrap-order.json",
-    "seed-packages.tsv",
     "retired-packages.json",
     "pixi.toml",
     "pixi.lock",
@@ -269,13 +268,9 @@ def calculate_plan(
             or old.version != new.version
             or old.build_number != new.build_number
         )
-        # Bootstrap outputs are rebuilt as one generation by the staged
-        # bootstrap; the classification below is for the ordinary levels.
-        action = (
-            "publish"
-            if new.bootstrap
-            else classify_action(current, name, roots, identity_changed, full)
-        )
+        # A closure output is classified like an ordinary one: the closure
+        # iteration takes, builds and compares it with the same rules.
+        action = classify_action(current, name, roots, identity_changed, full)
         items.append(
             {
                 "package": name,

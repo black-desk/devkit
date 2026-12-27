@@ -61,8 +61,8 @@ cd ..
 # TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
 
-# Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
-# aliases for them; result/selfhost install exclusively in the private libdir.
+# The seed stage supplied public runtime SONAME aliases for its tools; the
+# closure installs exclusively in the private libdir.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   for library in "${PREFIX}/lib/devkit/lib/"libcom_err.so.* "${PREFIX}/lib/devkit/lib/"libgssapi_krb5.so.* "${PREFIX}/lib/devkit/lib/"libgssrpc.so.* "${PREFIX}/lib/devkit/lib/"libk5crypto.so.* "${PREFIX}/lib/devkit/lib/"libkadm5clnt.so.* "${PREFIX}/lib/devkit/lib/"libkadm5clnt_mit.so.* "${PREFIX}/lib/devkit/lib/"libkadm5srv.so.* "${PREFIX}/lib/devkit/lib/"libkadm5srv_mit.so.* "${PREFIX}/lib/devkit/lib/"libkdb5.so.* "${PREFIX}/lib/devkit/lib/"libkrad.so.* "${PREFIX}/lib/devkit/lib/"libkrb5.so.* "${PREFIX}/lib/devkit/lib/"libkrb5support.so.* "${PREFIX}/lib/devkit/lib/"libverto.so.*; do
     [[ -f "${library}" ]] || continue

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-# Bootstrap skips suites in dirty/result; standalone builds run them by default.
+# The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
   0 | 1) ;;
   *)
@@ -68,8 +68,8 @@ ln -s libbz2.so.1.0 "${PREFIX}/lib/devkit/lib/libbz2.so"
 ./bzip2-shared -dc sample1.bz2 >shared-result
 cmp sample1.ref shared-result
 
-# Seed tools retain public-library RPATH. Only dirty supplies runtime SONAME
-# aliases for them; result/selfhost install exclusively in the private libdir.
+# The seed stage supplied public runtime SONAME aliases for its tools; the
+# closure installs exclusively in the private libdir.
 if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
   for library in "${PREFIX}/lib/devkit/lib/"libbz2.so.*; do
     [[ -f "${library}" ]] || continue

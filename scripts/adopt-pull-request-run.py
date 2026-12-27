@@ -83,7 +83,7 @@ def lookup(plan_path, notes):
     plan = json.loads(plan_path.read_text())
     required = set()
     if plan["bootstrap_required"]:
-        required.add("selfhost-channel")
+        required.add("closure-channel")
     if plan["ordinary_recipes"]:
         required.add("ordinary-channel")
     result = {"run_id": "", "pull_request": "", "pull_request_head": ""}
