@@ -10,7 +10,7 @@ from typing import Any
 
 from .graph import non_bootstrap_cycles, reverse_closure, selected_schedule
 from .models import DependencyEdge, DependencyGraph, RenderOptions, json_safe
-from .plan import repository_plan
+from .plan import channel_plan, repository_plan
 from .rattler import (
     RenderError,
     build_graph,
@@ -310,10 +310,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     plan = subparsers.add_parser(
         "plan",
-        help="list affected outputs and check revisions against Git base",
+        help="schedule packages and check revisions against a baseline",
     )
     _add_render_arguments(plan, root)
-    plan.add_argument("base", help="base commit; compare merge base with working tree")
+    baseline = plan.add_mutually_exclusive_group(required=True)
+    baseline.add_argument(
+        "base", nargs="?", help="base commit; compare merge base with working tree"
+    )
+    baseline.add_argument(
+        "--published-table", type=Path, help="published fingerprint table"
+    )
     plan.add_argument(
         "--check", action="store_true", help="fail if any revision is missing"
     )
@@ -334,7 +340,11 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "plan":
-            report = repository_plan(options, args.base)
+            report = (
+                channel_plan(options, args.published_table)
+                if args.published_table
+                else repository_plan(options, args.base)
+            )
             if args.json:
                 print(json.dumps(json_safe(report), indent=2, sort_keys=True))
             else:

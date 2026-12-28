@@ -124,11 +124,25 @@ providers resolve from the public channel.
 
 The planner derives package-output nodes and dependency edges from rendered
 recipes, as described in the
-[graph tooling guide](../README.md#dependency-graph-tooling). It selects all
-outputs of a changed recipe and their direct and transitive build-time, runtime
-and constraint consumers. Providers build before consumers; sibling outputs
-build together. Bootstrap members form one generation: selecting one selects the
-complete generation and its ordinary consumers.
+[graph tooling guide](../README.md#dependency-graph-tooling). Pull requests
+render the merged tree and read package identities and payloads from the
+published `devkit-manifest`. A main run can fail before publication, leaving
+changes in Git that still have to be accounted for in a later PR. The published
+table is shared by the planner and the comparisons after building.
+
+PRs schedule every recipe. Each recipe solves just before its build, when its
+providers are available in the working channel. A matching fingerprint takes an
+archive and a different or unavailable fingerprint triggers a build. Published
+build numbers decide whether the stage should expect matching content or a new
+archive. This also allows new providers to be built before solving their
+consumers. The closure keeps its three rounds, and the package test jobs run
+against the assembled candidate.
+
+The Git-based planner used by main and the local commit-based command selects
+all outputs of a changed recipe and their direct and transitive build-time,
+runtime and constraint consumers. Providers build before consumers and sibling
+outputs build together. Selecting one closure member selects the full closure
+and its ordinary consumers.
 
 The plan also carries `ordinary_levels`, a partition of the ordinary recipes
 into dependency levels for parallel scheduling (see
@@ -136,8 +150,8 @@ into dependency levels for parallel scheduling (see
 that the levels partition the ordinary recipe list; respecting the edges is the
 planner's responsibility.
 
-The path classifier distinguishes package inputs from documentation and
-scheduling tools:
+The Git-based path classifier distinguishes package inputs from documentation
+and scheduling tools:
 
 - A recipe's root `README.md` does not select package builds. Other files under
   `recipes/`, including nested Markdown files in source/test trees, select that
@@ -161,17 +175,16 @@ scheduling tools:
 CI pins Pixi and the setup-pixi action revision. With `pixi.lock` present, that
 action defaults to `pixi install --locked`, rejecting a stale lockfile.
 
-The base commit of a plan is the PR's base branch commit. For a push to main it
-is the head of the latest `Packages` run whose `Publish` job succeeded, and
-`event.before` only when no such run exists. A run that is cancelled while
-queued behind a newer push of main, or that fails before `Publish`, publishes
-nothing, and nothing else plans its selection again: the planner does not read
-the published channel. On 2026-12-25 the yazi fixes were published by a run that
-a documentation merge cancelled in the queue, and the next run planned a
-documentation-only diff against `event.before` and skipped publishing; the
-cancelled run had to be re-run by hand. Basing the plan on the last published
-commit makes the next push pick up whatever the interrupted run left
-unpublished.
+For a push to main the base commit is the head of the latest `Packages` run
+whose `Publish` job succeeded, and `event.before` only when no such run exists.
+A run that is cancelled while queued behind a newer push of main, or that fails
+before `Publish`, publishes nothing, and nothing else plans its selection again:
+the planner does not read the published channel. On 2026-12-25 the yazi fixes
+were published by a run that a documentation merge cancelled in the queue, and
+the next run planned a documentation-only diff against `event.before` and
+skipped publishing; the cancelled run had to be re-run by hand. Basing the plan
+on the last published commit makes the next push pick up whatever the
+interrupted run left unpublished.
 
 The planner accepts removal of outputs explicitly listed in
 `retired-packages.json`. A whole recipe may be removed only when all its outputs
@@ -422,6 +435,16 @@ pixi run bash scripts/closure.sh test
 pixi run bash scripts/build-ordinary.sh
 ```
 
+To generate the PR plan locally, download the published table and give the same
+file to the planner and the build stages.
+
+```bash
+export DEVKIT_FINGERPRINTS="$PWD/.build-output/fingerprints.json"
+pixi run bash scripts/dependency-graph/graph fingerprints fetch-manifest \
+  --channel https://prefix.dev/black-desk --output "$DEVKIT_FINGERPRINTS"
+pixi run bash scripts/affected-plan.sh --published-table "$DEVKIT_FINGERPRINTS"
+```
+
 A round that stopped at its deadline or failed on one recipe continues locally
 with the same commit and plan:
 
@@ -440,9 +463,8 @@ python3 scripts/stage-state.py unpack --tarball closure-work.tar.gz \
 ```
 
 build-ordinary.sh remains the serial local build: every level in order, then the
-package tests, then sealing. Only the build driver is a planner input; a change
-to the orchestration scripts requests nothing and is validated by its own tests
-and runs.
+package tests, then sealing. Changes to orchestration scripts leave package
+fingerprints unchanged. The orchestration has its own tests and runs.
 
 ## Validation
 

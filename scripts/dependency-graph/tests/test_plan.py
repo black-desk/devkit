@@ -15,6 +15,7 @@ from pathlib import Path
 from dependency_graph.models import RenderOptions, RenderedOutput
 from dependency_graph.plan import (
     calculate_plan,
+    channel_plan,
     classify_changes,
     ordinary_levels,
     repository_plan,
@@ -43,6 +44,60 @@ class PlanTests(unittest.TestCase):
         return calculate_plan(
             build_graph(old), build_graph(new), set(changed), False, []
         )
+
+    def test_pr_plans_pending_revisions_from_the_published_table(self):
+        provider = replace(
+            output("provider"), build_number=3, build_string="h1234567_3"
+        )
+        consumer = output("consumer", requirements={"host": ["provider"]})
+        compiler = replace(output("compiler"), bootstrap=True)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recipe = root / "recipes" / "compiler" / "recipe.yaml"
+            recipe.parent.mkdir(parents=True)
+            recipe.touch()
+            (root / "bootstrap-order.json").write_text('["compiler"]')
+            table = root / "fingerprints.json"
+            table.write_text(
+                json.dumps(
+                    {
+                        "schema": 1,
+                        "packages": [
+                            {
+                                "name": node.name,
+                                "version": node.version,
+                                "build_number": number,
+                                "build_string": f"h1234567_{number}",
+                                "subdir": node.target_platform,
+                                "fingerprint": None,
+                            }
+                            for node, number in (
+                                (provider, 2),
+                                (consumer, 0),
+                                (compiler, 0),
+                            )
+                        ],
+                    }
+                )
+            )
+            options = RenderOptions(directory, "linux-64", (), "", frozenset(), "")
+            with patch(
+                "dependency_graph.plan.render_outputs",
+                return_value=([consumer, provider, compiler], []),
+            ):
+                report = channel_plan(options, table)
+
+        self.assertTrue(report["valid"])
+        self.assertEqual(report["planning_base"], "published-channel")
+        self.assertEqual(
+            actions(report),
+            {"compiler": "verify", "provider": "publish", "consumer": "verify"},
+        )
+        self.assertEqual(report["ordinary_levels"], [["provider"], ["consumer"]])
+        revision = next(
+            item for item in report["selected"] if item["package"] == "provider"
+        )
+        self.assertEqual(revision["previous_build_number"], 2)
 
     def test_unchanged_consumer_with_removed_edge_is_retested_not_built(self):
         # The old edge still selects b, but a is no longer in its build or

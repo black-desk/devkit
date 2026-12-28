@@ -124,6 +124,47 @@ def compare(first: Path, second: Path) -> dict:
     }
 
 
+def compare_published(archive: Path, table: Path, channel: str, destination: Path):
+    """Compare against the baseline chosen by Plan, even if repodata changes."""
+    current = load_json(sidecar_path(archive))
+    reference = max(
+        (
+            entry
+            for entry in load_json(table)["packages"]
+            if all(entry[key] == current[key] for key in ("subdir", "name", "version"))
+        ),
+        key=lambda entry: entry["build_number"],
+        default=None,
+    )
+    if reference is None:
+        return None
+    payload_equal = current["payload_hash"] == reference["payload_hash"]
+    depends_equal = current["depends"] == reference["depends"]
+    report = {
+        "equal": payload_equal and depends_equal,
+        "payload_equal": payload_equal,
+        "depends_equal": depends_equal,
+        "differences": [],
+    }
+    if not payload_equal:
+        # Fetch an exact old archive for the file-level report. A newer main
+        # publication can already have deleted it; the manifest still suffices
+        # to establish the payload difference.
+        filename = reference["filename"]
+        path = destination / reference["subdir"] / filename
+        try:
+            fetch(f"{channel.rstrip('/')}/{reference['subdir']}/{filename}", path)
+        except urllib.error.HTTPError as error:
+            error.close()
+            if error.code != 404:
+                raise
+        else:
+            if sha256_file(path) != reference["sha256"]:
+                raise ValueError(f"{filename} disagrees with the published baseline")
+            report = compare(archive, path)
+    return report
+
+
 def normalized_render(render: dict) -> dict:
     """The parts of a render that identify the build it describes. Timestamps
     and directories differ between an archive and a live render."""
@@ -749,6 +790,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("second", type=Path)
 
     p = sub.add_parser(
+        "compare-published", help="compare with the plan's published table"
+    )
+    p.add_argument("archive", type=Path)
+    p.add_argument("--table", type=Path, required=True)
+    p.add_argument("--channel", required=True)
+    p.add_argument("--destination", type=Path, required=True)
+
+    p = sub.add_parser(
         "fetch-published", help="download the newest published build of a version"
     )
     p.add_argument("--channel", required=True)
@@ -874,6 +923,13 @@ def main(argv: list[str] | None = None) -> int:
     elif args.action == "compare":
         # The verdict is in the report; the caller decides what it means.
         print(json.dumps(compare(args.first, args.second), indent=2))
+    elif args.action == "compare-published":
+        report = compare_published(
+            args.archive, args.table, args.channel, args.destination
+        )
+        if report is None:
+            return 3
+        print(json.dumps(report, indent=2))
     elif args.action == "sidecar":
         recipe_dir = args.recipe_dir.resolve()
         live = render(

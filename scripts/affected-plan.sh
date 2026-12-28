@@ -14,17 +14,20 @@ append_summary() {
   fi
 }
 
-if (($# != 1)); then
-  printf 'usage: %s BASE_SHA\n' "$0" >&2
+BASE_SHA=''
+if (($# == 2)) && [[ "$1" == --published-table ]]; then
+  plan_baseline=(--published-table "$(realpath "$2")" --channel "$DEVKIT_CHANNEL")
+elif (($# == 1)); then
+  BASE_SHA="$1"
+  git -C "$ROOT" cat-file -e "$BASE_SHA^{commit}" || {
+    printf 'error: base commit not found: %s\n' "$BASE_SHA" >&2
+    exit 1
+  }
+  plan_baseline=("$BASE_SHA")
+else
+  printf 'usage: %s BASE_SHA | --published-table PATH\n' "$0" >&2
   exit 2
 fi
-
-BASE_SHA="$1"
-
-git -C "$ROOT" cat-file -e "$BASE_SHA^{commit}" || {
-  printf 'error: base commit not found: %s\n' "$BASE_SHA" >&2
-  exit 1
-}
 
 for tool in git jq curl rattler-build rattler-index; do
   command -v "$tool" >/dev/null 2>&1 || {
@@ -51,10 +54,9 @@ verify_standalone_target_channel() {
 }
 
 mkdir -p "$(dirname "$PLAN_FILE")"
-# The same offline planner is used by developers and CI. Validate revisions
-# before downloading dependencies or running the expensive bootstrap.
+# Validate revisions and order recipes before solving individual builds.
 bash "$ROOT/scripts/dependency-graph/graph" plan --root "$ROOT" \
-  --check --json "$BASE_SHA" >"$PLAN_FILE"
+  --check --json "${plan_baseline[@]}" >"$PLAN_FILE"
 
 jq --arg head "$HEAD_SHA" --arg base "$BASE_SHA" '
   # The empty-selection report of the planner has no scheduling fields.
@@ -69,7 +71,7 @@ jq --arg head "$HEAD_SHA" --arg base "$BASE_SHA" '
     )
   } + {
     head_sha: $head,
-    base_sha: $base,
+    base_sha: (if $base == "" then null else $base end),
     bootstrap_required: any(.selected[]; .bootstrap),
     # The closure is iterated against the published channel in the pull
     # request path; the old staged bootstrap is gone.
@@ -105,7 +107,11 @@ jq . "$PLAN_FILE"
 
 append_summary '## Affected package builds'
 append_summary ''
-append_summary "- Base: \`${BASE_SHA}\`"
+if [[ -n "$BASE_SHA" ]]; then
+  append_summary "- Base: \`${BASE_SHA}\`"
+else
+  append_summary "- Base: published channel \`${DEVKIT_CHANNEL}\`"
+fi
 append_summary "- Head: \`${HEAD_SHA}\`"
 append_summary '- Target channel relations: none'
 append_summary "- Global bootstrap input change: $(
@@ -116,12 +122,13 @@ append_summary "- Global bootstrap input change: $(
   fi
 )"
 append_summary ''
-append_summary '### Changed recipe roots'
-append_summary ''
-
-for recipe in "${CHANGED_RECIPES[@]}"; do
-  append_summary "- \`${recipe}\`"
-done
+if [[ -n "$BASE_SHA" ]]; then
+  append_summary '### Changed recipe roots'
+  append_summary ''
+  for recipe in "${CHANGED_RECIPES[@]}"; do
+    append_summary "- \`${recipe}\`"
+  done
+fi
 
 append_summary ''
 append_summary '### Rebuild plan'
