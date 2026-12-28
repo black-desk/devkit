@@ -829,6 +829,30 @@ PY
         self.run_cmd(["bash", "scripts/ordinary.sh", "reproduce", "first"])
         self.assertEqual(self.builds(), ["first", "first"])
 
+    def test_ordinary_rebuild_prefers_the_same_closure_as_the_first_build(self):
+        self.set_plan(True, ["first"], fields={"first": {"action": "publish"}})
+        self.converge_closure()
+        self.ordinary(check=True)
+        self.run_cmd(["bash", "scripts/ordinary.sh", "reproduce", "first"])
+        builds = [
+            call["args"]
+            for call in self.calls()
+            if call["tool"] == "rattler-build" and call["args"][0] == "build"
+        ]
+        expected_dependencies = [
+            str(self.root / "channels/closure"),
+            "https://prefix.dev/black-desk",
+        ]
+        first, rebuilt = [
+            [args[i + 1] for i, arg in enumerate(args) if arg == "--channel"]
+            for args in builds[-2:]
+        ]
+        self.assertEqual(
+            first, [str(self.root / "channels/ordinary"), *expected_dependencies]
+        )
+        overlay = self.root / ".build-output/reproduce/first/ordinary"
+        self.assertEqual(rebuilt, [str(overlay), *expected_dependencies])
+
     def test_package_test_failure_propagates(self):
         self.set_plan(False, ["first"], fields={"first": {"action": "publish"}})
         failed = self.ordinary(check=False, extra={"FAIL_PACKAGE_TEST": "3"})

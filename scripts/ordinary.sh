@@ -43,10 +43,14 @@ if [[ "$(jq '(.ordinary_recipes + .retest_recipes) | length' "$PLAN_FILE")" == 0
   exit 1
 fi
 
-channels() {
-  printf '%s\n' "$CHANNEL"
+dependency_channels() {
   [[ "$BOOTSTRAP_REQUIRED" != true ]] || printf '%s\n' "$ROOT/channels/closure"
   printf '%s\n' "$DEVKIT_CHANNEL"
+}
+
+channels() {
+  printf '%s\n' "$CHANNEL"
+  dependency_channels
 }
 
 index_channel() {
@@ -266,13 +270,19 @@ reproduce_recipe() {
     options+=(--table "$DEVKIT_FINGERPRINTS")
   fi
   if [[ "$BOOTSTRAP_REQUIRED" == true ]]; then
-    options+=(--channel-input "$ROOT/channels/closure" --local-table "$ROOT/channels/closure")
+    options+=(--local-table "$ROOT/channels/closure")
   fi
+  # The Python driver supplies the reconstructed ordinary overlay first.
+  # Keep the same closure and published channel priority as the level build.
+  local channel
+  while IFS= read -r channel; do
+    options+=(--channel-input "$channel")
+  done < <(dependency_channels)
   [[ -z "$DEVKIT_ORDINARY_CACHE" ]] || options+=(--cache "$DEVKIT_ORDINARY_CACHE")
   [[ -z "${DEVKIT_CACHE_OUTPUT:-}" ]] || options+=(--save "$DEVKIT_CACHE_OUTPUT")
   python3 "$ROOT/scripts/package-build-cache.py" reproduce "$recipe" \
     --plan "$PLAN_FILE" --channel "$CHANNEL" --work "$ROOT/.build-output/reproduce/$recipe" \
-    --channel-input "$DEVKIT_CHANNEL" "${options[@]}"
+    "${options[@]}"
 }
 
 seal_channel() {
