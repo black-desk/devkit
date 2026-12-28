@@ -109,9 +109,10 @@ providers resolve from the public channel.
   updated runtime dependency of a build tool changes the fingerprint of a
   package that installs the tool during its build, even if the tool's payload
   matches the published build. A retest-only recipe has no build to verify.
-- Reproduce reconstructs the first build's provider overlay, builds the whole
-  recipe independently, and requires matching input fingerprints, package
-  identities, payloads and run dependencies for all outputs. A cached
+- Reproduce reconstructs the first build's provider overlay and uses the same
+  channel priority: that overlay, the closure if selected, then the published
+  channel. It builds the whole recipe and requires matching input fingerprints,
+  package identities, payloads and run dependencies for all outputs. A cached
   verification applies to the same input fingerprints and output signatures.
   Install tests always run.
 - `recipe-packages.txt` maps recipes to their archives, whose names carry a hash
