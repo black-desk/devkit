@@ -63,16 +63,15 @@ jobs:
       # head of the latest run whose Publish job succeeded instead, and fall
       # back to event.before when there is none.
       - name: Find the base commit of the plan
+        if: github.event_name == 'push'
         id: base
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
           EVENT_BEFORE: ${{ github.event.before }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          base="${PR_BASE:-$EVENT_BEFORE}"
+          base="$EVENT_BEFORE"
           runs_url="repos/$GITHUB_REPOSITORY/actions/workflows/packages.yml/runs"
           runs_url+='?branch=main&event=push&status=completed&per_page=30'
           runs="$(gh api --paginate "$runs_url")"
@@ -86,18 +85,45 @@ jobs:
             )"
             if [[ "$publish" == success ]]; then
               echo "published_run=$run_id" >>"$GITHUB_OUTPUT"
-              if [[ "$EVENT_NAME" == push ]]; then base="$sha"; fi
+              base="$sha"
               break
             fi
           done < <(jq -r '.workflow_runs[] | "\(.id) \(.head_sha)"' <<<"$runs")
           echo "base=$base" >>"$GITHUB_OUTPUT"
           echo "Plan base: \`$base\`" >>"$GITHUB_STEP_SUMMARY"
 
+      # Main may fail to publish for reasons unrelated to the recipes, such
+      # as a runner or network failure. Plan PRs from what actually reached
+      # the channel, so already merged changes still count if unpublished.
+      - name: Read the published PR baseline
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          graph="$GITHUB_WORKSPACE/scripts/dependency-graph/graph"
+          table="$GITHUB_WORKSPACE/.build-output/level-inputs/fingerprints.json"
+          if pixi run bash "$graph" fingerprints fetch-manifest \
+              --channel "$DEVKIT_CHANNEL" --output "$table"; then
+            :
+          else
+            status=$?
+            [[ "$status" == 3 ]] || exit "$status"
+            pixi run bash "$graph" fingerprints table-init --channel "$DEVKIT_CHANNEL" \
+              --output "$table"
+          fi
+          pixi run bash "$graph" fingerprints validate-manifest \
+            --channel "$DEVKIT_CHANNEL" --table "$table"
+
       - name: Validate revisions and write build plan
         id: plan
         env:
           BASE_SHA: ${{ steps.base.outputs.base }}
-        run: pixi run bash scripts/affected-plan.sh "$BASE_SHA"
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            pixi run bash scripts/affected-plan.sh --published-table \
+              "$GITHUB_WORKSPACE/.build-output/level-inputs/fingerprints.json"
+          else
+            pixi run bash scripts/affected-plan.sh "$BASE_SHA"
+          fi
 
       # The levels take an archive instead of building it when its inputs match
       # a published one. They need the channel's fingerprint table and, to
@@ -116,7 +142,7 @@ jobs:
           graph="$GITHUB_WORKSPACE/scripts/dependency-graph/graph"
           # The graph launcher changes into its project directory.
           table="$GITHUB_WORKSPACE/.build-output/level-inputs/fingerprints.json"
-          if pixi run bash "$graph" fingerprints fetch-manifest \
+          if [[ -s "$table" ]] || pixi run bash "$graph" fingerprints fetch-manifest \
               --channel "$DEVKIT_CHANNEL" \
               --output "$table"; then
             :

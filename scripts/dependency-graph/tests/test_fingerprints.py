@@ -190,6 +190,31 @@ class FingerprintsTests(unittest.TestCase):
         info = FP.archive_info(first)
         self.assertEqual((info["name"], info["build_number"]), ("pkg", 0))
 
+    def test_compare_with_pinned_published_table(self):
+        channel = self.root / "channel"
+        old = make_conda(channel, "pkg", "1.0", 0, "h1_0", {"x": b"old"})
+        baseline = self.root / "baseline.json"
+        baseline.write_text(json.dumps(table(FP.archive_entry(old))))
+        candidate = make_conda(
+            self.root / "candidate", "pkg", "1.0", 1, "h1_1", {"x": b"new"}
+        )
+        FP.write_sidecar(candidate, FP.archive_entry(candidate))
+        index(channel, candidate)
+
+        report = FP.compare_published(
+            candidate, baseline, channel.as_uri(), self.root / "old"
+        )
+        self.assertFalse(report["equal"])
+        self.assertEqual([entry["path"] for entry in report["differences"]], ["x"])
+
+        with patch.object(FP, "fetch") as fetch:
+            FP.write_sidecar(old, FP.archive_entry(old))
+            report = FP.compare_published(
+                old, baseline, channel.as_uri(), self.root / "old"
+            )
+            self.assertTrue(report["equal"])
+            fetch.assert_not_called()
+
     def test_compare_covers_payload_and_depends(self):
         first = make_conda(
             self.root / "a", "pkg", "1.0", 0, "h1_0", {"bin/x": b"one"}, ["dep >=2"]

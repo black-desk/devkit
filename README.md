@@ -87,8 +87,8 @@ includes committed, staged, unstaged, and untracked (non-ignored) recipe
 changes, so developers can rerun it while adjusting build numbers. `--check`
 exits nonzero for missing revisions; without it the report remains available for
 planning. Use `--json` for machine-readable output, including old/new versions,
-build numbers, and per-output errors. Keep the remote base current before
-preparing a PR; CI checks against the event's base commit again.
+build numbers, and per-output errors. PR CI checks against the current published
+channel and solves every recipe in dependency order.
 
 The renderer invokes each recipe with `rattler-build build --render-only`,
 without solving or downloading dependencies. It uses the final Linux variant,

@@ -37,6 +37,7 @@ shift
 
 python3 "$ROOT/scripts/channel-artifact.py" validate-plan --plan "$PLAN_FILE"
 BOOTSTRAP_REQUIRED="$(jq -r '.bootstrap_required' "$PLAN_FILE")"
+PLANNING_BASE="$(jq -r '.planning_base // "git"' "$PLAN_FILE")"
 if [[ "$(jq '(.ordinary_recipes + .retest_recipes) | length' "$PLAN_FILE")" == 0 ]]; then
   echo 'No ordinary recipes selected.' >&2
   exit 1
@@ -154,11 +155,18 @@ compare_published() {
     }
     subdir="${archive%%/*}"
     published_dir="$PUBLISHED/$name-$version"
-    if published="$(bash "$GRAPH" fingerprints fetch-published --channel "$DEVKIT_CHANNEL" \
+    status=0
+    if [[ "$PLANNING_BASE" == published-channel ]]; then
+      report="$(bash "$GRAPH" fingerprints compare-published "$CHANNEL/$archive" \
+        --table "$DEVKIT_FINGERPRINTS" --channel "$DEVKIT_CHANNEL" \
+        --destination "$published_dir")" || status=$?
+    elif published="$(bash "$GRAPH" fingerprints fetch-published --channel "$DEVKIT_CHANNEL" \
       --name "$name" --version "$version" --destination "$published_dir")"; then
       report="$(bash "$GRAPH" fingerprints compare "$CHANNEL/$archive" "$published")"
     else
       status=$?
+    fi
+    if ((status != 0)); then
       [[ "$status" == 3 ]] || return "$status"
       [[ "$(jq -r .action <<<"$item")" == publish ]] || {
         printf 'recipes/%s\t%s %s %s is not published; cannot verify that it is unchanged\n' \

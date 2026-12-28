@@ -7,8 +7,9 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from .fingerprints import load_json, version_key
 from .graph import non_bootstrap_cycles, reverse_closure, selected_schedule
-from .models import DependencyGraph, RenderOptions
+from .models import DependencyGraph, GraphNode, RenderOptions, RenderedOutput
 from .rattler import (
     RenderError,
     build_graph,
@@ -382,4 +383,65 @@ def repository_plan(options: RenderOptions, base: str) -> dict[str, Any]:
         load_retired_packages(options.root),
     )
     report["base"] = baseline
+    return report
+
+
+def channel_plan(options: RenderOptions, table: Path) -> dict[str, Any]:
+    current = build_graph(render_outputs(options)[0])
+    manifest = load_json(table)
+    if manifest.get("schema") != 1:
+        raise RenderError(f"unsupported published fingerprint table: {table}")
+
+    # The manifest records identities without the old build graph. The
+    # published build of the requested version governs revision checks if it
+    # exists. Otherwise any older identity distinguishes a new version from
+    # a new package.
+    published: dict[str, dict] = {}
+    ranks = {}
+    for entry in manifest["packages"]:
+        name = entry["name"]
+        node = current.nodes.get(name)
+        rank = (
+            node is not None and entry["version"] == node.output.version,
+            version_key(entry["version"]),
+            entry["version"],
+            entry["build_number"],
+        )
+        if name not in ranks or rank > ranks[name]:
+            published[name] = entry
+            ranks[name] = rank
+    before = DependencyGraph(
+        nodes={
+            name: GraphNode(
+                RenderedOutput(
+                    name=name,
+                    version=entry["version"],
+                    build_string=entry["build_string"],
+                    recipe=(
+                        current.nodes[name].output.recipe
+                        if name in current.nodes
+                        else f"recipes/{name}"
+                    ),
+                    target_platform=entry["subdir"],
+                    bootstrap=False,
+                    build_number=entry["build_number"],
+                )
+            )
+            for name, entry in published.items()
+        }
+    )
+    # Schedule every recipe, then solve just before each build against the
+    # candidate assembled so far. Early solves against only the public
+    # channel would miss today's providers and fail on new dependencies.
+    report = calculate_plan(
+        before,
+        current,
+        set(),
+        True,
+        load_bootstrap_order(options.root),
+        load_retired_packages(options.root),
+    )
+    report.update({"planning_base": "published-channel", "global_change": False})
+    for item in report["selected"]:
+        item["reasons"] = ["resolve against the published and candidate channels"]
     return report
