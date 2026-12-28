@@ -9,6 +9,7 @@ source:
     sha256: 66d511b9e6e334c0e62279eb234fbfb2b3110b1479c09b95b44c7afca8cff9e7
     patches:
       - patches/accept-einval-for-unmapped-uid.patch
+      - patches/increase-tcp-reuseport-test-clients.patch
 
 build:
   number: 20
