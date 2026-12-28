@@ -497,7 +497,7 @@ def fetch_manifest(channel: str, output: Path) -> Path | None:
         f"{channel.rstrip('/')}/{best['subdir']}/{best['filename']}",
         output.with_suffix(".conda"),
     )
-    table = json.loads(read_member(archive, "fingerprints.json"))
+    table = json.loads(read_member(archive, "share/devkit/fingerprints.json"))
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(table, indent=2, sort_keys=True) + "\n")
     archive.unlink()

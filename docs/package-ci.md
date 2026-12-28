@@ -319,10 +319,10 @@ the closure channel directly; an ordinary-only build publishes only its new
 packages. No placeholder artifact is needed for a skipped stage.
 
 The publish job also publishes the channel's fingerprint table as the noarch
-package `devkit-manifest`, version `0.<run id>`: the previous table with the
-sidecars of this run's archives merged in, and the superseded builds of the
-uploaded packages removed, which is what the cleanup deletes. If the channel has
-no table, Plan records the published archives and their payload hashes and run
+package `devkit-manifest`, version `0.<run id>`. Its
+`share/devkit/fingerprints.json` merges the previous table with this run's
+sidecars and drops superseded builds of uploaded packages. If the channel has no
+table, Plan records the published archives and their payload hashes and run
 dependencies before any build starts. Published archives acquire an input
 fingerprint only once a build has established it and the outputs compare equal.
 The same initialization can recover hashes after a missing table. The upload is

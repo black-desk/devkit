@@ -120,7 +120,7 @@ def manifest_archive(directory: Path, table: dict, version: str) -> Path:
     """A devkit-manifest package carrying a fingerprint table."""
     import compression.zstd
 
-    payload = zst_tar({"fingerprints.json": json.dumps(table).encode()})
+    payload = zst_tar({"share/devkit/fingerprints.json": json.dumps(table).encode()})
     stem = f"devkit-manifest-{version}-noarch"
     index = {
         "name": "devkit-manifest",
