@@ -42,11 +42,12 @@ change the payloads of the others. `scripts/closure.sh` iterates the recipes of
 `bootstrap-order.json` against the published channel in three rounds. Each round
 renders every recipe, takes an archive whose fingerprint matches and builds the
 rest. Each recipe resolves against the working channel, including earlier
-outputs in the same round. Round three must reproduce round two's archive
-identities, payloads and `depends`. Its archives are compared with the published
-channel before it is sealed as `channels/closure`. The recipe-to-archive map
-survives continuation, so archives reused across slots are included in the final
-comparison.
+outputs in the same round. The driver refreshes the index before the next recipe
+and reindexes the affected platform when an archive changes under the same
+filename. Round three must reproduce round two's archive identities, payloads
+and `depends`. Its archives are compared with the published channel before it is
+sealed as `channels/closure`. The recipe-to-archive map survives continuation,
+so archives reused across slots are included in the final comparison.
 
 Adjust the order in `bootstrap-order.json` when an update needs a different
 starting point. For example, placing an updated compiler before a library bumped
