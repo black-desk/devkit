@@ -102,6 +102,12 @@ providers resolve from the public channel.
   re-indexes, completes `stage-packages.txt` and seals the channel. The seal
   fails when any selected recipe has no archive, so a level that did not run
   cannot publish a partial channel.
+- A failed level uploads the archives and fingerprint sidecars it already has
+  under `ordinary-cache-<level>-<attempt>`. The next Plan on this branch looks
+  for the newest earlier run with a usable cache, taking its sealed ordinary
+  channel when available or its highest available level. A cache hit still
+  compares the archive with the published build and runs installed-package tests
+  through the usual gate.
 - `recipe-packages.txt` maps recipes to their archives, whose names carry a hash
   that the plan does not know. It selects the archives of a recipe for tests and
   is not part of the sealed state.
@@ -285,9 +291,13 @@ workflow run and are retained for three days; `closure-channel` and
 `ordinary-channel` for fourteen, because a merge adopts them across runs (see
 [Reusing the pull request run after the merge](#reusing-the-pull-request-run-after-the-merge)).
 
-Closure work artifacts are a separate kind of artifact: the round state next to
-an unsealed or sealed channel, used only to resume a round of the same run (see
-[Closure iteration](#closure-iteration)). They are never a publication input.
+Closure work artifacts carry the round state and its channel. Jobs resume a
+round from that state within the same run. A later Plan can reuse the channel's
+archives by fingerprint (see [Closure iteration](#closure-iteration)).
+
+Ordinary failure caches are retained for three days. They contain only package
+archives and their sidecars. The Plan job extracts them into the build input
+cache outside the solver channels.
 
 closure-channel contains channels/closure. Ordinary consumes it read-only and
 publishes only its own new packages into channels/ordinary. The level artifacts

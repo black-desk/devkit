@@ -204,6 +204,31 @@ jobs:
           retention-days: ${{ inputs.retention-days }}
           if-no-files-found: error
 
+      # Failed levels leave reusable archives for the next Plan. This name
+      # stays outside the ordinary-level-* downloads used by jobs in this run.
+      - name: Pack ordinary cache after failure
+        id: ordinary-cache
+        if: failure() && steps.command.outputs.status == 'failed' && startsWith(inputs.artifact-name, 'ordinary-level-')
+        env:
+          LEVEL_ARTIFACT: ${{ inputs.artifact-name }}
+        run: |
+          name="ordinary-cache-${LEVEL_ARTIFACT#ordinary-level-}-$GITHUB_RUN_ATTEMPT"
+          if bash scripts/ordinary-cache.sh pack channels ".build-output/$name.tar.gz"; then
+            echo "name=$name" >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            [[ "$status" == 3 ]] || exit "$status"
+          fi
+
+      - name: Upload ordinary cache after failure
+        if: failure() && steps.ordinary-cache.outputs.name != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.ordinary-cache.outputs.name }}
+          path: .build-output/${{ steps.ordinary-cache.outputs.name }}.tar.gz
+          retention-days: 3
+          if-no-files-found: error
+
       # The work artifact carries state.json and the published channel, never
       # build trees. It is uploaded after an incomplete or failed slot too, so
       # that a rerun of the same run continues instead of starting over.

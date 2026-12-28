@@ -101,8 +101,8 @@ jobs:
 
       # The levels take an archive instead of building it when its inputs match
       # a published one. They need the channel's fingerprint table and, to
-      # spare a download, the ordinary archives of the latest earlier run of
-      # this branch; both travel as one artifact.
+      # spare a rebuild, the archives of earlier runs of this branch. Both
+      # travel as one artifact.
       - name: Collect the published fingerprints and the earlier run's archives
         if: steps.plan.outputs.build_required == 'true'
         env:
@@ -154,27 +154,25 @@ jobs:
                 '[.workflow_runs[] | select(.id != ($current | tonumber)) | .id][0:5][]'
           )
           mkdir -p .build-output/level-inputs/cache
+          ordinary_pending="$ORDINARY_REQUIRED"
+          closure_pending="$BOOTSTRAP_REQUIRED"
           for run_id in "${earlier[@]:-}"; do
             [[ -n "$run_id" ]] || continue
-            artifacts="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" |
-              jq -r '.artifacts[].name')"
+            artifacts="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" |
+              jq -r '.artifacts[] | select(.expired | not) | .name')"
             [[ -n "$artifacts" ]] || continue
             mkdir -p .build-output/earlier
             rm -rf .build-output/earlier/*
-            collected=false
-            if [[ "$ORDINARY_REQUIRED" == true ]] && grep -qx ordinary-channel <<<"$artifacts"; then
-              # An expired artifact is the same as no earlier run.
-              if gh run download "$run_id" -n ordinary-channel -D .build-output/earlier; then
-                tar --extract --gzip --file .build-output/earlier/ordinary-channel.tar.gz \
-                  --directory .build-output/earlier
-                # Archives and sidecars, in their subdirectories; indexes are not.
-                tar --create --directory .build-output/earlier/ordinary \
-                  --files-from <(cd .build-output/earlier/ordinary && find . -name '*.conda' -o -name '*.fingerprint.json') |
-                  tar --extract --directory .build-output/level-inputs/cache
-                collected=true
+            if [[ "$ordinary_pending" == true ]]; then
+              if summary="$(bash scripts/ordinary-cache.sh fetch "$run_id" .build-output/level-inputs/cache <<<"$artifacts")"; then
+                echo "$summary" >>"$GITHUB_STEP_SUMMARY"
+                ordinary_pending=false
+              else
+                status=$?
+                [[ "$status" == 3 ]] || exit "$status"
               fi
             fi
-            if [[ "$BOOTSTRAP_REQUIRED" == true ]]; then
+            if [[ "$closure_pending" == true ]]; then
               if grep -qx closure-channel <<<"$artifacts"; then
                 if gh run download "$run_id" -n closure-channel -D .build-output/earlier; then
                   tar --extract --gzip --file .build-output/earlier/closure-channel.tar.gz \
@@ -182,7 +180,7 @@ jobs:
                   tar --create --directory .build-output/earlier/closure \
                     --files-from <(cd .build-output/earlier/closure && find . -name '*.conda' -o -name '*.fingerprint.json') |
                     tar --extract --directory .build-output/level-inputs/cache
-                  collected=true
+                  closure_pending=false
                 fi
               else
                 # An iteration that stopped on a verification failure leaves a
@@ -196,16 +194,15 @@ jobs:
                     tar --create --directory .build-output/earlier/channel \
                       --files-from <(cd .build-output/earlier/channel && find . -name '*.conda' -o -name '*.fingerprint.json') |
                       tar --extract --directory .build-output/level-inputs/cache
-                    collected=true
+                    closure_pending=false
                   fi
                 fi
               fi
+              if [[ "$closure_pending" == false ]]; then
+                echo "Closure cache from run $run_id" >>"$GITHUB_STEP_SUMMARY"
+              fi
             fi
-            if [[ "$collected" == true ]]; then
-              echo "Cache from run $run_id: $(find .build-output/level-inputs/cache -name '*.conda' | wc -l) archive(s)" \
-                >>"$GITHUB_STEP_SUMMARY"
-              break
-            fi
+            [[ "$ordinary_pending" == true || "$closure_pending" == true ]] || break
           done
 
       # A merge builds nothing when the pushed commit has the tree of its pull
