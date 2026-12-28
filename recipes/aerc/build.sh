@@ -26,7 +26,9 @@ export CGO_LDFLAGS="${LDFLAGS}"
 export GOFLAGS="-mod=readonly -tags=notmuch"
 go mod download
 go mod verify
-# Date is the timestamp of the pinned upstream release archive.
+# Use the pinned upstream release date for both the binary and the man pages.
+# scdoc reads SOURCE_DATE_EPOCH independently of Make's DATE variable.
+export SOURCE_DATE_EPOCH=1785283200 # 2026-07-29 UTC
 make_args=(
   VERSION="${PKG_VERSION}" DATE=2026-07-29
   PREFIX="${PREFIX}" SHAREDIR="${PREFIX}/lib/devkit/share/aerc"
