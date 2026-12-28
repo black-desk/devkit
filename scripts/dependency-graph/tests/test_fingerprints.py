@@ -3,6 +3,8 @@
 import importlib.util
 import io
 import json
+import os
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -602,6 +604,70 @@ class FingerprintsTests(unittest.TestCase):
         self.assertEqual(
             FP.sha256_file(Path(decision["archives"][0])), FP.sha256_file(rebuilt)
         )
+
+    def test_closure_cache_restores_two_fingerprints_for_the_same_filename(self):
+        artifacts = self.root / "artifacts"
+        artifacts.mkdir()
+        gh = self.root / "gh"
+        gh.write_text('#!/usr/bin/env bash\ncp "$ARTIFACTS/$5.tar.gz" "$7"\n')
+        gh.chmod(0o755)
+        cache = self.root / "cache"
+        inputs = []
+        for name, directory, payload in (
+            ("closure-work-1-1", "channel", "initial"),
+            ("closure-channel", "closure", "converged"),
+        ):
+            archive = make_conda(
+                self.root / name / directory,
+                "pkg",
+                "1.0",
+                0,
+                "h1_0",
+                {"bin/x": payload.encode()},
+            )
+            tables = [table(dep_entry(payload=payload))]
+            entry = FP.sidecar_for(
+                archive, [render()], self.recipe_dir, tables, self.root
+            )
+            sidecar = FP.write_sidecar(archive, entry)
+            with tarfile.open(artifacts / f"{name}.tar.gz", "w:gz") as bundle:
+                bundle.add(archive, f"{directory}/linux-64/{archive.name}")
+                bundle.add(sidecar, f"{directory}/linux-64/{sidecar.name}")
+            inputs.append((entry, tables))
+
+        result = subprocess.run(
+            [
+                "bash",
+                ROOT / "fetch-closure-cache.sh",
+                "123",
+                cache,
+            ],
+            env={
+                **os.environ,
+                "PATH": f"{self.root}:{os.environ['PATH']}",
+                "ARTIFACTS": str(artifacts),
+            },
+            input="closure-work-1-1\nclosure-channel\n",
+            text=True,
+            capture_output=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("closure-work-1-1", result.stdout)
+        self.assertIn("closure-channel", result.stdout)
+        for entry, tables in inputs:
+            with self.subTest(fingerprint=entry["fingerprint"]):
+                result = FP.decide(
+                    [render()],
+                    self.recipe_dir,
+                    tables,
+                    "https://invalid.invalid/channel",
+                    self.root / "destination",
+                    cache,
+                    root=self.root,
+                )
+                self.assertEqual(result["decision"], "skip")
+                taken = Path(result["archives"][0])
+                self.assertEqual(FP.sha256_file(taken), entry["sha256"])
 
 
 if __name__ == "__main__":
