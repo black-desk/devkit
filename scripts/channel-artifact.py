@@ -9,7 +9,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -195,86 +194,6 @@ def verify(channel, stage, plan):
     return state
 
 
-def plan_archives(report):
-    """Archives the plan expects to publish, by stage."""
-    archives = {"closure": set(), "ordinary": set()}
-    for item in report["selected"]:
-        if item.get("action", "publish") != "publish":
-            continue
-        stage = "closure" if item["bootstrap"] else "ordinary"
-        archives[stage].add(
-            f"{item['package']}-{item['version']}-{item['build_string']}.conda"
-        )
-    return archives
-
-
-def adopt(adopt_dir, plan, output_dir):
-    """Adopt the channel artifacts of a pull request run for this plan.
-
-    The caller has established that this commit has the tree of the pull
-    request head whose run produced the artifacts and that the run succeeded.
-    The archives must be exactly the plan's selection, so the merge publishes
-    nothing this commit did not select. The ordinary channel is then sealed to
-    this commit and plan like a channel built here. The closure channel's seal
-    binds it to the fingerprint table and the closure inputs, and
-    check_integrity has confirmed they match. Returns the adopted stages.
-    """
-    report = validate_plan(plan)
-    expected = plan_archives(report)
-    tarballs = {
-        path.name[: -len(".tar.gz")]: path for path in adopt_dir.glob("*.tar.gz")
-    }
-    channels = {}
-    required = {
-        "closure": report["bootstrap_required"],
-        "ordinary": bool(report["ordinary_recipes"] or report.get("retest_recipes")),
-    }
-    for stage in ("closure", "ordinary"):
-        if not required[stage]:
-            continue
-        tarball = tarballs.get(f"{stage}-channel")
-        if tarball is None:
-            raise ValueError(f"missing {stage}-channel artifact")
-        with tarfile.open(tarball, "r:gz") as archive:
-            if {Path(name).parts[0] for name in archive.getnames()} != {
-                ARTIFACT_DIR[stage]
-            }:
-                raise ValueError(f"{stage}-channel artifact has an unexpected layout")
-            archive.extractall(ROOT / "channels", filter="data")
-        channel = ROOT / "channels" / ARTIFACT_DIR[stage]
-        check_integrity(channel, stage, report)
-        actual = {
-            Path(line).name
-            for line in (channel / "stage-packages.txt").read_text().splitlines()
-        }
-        if actual != expected[stage]:
-            raise ValueError(
-                f"{stage} channel differs from the plan: missing "
-                f"{sorted(expected[stage] - actual)}, unexpected "
-                f"{sorted(actual - expected[stage])}"
-            )
-        channels[stage] = channel
-    if "ordinary" in channels:
-        inputs = [("closure", channels["closure"])] if "closure" in channels else []
-        seal(channels["ordinary"], "ordinary", plan, inputs)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    for stage, channel in channels.items():
-        subprocess.run(
-            [
-                "tar",
-                "--create",
-                "--gzip",
-                "--file",
-                str(output_dir / f"{stage}-channel.tar.gz"),
-                "--directory",
-                str(ROOT / "channels"),
-                ARTIFACT_DIR[stage],
-            ],
-            check=True,
-        )
-    return sorted(channels)
-
-
 def seal(channel, stage, plan, inputs):
     report = validate_plan(plan)
     if {parent for parent, _ in inputs} != expected_parents(stage, report):
@@ -337,14 +256,10 @@ def merge(output, plan, inputs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "action", choices=("validate-plan", "seal", "verify", "merge", "adopt")
-    )
+    parser.add_argument("action", choices=("validate-plan", "seal", "verify", "merge"))
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--channel", type=Path)
     parser.add_argument("--stage", choices=STAGES)
-    parser.add_argument("--adopt-dir", type=Path)
-    parser.add_argument("--output-dir", type=Path)
     parser.add_argument(
         "--input",
         nargs=2,
@@ -356,16 +271,6 @@ def main():
     inputs = [(stage, Path(path)) for stage, path in args.input]
     if args.action == "validate-plan":
         validate_plan(args.plan)
-    elif args.action == "adopt":
-        # A rejection is a fallback to a complete build, not a failure; any
-        # other error is a bug worth seeing.
-        try:
-            stages = adopt(args.adopt_dir, args.plan, args.output_dir)
-        except ValueError as error:
-            print(f"adopt: {error}", file=sys.stderr)
-            return 3
-        print(f"adopted: {' '.join(stages)}")
-        return 0
     else:
         if args.channel is None or (args.action != "merge" and args.stage is None):
             parser.error("--channel and --stage are required for seal/verify")

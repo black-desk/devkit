@@ -1,14 +1,8 @@
 #!/usr/bin/env python3
-"""Find the pull request run whose channels a push to main can adopt.
+"""Find a successful, tree-matching Packages run for a merged pull request.
 
-A merge triggers a second complete build although the pull request already
-built and tested the same inputs. The artifacts of that run are the storage.
-This script resolves the pushed commit to its pull request, requires the
-pushed tree to equal the pull request head's tree, finds the successful
-Packages run of that head and checks that it still holds every artifact the
-plan needs. The Plan job downloads them and channel-artifact.py adopt checks
-them against the plan. A lookup that finds nothing is a complete build, not
-an error.
+Plan reads that run's package cache. The merged build still resolves its own
+inputs and verifies any archive taken by fingerprint.
 """
 
 import argparse
@@ -42,7 +36,7 @@ def gh_pages(path, key=None):
 
 
 def select(pulls, head_tree, tree_of, runs_of, artifacts_of, required, notes):
-    """Pick the pull request and run whose artifacts the push can adopt.
+    """Pick the pull request and run whose cache the push can use.
 
     pulls is the list of pull requests associated with the pushed commit;
     tree_of(sha) returns a commit's tree, runs_of(sha) its workflow runs and
@@ -140,14 +134,13 @@ def main():
     try:
         result = lookup(args.plan, notes)
     except (KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
-        # The token, the API or the data is not what this script expects:
-        # build instead of adopting, and say why.
+        # Plan can proceed with the published channel and other caches.
         notes.append(f"lookup failed: {error!r}")
         result = {"run_id": "", "pull_request": "", "pull_request_head": ""}
     if result["run_id"]:
         notes.insert(
             0,
-            f"adopting run {result['run_id']} of pull request "
+            f"using cache from run {result['run_id']} of pull request "
             f"{result['pull_request']} (head {result['pull_request_head'][:12]})",
         )
     for name, value in result.items():

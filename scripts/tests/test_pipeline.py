@@ -8,7 +8,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tarfile
 import tempfile
 import unittest
 import zipfile
@@ -206,97 +205,6 @@ class ArtifactTests(unittest.TestCase):
                 [("closure", self.channel), ("ordinary", ordinary)],
             )
 
-    def adopt_fixture(self):
-        self.plan.write_text(
-            json.dumps(
-                {
-                    "head_sha": "abc",
-                    "valid": True,
-                    "selected": [
-                        {
-                            "package": "compiler",
-                            "version": "1.0",
-                            "build_string": "h1_0",
-                            "recipe": "recipes/compiler",
-                            "bootstrap": True,
-                        },
-                        {
-                            "package": "tool",
-                            "version": "2.0",
-                            "build_string": "h2_3",
-                            "recipe": "recipes/tool",
-                            "bootstrap": False,
-                        },
-                    ],
-                    "bootstrap_required": True,
-                    "ordinary_recipes": ["tool"],
-                    "retest_recipes": [],
-                    "ordinary_levels": [["tool"]],
-                }
-            )
-        )
-        (self.root / "recipes/tool").mkdir(parents=True)
-        (self.root / "recipes/tool/recipe.yaml").touch()
-        closure = self.root / "adopt-closure"
-        self.make_channel(closure)
-        (closure / "linux-64/pkg.conda").rename(
-            closure / "linux-64/compiler-1.0-h1_0.conda"
-        )
-        (closure / "stage-packages.txt").write_text(
-            "linux-64/compiler-1.0-h1_0.conda\n"
-        )
-        ARTIFACT.seal(closure, "closure", self.plan, [])
-        ordinary = self.root / "adopt-ordinary"
-        self.make_channel(ordinary)
-        (ordinary / "linux-64/pkg.conda").rename(
-            ordinary / "linux-64/tool-2.0-h2_3.conda"
-        )
-        (ordinary / "stage-packages.txt").write_text("linux-64/tool-2.0-h2_3.conda\n")
-        ARTIFACT.seal(ordinary, "ordinary", self.plan, [("closure", closure)])
-        adopt = self.root / "adopt"
-        adopt.mkdir()
-        self.pack(adopt, "closure", closure)
-        self.pack(adopt, "ordinary", ordinary)
-        return adopt, closure, ordinary
-
-    def pack(self, adopt, stage, channel):
-        shutil.copytree(channel, self.root / "channels" / stage, dirs_exist_ok=True)
-        subprocess.run(
-            [
-                "tar",
-                "--create",
-                "--gzip",
-                "--file",
-                str(adopt / f"{stage}-channel.tar.gz"),
-                "--directory",
-                str(self.root / "channels"),
-                stage,
-            ],
-            check=True,
-        )
-        shutil.rmtree(self.root / "channels" / stage)
-
-    def test_adopt_binds_the_pull_request_channels_to_this_commit_and_plan(self):
-        adopt, _, _ = self.adopt_fixture()
-        output = self.root / "output"
-        stages = ARTIFACT.adopt(adopt, self.plan, output)
-        self.assertEqual(stages, ["closure", "ordinary"])
-        for stage in ("closure", "ordinary"):
-            ARTIFACT.verify(self.root / "channels" / stage, stage, self.plan)
-            self.assertTrue((output / f"{stage}-channel.tar.gz").is_file())
-
-    def test_adopt_rejects_anything_but_exactly_the_plan(self):
-        adopt, closure, _ = self.adopt_fixture()
-        # An archive the plan does not select would be published by the merge.
-        (closure / "linux-64/extra-1.0-h1_0.conda").write_bytes(b"x")
-        (closure / "stage-packages.txt").write_text(
-            "linux-64/compiler-1.0-h1_0.conda\n" "linux-64/extra-1.0-h1_0.conda\n"
-        )
-        ARTIFACT.seal(closure, "closure", self.plan, [])
-        self.pack(adopt, "closure", closure)
-        with self.assertRaisesRegex(ValueError, "unexpected"):
-            ARTIFACT.adopt(adopt, self.plan, self.root / "output")
-
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):
@@ -311,12 +219,13 @@ class PipelineTests(unittest.TestCase):
             "clean-build-outputs.py",
             "normalize-timestamps.py",
             "stage-state.py",
-            "fetch-stage-work.py",
             "build-package.sh",
             "build-in-namespace.sh",
             "ordinary.sh",
             "closure.sh",
             "closure-state.py",
+            "package-build-cache.py",
+            "replay-closure.sh",
             "test-closure-channel.sh",
             "compare-archives.py",
             "bootstrap-estimates.json",
@@ -331,7 +240,7 @@ class PipelineTests(unittest.TestCase):
             """#!/usr/bin/env bash
 # The real tool renders and fingerprints; the fixture decides from the environment.
 exec python3 - "$@" <<'PY'
-import json, os, shutil, sys
+import hashlib, json, os, shutil, sys
 from pathlib import Path
 args = sys.argv[1:]
 with open(os.environ['PIPELINE_LOG'], 'a') as stream:
@@ -352,6 +261,17 @@ elif sub == 'decide':
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(archive, target)
             archives.append(str(target))
+    if '--cache-dir' in args:
+        cache = Path(args[args.index('--cache-dir') + 1])
+        for archive in sorted(cache.glob(f'*/*/{recipe}-*.conda')):
+            target = destination / archive.parent.name / archive.name
+            if not target.exists():
+                shutil.copy2(archive, target)
+                shutil.copy2(
+                    archive.with_suffix('.conda.fingerprint.json'),
+                    target.with_suffix('.conda.fingerprint.json'),
+                )
+            break
     if recipe != os.environ.get('PIPELINE_REBUILD_RECIPE'):
         for sidecar in sorted(destination.glob(f'*/{recipe}-*.fingerprint.json')):
             archives.append(str(sidecar.with_name(sidecar.name.replace('.fingerprint.json', ''))))
@@ -360,10 +280,15 @@ elif sub == 'decide':
 elif sub == 'sidecar':
     archive = Path(args[args.index('--archive') + 1])
     recipe = Path(args[args.index('--recipe-dir') + 1]).name
+    sys.path.insert(0, str(Path(os.environ['PIPELINE_ROOT']) / 'scripts/dependency-graph'))
+    from dependency_graph import fingerprints as fp
     sidecar = {'name': recipe, 'version': '1.0', 'build_number': 0,
                'build_string': 'h1_0', 'subdir': 'linux-64',
-               'filename': archive.name, 'sha256': 'x',
-               'payload_hash': 'p-' + recipe, 'fingerprint': 'f-' + recipe}
+               'filename': archive.name, 'sha256': fp.sha256_file(archive),
+               'payload_hash': fp.payload_hash(archive),
+               'depends': [], 'fingerprint': hashlib.sha256(
+                   (recipe + os.environ.get('PIPELINE_FINGERPRINT_SUFFIX', '')).encode()
+               ).hexdigest()}
     path = archive.with_name(archive.name + '.fingerprint.json')
     path.write_text(json.dumps(sidecar))
     print(json.dumps({'sidecar': str(path), **sidecar}))
@@ -579,6 +504,26 @@ PY
             (self.root / ".build-output/stage-work/closure/state.json").read_text()
         )
 
+    def reproduction_matrix(self, stage, previous):
+        published = self.root / "published-fingerprints.json"
+        published.write_text(json.dumps({"packages": previous}))
+        result = self.run_cmd(
+            [
+                sys.executable,
+                "scripts/package-build-cache.py",
+                "matrix",
+                "--stage",
+                stage,
+                "--plan",
+                str(self.plan),
+                "--channel",
+                str(self.root / "channels" / stage),
+                "--published",
+                str(published),
+            ]
+        )
+        return json.loads(result.stdout)
+
     def test_closure_rounds_build_then_converge(self):
         first = self.closure()
         self.assertEqual(first.returncode, 75, first.stderr)
@@ -592,6 +537,75 @@ PY
         self.assertTrue((self.root / "channels/closure/stage-state.json").is_file())
         smoke = self.closure_test(check=False)
         self.assertEqual(smoke.returncode, 0, smoke.stdout + smoke.stderr)
+
+    def test_closure_reproduction_uses_the_sealed_candidate(self):
+        self.converge_closure()
+        channel = self.root / "channels/closure"
+        before = (channel / "stage-state.json").read_bytes()
+        command = ["bash", "scripts/closure.sh", "reproduce", "llvm-libgcc"]
+        cache = self.root / "verified"
+        result = self.run_cmd(command, extra={"DEVKIT_CACHE_OUTPUT": str(cache)})
+        self.assertIn("Verified reproducible outputs", result.stdout)
+        self.assertEqual(self.builds(), ["llvm-libgcc", "cmake", "llvm-libgcc"])
+        call = next(
+            call
+            for call in reversed(self.calls())
+            if call["tool"] == "rattler-build" and call["args"][0] == "build"
+        )
+        self.assertEqual(
+            call["args"][call["args"].index("--channel") + 1], str(channel)
+        )
+        self.assertEqual((channel / "stage-state.json").read_bytes(), before)
+        result = self.run_cmd(command, extra={"DEVKIT_ORDINARY_CACHE": str(cache)})
+        self.assertIn("Reusing reproducibility verification", result.stdout)
+        self.assertEqual(self.builds(), ["llvm-libgcc", "cmake", "llvm-libgcc"])
+
+    def test_equal_closure_rebuild_payload_still_requires_matching_inputs(self):
+        self.converge_closure()
+        cache = self.root / "verified"
+        result = self.run_cmd(
+            ["bash", "scripts/closure.sh", "reproduce", "llvm-libgcc"],
+            check=False,
+            extra={
+                "PIPELINE_FINGERPRINT_SUFFIX": "other-input",
+                "DEVKIT_CACHE_OUTPUT": str(cache),
+            },
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("build input fingerprint differs", result.stderr)
+        self.assertFalse(cache.exists())
+
+    def test_closure_matrix_selects_only_new_fingerprints(self):
+        self.converge_closure()
+        channel = self.root / "channels/closure"
+        previous = [
+            json.loads(path.read_text())
+            for path in channel.glob("*/*.fingerprint.json")
+        ]
+        self.assertEqual(self.reproduction_matrix("closure", previous), [])
+        for entry in previous:
+            if entry["name"] == "cmake":
+                entry["fingerprint"] = "0" * 64
+        self.assertEqual(self.reproduction_matrix("closure", previous), ["cmake"])
+
+    def test_fresh_closure_slot_replays_completed_packages_from_cache(self):
+        cache = self.root / "build-cache"
+        options = {
+            "DEVKIT_CACHE_OUTPUT": str(self.root / "contribution"),
+            "DEVKIT_ORDINARY_CACHE": str(cache),
+        }
+        stopped = self.closure(extra={**options, "FAIL_BUILD": "cmake"})
+        self.assertNotEqual(stopped.returncode, 0)
+        self.assertEqual(len(list(cache.glob("*/*/*.conda"))), 1)
+        shutil.rmtree(self.root / ".build-output/stage-work")
+        shutil.rmtree(self.root / "channels/closure")
+        result = self.run_cmd(
+            ["bash", "scripts/replay-closure.sh"],
+            extra={**options, "DEVKIT_DEADLINE": "2100-01-01 00:00:00 UTC"},
+        )
+        self.assertIn("Taking recipes/llvm-libgcc", result.stdout)
+        self.assertIn("Closure converged in round 3", result.stdout)
+        self.assertEqual(self.builds(), ["llvm-libgcc", "cmake", "cmake"])
 
     def test_closure_takes_an_archive_from_an_earlier_round(self):
         self.assertEqual(self.closure().returncode, 75)
@@ -780,6 +794,41 @@ PY
             ],
         )
 
+    def test_published_recipe_needs_an_independent_build_or_verified_output(self):
+        self.set_plan(False, ["first"], fields={"first": {"action": "publish"}})
+        self.ordinary(check=True)
+        command = ["bash", "scripts/ordinary.sh", "reproduce", "first"]
+        cache = self.root / "build-cache"
+        options = {"DEVKIT_CACHE_OUTPUT": str(cache)}
+        wrong = self.run_cmd(
+            command,
+            check=False,
+            extra={**options, "PIPELINE_PAYLOAD_SUFFIX": " differs"},
+        )
+        self.assertNotEqual(wrong.returncode, 0)
+        self.assertIn("independent builds differ", wrong.stderr)
+        self.assertFalse(cache.exists())
+        self.run_cmd(command, extra=options)
+        self.assertEqual(self.builds(), ["first", "first", "first"])
+        result = self.run_cmd(command, extra={"DEVKIT_ORDINARY_CACHE": str(cache)})
+        self.assertIn("Reusing reproducibility verification", result.stdout)
+        self.assertEqual(self.builds(), ["first", "first", "first"])
+
+    def test_ordinary_recipe_with_equal_payload_reproduces_new_inputs(self):
+        self.set_plan(False, ["first"])
+        published = self.root / "published"
+        published.mkdir()
+        (published / "first.conda").write_bytes(b"published")
+        self.ordinary(check=True, extra={"PIPELINE_PUBLISHED_DIR": str(published)})
+        channel = self.root / "channels/ordinary"
+        self.assertEqual((channel / "stage-packages.txt").read_text(), "")
+        entry = json.loads(next(channel.glob("*/*.fingerprint.json")).read_text())
+        self.assertEqual(self.reproduction_matrix("ordinary", [entry]), [])
+        entry["fingerprint"] = "0" * 64
+        self.assertEqual(self.reproduction_matrix("ordinary", [entry]), ["first"])
+        self.run_cmd(["bash", "scripts/ordinary.sh", "reproduce", "first"])
+        self.assertEqual(self.builds(), ["first", "first"])
+
     def test_package_test_failure_propagates(self):
         self.set_plan(False, ["first"], fields={"first": {"action": "publish"}})
         failed = self.ordinary(check=False, extra={"FAIL_PACKAGE_TEST": "3"})
@@ -811,6 +860,7 @@ PY
             "bootstrap_required=true",
             "ordinary_required=false",
             "ordinary_levels=[]",
+            "ordinary_last_artifact=",
             "ordinary_recipes=[]",
             "retest_recipes=[]",
             "test_recipes=[]",
@@ -832,7 +882,8 @@ class JobGateTests(unittest.TestCase):
         ordinary,
         overrides=None,
         *,
-        reuse=False,
+        reproduce=False,
+        closure_reproduce=False,
         plan_outputs=None,
     ):
         jobs = {
@@ -840,9 +891,7 @@ class JobGateTests(unittest.TestCase):
                 "result": "success",
                 "outputs": {
                     "bootstrap_required": str(bootstrap).lower(),
-                    "bootstrap_build_required": str(bootstrap and not reuse).lower(),
                     "ordinary_required": str(ordinary).lower(),
-                    "reuse": str(reuse).lower(),
                 },
             }
         }
@@ -850,11 +899,22 @@ class JobGateTests(unittest.TestCase):
             jobs["plan"]["outputs"][name] = value
         for name in ("closure", "smoke", "ordinary", "ordinary-test"):
             required = ordinary if name.startswith("ordinary") else bootstrap
-            if name in ("closure", "ordinary") and reuse:
-                required = False
             jobs[name] = {"result": "success" if required else "skipped"}
             if name == "closure":
-                jobs[name]["outputs"] = {"status": "complete"}
+                jobs[name]["outputs"] = {
+                    "status": "complete",
+                    "reproduce-recipes": json.dumps(
+                        ["llvm-libgcc"] if closure_reproduce else []
+                    ),
+                }
+            elif name == "ordinary":
+                jobs[name]["outputs"] = {
+                    "reproduce-recipes": json.dumps(["first"] if reproduce else [])
+                }
+        jobs["ordinary-reproduce"] = {"result": "success" if reproduce else "skipped"}
+        jobs["closure-reproduce"] = {
+            "result": "success" if closure_reproduce else "skipped"
+        }
         for name, result in (overrides or {}).items():
             jobs[name]["result"] = result
         return subprocess.run(
@@ -874,22 +934,19 @@ class JobGateTests(unittest.TestCase):
                 self.assertNotEqual(self.gate(True, True, {job: result}), 0)
         self.assertNotEqual(self.gate(True, True, {"closure": "failure"}), 0)
 
-    def test_adoption_skips_every_build_but_keeps_smoke_and_tests(self):
-        for bootstrap in (False, True):
-            self.assertEqual(self.gate(bootstrap, True, reuse=True), 0)
-        for result in ("success", "failure", "cancelled"):
+    def test_changed_ordinary_recipe_requires_reproducibility_gate(self):
+        self.assertEqual(self.gate(False, True, reproduce=True), 0)
+        for status in ("skipped", "cancelled", "failure"):
             self.assertNotEqual(
-                self.gate(True, True, {"ordinary": result}, reuse=True), 0
+                self.gate(False, True, {"ordinary-reproduce": status}, reproduce=True),
+                0,
             )
-        for job in ("smoke", "ordinary-test"):
-            for result in ("skipped", "failure", "cancelled"):
-                self.assertNotEqual(self.gate(True, True, {job: result}, reuse=True), 0)
+
+    def test_changed_closure_recipe_requires_reproducibility_gate(self):
+        self.assertEqual(self.gate(True, False, closure_reproduce=True), 0)
         self.assertNotEqual(
             self.gate(
-                True,
-                True,
-                reuse=True,
-                plan_outputs={"bootstrap_build_required": "true"},
+                True, False, {"closure-reproduce": "skipped"}, closure_reproduce=True
             ),
             0,
         )

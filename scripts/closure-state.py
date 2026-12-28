@@ -7,9 +7,8 @@ closure in ``bootstrap-order.json`` for three rounds and requires round three
 to reproduce round two. This file records the current round, the signatures
 of the previous round and the per-recipe progress of the current round.
 
-The state is packed with the channel by ``stage-state.py pack`` and restored by
-``fetch-stage-work.py``; both only require the ``schema`` and ``channel``
-fields, which this state provides.
+The state is local to the job. A new CI slot regenerates it by replaying the
+rounds and taking previously built archives by fingerprint.
 """
 
 import argparse

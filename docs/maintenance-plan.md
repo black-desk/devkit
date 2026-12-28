@@ -573,8 +573,8 @@ has to be configured elsewhere.
 
 Status: the branch implements the fingerprint and publication path and the
 manual audit with manifest validation. A full-scope audit against the published
-channel is pending. The independent second build in the PR design below is also
-pending.
+channel is pending. Packages CI independently rebuilds recipes whose outputs
+will be published.
 
 The channel is a fixed point of rebuilding: every published package rebuilds to
 the same payload and `depends` from the published channel. Phase 3 verified that
@@ -585,12 +585,10 @@ the rebuilds that cannot change anything.
 
 For the set A of packages whose identity (version, build number) changes:
 
-- Build each package of A twice and require equal payloads. The second build
-  runs in another job, which GitHub places on another machine of the same runner
-  pool. A host property that the pool does not vary is therefore not found here;
-  that is accepted as the limit of sampling, not of the design. Each result
-  records a host profile (CPU model, cpuid address width, hugepage size, kernel)
-  so that an equality is known to be across profiles when it is.
+- Build each ordinary recipe in A twice in separate runner jobs and compare all
+  output payloads and runtime dependencies. Matching input fingerprints and
+  output signatures can reuse a successful comparison. The jobs sample the same
+  runner pool. The closure uses its three-round convergence gate.
 - Require the payload or the `depends` of each package of A to differ from the
   published one. A build number is the claim that the output changed; a bump
   without a change fails. A version change starts at build number 0 and is not
@@ -639,10 +637,8 @@ the payload members.
 
 An archive whose fingerprint equals the planned one is taken instead of
 building, whether it is the published archive, an artifact of an earlier run of
-this branch, or the artifact of the merged pull request, whose adoption is the
-coarse form of the rule and needs no fingerprints. The decision is taken when a
-level starts, because a dependency rebuilt in the same run has no published
-fingerprint yet.
+this branch, or the artifact of the merged pull request. The decision is made
+before each recipe using the dependencies available at that point.
 
 #### Where the fingerprints live
 
@@ -694,9 +690,9 @@ build inputs; only the build driver is, until it becomes a package.
 
 #### Steps
 
-1. Adopt the channels of the pull request run on a merge when the pushed tree
-   equals the head of the pull request and its run succeeded; see
-   `docs/package-ci.md`.
+1. Reuse the successful pull request run's package cache on a merge with the
+   same tree. The merge reruns plan and checks packages against its actual
+   inputs; see `docs/package-ci.md`.
 2. Helper packages, `patchelf` from source as a closure recipe, range pins;
    orchestration excluded from the planner's global inputs.
 3. Identity-driven verification: the planner's classification, level boundary
@@ -738,8 +734,10 @@ pruning:
 - Round three must reproduce round two's archive identities, payloads and run
   dependencies. Differences fail the job and list the affected archives. The
   final archives are compared with the published channel to select what to
-  publish. The work artifact preserves the round and per-recipe progress for the
-  next slot or a rerun.
+  publish. A fresh slot replays the rounds using package cache artifacts from
+  completed builds. Recipes whose final inputs differ from the published
+  fingerprint table get an independent rebuild against the sealed candidate and
+  compare all outputs while keeping that candidate fixed.
 - An update may adjust the order so that a changed toolchain is built before
   consumers whose builds were bumped because of it. The published dependencies
   used to start that build must satisfy its recipe.
@@ -751,8 +749,8 @@ pruning:
   `bootstrap-stage.yml`, the stage driver, the per-stage estimates and the
   whole-closure cache key are removed; the fingerprint table replaces them.
 - `smoke` runs against the converged closure channel; the seed runtime aliases
-  and the bootstrap cache step go away. Adoption takes the closure channel in
-  place of the selfhost channel.
+  and the bootstrap cache step go away. Main reuses package archives by
+  fingerprint and builds its own closure channel.
 - `tzdata` gets a recipe, so the published channel no longer carries a seed
   archive.
 - Build dependencies are relaxed only when a toolchain bump needs the previous
