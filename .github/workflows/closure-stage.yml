@@ -1,13 +1,5 @@
-# The closure iteration as three sequential rounds. Called from
-# packages.yml when the plan selects a closure recipe.
-#
-# Each slot runs one round of scripts/closure.sh: it exits 0 when the round
-# converged and the closure channel is uploaded, 75 when another round is
-# needed, and 1 when round three differs from round two or a
-# verification failure remains. Each following slot runs only after an
-# "incomplete" slot and resumes the round from the work artifact. The status
-# job folds the slot results: "complete" when slot three verified the candidate, otherwise
-# "incomplete"; a failed slot already fails the caller.
+# Each slot replays the three rounds using completed package archives. A
+# slot that reaches its build budget uploads its new archives for the next one.
 name: Closure stage
 
 on:
@@ -20,28 +12,23 @@ on:
       status:
         description: complete or incomplete
         value: ${{ jobs.status.outputs.status }}
-
-env:
-  # The driver's deadline leaves room for the round checks and for packing and
-  # uploading the work; a job killed by the timeout cannot upload.
-  STAGE_BUDGET_MINUTES: "320"
+      reproduce-recipes:
+        description: Recipe names with new build fingerprints in the sealed closure
+        value: ${{ jobs.status.outputs.reproduce-recipes }}
 
 jobs:
   slot-1:
     uses: ./.github/workflows/package-job.yml
     with:
-      command: |
-        args=()
-        if [[ "$DEVKIT_RESUME" == true ]]; then args+=(--resume); fi
-        pixi run bash scripts/closure.sh "${args[@]}" --deadline "$DEVKIT_DEADLINE"
+      command: pixi run bash scripts/replay-closure.sh
       timeout-minutes: 360
       budget-minutes: 320
       file-artifact: level-inputs
       artifact-name: ${{ inputs.output-artifact }}
       archive-dir: closure
-      resume-stage: closure
-      work-slot: 1
-      # A merge adopts the tested closure channel of the pull request run.
+      cache-id: closure-1
+      closure-cache: true
+      reproduce-stage: closure
       retention-days: 14
 
   slot-2:
@@ -49,17 +36,15 @@ jobs:
     if: needs.slot-1.outputs.status == 'incomplete'
     uses: ./.github/workflows/package-job.yml
     with:
-      command: |
-        args=()
-        if [[ "$DEVKIT_RESUME" == true ]]; then args+=(--resume); fi
-        pixi run bash scripts/closure.sh "${args[@]}" --deadline "$DEVKIT_DEADLINE"
+      command: pixi run bash scripts/replay-closure.sh
       timeout-minutes: 360
       budget-minutes: 320
       file-artifact: level-inputs
       artifact-name: ${{ inputs.output-artifact }}
       archive-dir: closure
-      resume-stage: closure
-      work-slot: 2
+      cache-id: closure-2
+      closure-cache: true
+      reproduce-stage: closure
       retention-days: 14
 
   slot-3:
@@ -67,17 +52,15 @@ jobs:
     if: needs.slot-2.outputs.status == 'incomplete'
     uses: ./.github/workflows/package-job.yml
     with:
-      command: |
-        args=()
-        if [[ "$DEVKIT_RESUME" == true ]]; then args+=(--resume); fi
-        pixi run bash scripts/closure.sh "${args[@]}" --deadline "$DEVKIT_DEADLINE"
+      command: pixi run bash scripts/replay-closure.sh
       timeout-minutes: 360
       budget-minutes: 320
       file-artifact: level-inputs
       artifact-name: ${{ inputs.output-artifact }}
       archive-dir: closure
-      resume-stage: closure
-      work-slot: 3
+      cache-id: closure-3
+      closure-cache: true
+      reproduce-stage: closure
       retention-days: 14
 
   status:
@@ -86,15 +69,20 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       status: ${{ steps.status.outputs.status }}
+      reproduce-recipes: ${{ steps.status.outputs.reproduce-recipes }}
     steps:
       - name: Fold slot results
         id: status
         env:
+          SLOT_1: ${{ needs.slot-1.outputs.status }}
+          SLOT_2: ${{ needs.slot-2.outputs.status }}
           SLOT_3: ${{ needs.slot-3.outputs.status }}
+          RECIPES: ${{ needs.slot-1.outputs.reproduce-recipes || needs.slot-2.outputs.reproduce-recipes || needs.slot-3.outputs.reproduce-recipes }}
         run: |
           if [[ "$SLOT_1" == complete || "$SLOT_2" == complete ||
-                "$SLOT_3" == complete || "$SLOT_4" == complete ]]; then
+                "$SLOT_3" == complete ]]; then
             echo "status=complete" >> "$GITHUB_OUTPUT"
+            echo "reproduce-recipes=$RECIPES" >> "$GITHUB_OUTPUT"
           else
             echo "status=incomplete" >> "$GITHUB_OUTPUT"
           fi
