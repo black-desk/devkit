@@ -36,8 +36,6 @@ export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 export TMPDIR="$WORK_DIR/tmp"
 export HOME="$WORK_DIR/home"
 
-# The capabilities are needed only for the bind mounts above. Drop them so the
-# build runs as a normal user and permission checks keep their behavior; as
-# fake root, for example, a build test that expects a non-writable TMPDIR to
-# fail would succeed instead.
+# The capabilities are needed for the bind mounts. Drop them before building.
+# GNU make's test for a non-writable TMPDIR gives the wrong result as fake root.
 exec setpriv --bounding-set=-all --inh-caps=-all -- "$@"

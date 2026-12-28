@@ -6,16 +6,16 @@ channel artifacts, one command, and an exit-code status. The plan job has a
 90-minute limit. Every bootstrap slot, the smoke job and each ordinary level
 have a 360-minute limit.
 
-| Job                 | Input                                                         | Work                                                                                                                      | Output                                        |
-| ------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| plan                | Base commit and checkout                                      | Check revisions, classify and order the selection; fetch the channel's fingerprints and cached archives from earlier runs | build-plan, level-inputs, verification-inputs |
-| closure             | Plan, level inputs                                            | Iterate the closure against the published channel, three rounds; take, build and compare each member                      | closure-channel, build cache contributions    |
-| smoke               | Plan and closure-channel                                      | Independent package tests, compiler/runtime policy and glibc baseline checks                                              | Job success; input artifact unchanged         |
-| Build level N       | Plan, level inputs, previous level, optional closure          | Take or build the recipes of one dependency level and compare what was built                                              | ordinary-level-N                              |
-| Assemble            | Plan, final ordinary level, optional closure                  | Place the published builds of retest recipes, complete the manifest and seal                                              | ordinary-channel                              |
-| Reproduce closure R | Plan, closure-channel, verification inputs                    | Independently rebuild a closure recipe with changed inputs against the converged channel                                  | Build cache verification record               |
-| Test R              | Plan, ordinary-channel, optional closure                      | Installed-package tests of one recipe, built or taken                                                                     | Job success                                   |
-| Reproduce R         | Plan, ordinary-channel, optional closure, verification inputs | Independently rebuild an ordinary recipe with changed inputs and compare every output                                     | Build cache verification record               |
+| Job                 | Input                                                         | Work                                                                                                 | Output                                        |
+| ------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| plan                | Checkout and published baseline                               | Check revisions, order recipes and fetch fingerprints and cached archives from earlier runs          | build-plan, level-inputs, verification-inputs |
+| closure             | Plan, level inputs                                            | Iterate the closure against the published channel, three rounds; take, build and compare each member | closure-channel, build cache contributions    |
+| smoke               | Plan and closure-channel                                      | Independent package tests, compiler/runtime policy and glibc baseline checks                         | Job success; input artifact unchanged         |
+| Build level N       | Plan, level inputs, previous level, optional closure          | Take or build the recipes of one dependency level and compare what was built                         | ordinary-level-N                              |
+| Assemble            | Plan, final ordinary level, optional closure                  | Place the published builds of retest recipes, complete the manifest and seal                         | ordinary-channel                              |
+| Reproduce closure R | Plan, closure-channel, verification inputs                    | Independently rebuild a closure recipe with changed inputs against the converged channel             | Build cache verification record               |
+| Test R              | Plan, ordinary-channel, optional closure                      | Installed-package tests of one recipe, built or taken                                                | Job success                                   |
+| Reproduce R         | Plan, ordinary-channel, optional closure, verification inputs | Independently rebuild an ordinary recipe with changed inputs and compare every output                | Build cache verification record               |
 
 The closure iteration is one call of `closure-stage.yml` with three sequential
 rounds; see [Closure iteration](#closure-iteration). The ordinary jobs are
@@ -38,9 +38,9 @@ selection controls; it cannot start before the final gate passes.
 
 ## Closure iteration
 
-The published channel is the bootstrap input. The closure is one strongly
-connected component through build and host edges, so a change to one member can
-change the payloads of the others. `scripts/closure.sh` iterates the recipes of
+The published channel is the bootstrap input. Build and host edges form cycles
+in the closure, so a change to a package can affect the inputs used to build it
+via other members. `scripts/closure.sh` iterates the recipes of
 `bootstrap-order.json` against the published channel in three rounds. Each round
 renders every recipe, takes an archive whose fingerprint matches and builds the
 rest. Each recipe resolves against the working channel, including earlier
@@ -164,12 +164,10 @@ and scheduling tools:
 - The reproducibility audit under `scripts/reproducibility/` does not select
   builds either. It rebuilds and compares through the existing build scripts and
   produces no package payload; its unit tests run in the Checks workflow.
-- Global inputs select every recipe: `bootstrap-order.json`,
-  `retired-packages.json`, `pixi.toml`, `pixi.lock`, all variants and the build
-  driver, `scripts/build-package.sh`, `scripts/build-in-namespace.sh` and
-  `scripts/normalize-timestamps.py`. The lock pins rattler-build, whose version
-  changes archive layout and the install prefix placeholder, so it requires the
-  same deliberate recipe revisions as a variant change.
+- Changes to `bootstrap-order.json`, `retired-packages.json`, `pixi.toml`,
+  `pixi.lock`, variants or the build driver select every recipe in the Git-based
+  plan. The resolved input fingerprints then determine whether existing archives
+  can be taken.
 - Nothing else under `scripts/` selects builds: the workflow, the stage drivers
   and the checks schedule and validate builds without reaching a payload, and
   their own tests and runs validate them. Top-level documentation changes do not
@@ -178,16 +176,9 @@ and scheduling tools:
 CI pins Pixi and the setup-pixi action revision. With `pixi.lock` present, that
 action defaults to `pixi install --locked`, rejecting a stale lockfile.
 
-For a push to main the base commit is the head of the latest `Packages` run
-whose `Publish` job succeeded, and `event.before` only when no such run exists.
-A run that is cancelled while queued behind a newer push of main, or that fails
-before `Publish`, publishes nothing, and nothing else plans its selection again:
-the planner does not read the published channel. On 2026-12-25 the yazi fixes
-were published by a run that a documentation merge cancelled in the queue, and
-the next run planned a documentation-only diff against `event.before` and
-skipped publishing; the cancelled run had to be re-run by hand. Basing the plan
-on the last published commit makes the next push pick up whatever the
-interrupted run left unpublished.
+For a push to main, Plan uses the last commit whose `Publish` job succeeded.
+This includes package changes left unpublished by earlier failed or cancelled
+runs. It falls back to `event.before` before the first successful publish.
 
 The planner accepts removal of outputs explicitly listed in
 `retired-packages.json`. A whole recipe may be removed only when all its outputs
@@ -209,20 +200,15 @@ version constraints. It does not expand the published channel's solved closure
 or external run exports. External channel changes alone do not trigger builds.
 Multiple variants of one package name remain unsupported.
 
-The planner compares revisions against Git and never requires a bump: a build
-number is the author's claim that the output changed, and CI verifies it. A new
-version starts at build number 0, the number of a version never decreases, and
-the build string changes only with the number. Every selected output gets an
-action from the planner. One whose identity, the version and the build number,
-changed is built, tested and published. One whose identity stayed but whose own
-recipe, a global build input or a changed output in its build environment
-requires a rebuild is built and must equal the published archive. One that a
-change reaches only through its test environment is not rebuilt: the published
-archive the plan names is placed in the channel when it is sealed and tested
-again. The build environment is the consumer's build and host requirements and
-the run requirements of what they install; the test environment is its run and
-test requirements and their run closures. The levels cover the outputs that are
-built, and the test matrix covers every selected recipe.
+The planner checks revisions against the published table on PRs and the Git base
+on main. For an existing version, the build number can stay the same or
+increase, and the build string changes with the number. A new version starts at
+build 0. An unchanged version and build number select verification of the
+published output. A new identity selects publication, subject to verification.
+The Git-based plan can also select only retests when a change reaches a package
+through its test environment. The build environment is the consumer's build and
+host requirements and the run requirements of what they install. The test
+environment is its run and test requirements and their run closures.
 
 A level decides each recipe before building it
 (`scripts/dependency-graph/dependency_graph/fingerprints.py`). It renders the
@@ -234,23 +220,18 @@ version, payload hash). A dependency enters by its payload, so a rebuilt
 dependency with the same files does not disturb its consumers; the number is
 part of the fingerprint, so a cached archive with a different number cannot be
 taken. An equal fingerprint takes the archive from the working channel, the
-package cache or the published channel. A cache hit skips the build. Both cached
-and freshly built archives are compared with the newest published archive of the
-version. A bumped archive that differs in payload or `depends` stays in the
-publication manifest and the level continues. An equal archive with a bump fails
-verification. An unbumped rebuild that differs stays in the channel so that its
-consumers are verified in the same run, and the level fails at its end with the
-complete list; `scripts/bump-build-numbers.py` turns that list into the bump for
-the next round, which then takes everything else from the cache or the channel.
-The stage publication manifest contains the verified new archives, including any
-reused from cache. Publishing reads that manifest and leaves equal existing
-builds in place.
+package cache or the published channel. Both cached and freshly built archives
+are compared with the published build of that version. A bump requires a
+difference in payload or `depends`. Keeping the build number requires both to
+match. Editing a build-script comment or rearranging equivalent flags changes
+the input fingerprint. The rebuilt package can pass at the same build number if
+the output still matches and independent verification and tests pass.
+Publication keeps the original archive and updates its recorded input
+fingerprint in `devkit-manifest`.
 
-A change to the build driver, to `variants/` or to one of the global input files
-the planner lists selects every output. The cache lookup uses each recipe's
-resolved build inputs. The former `scripts/packaging/` helpers are packages now
-or ship with the interpreter they serve, so a recipe uses them by depending on
-them. See [development-layout.md](development-layout.md#packaging-helpers).
+An unbumped build with a changed output stays in the working channel during the
+level. The level then fails and reports the packages that need bumps.
+`scripts/bump-build-numbers.py` applies the reported bumps for the next run.
 
 The `h<hash>` part of a build string identifies variant parameters, rather than
 source contents or the complete resolved dependency set; the fingerprint above
@@ -284,16 +265,15 @@ package rebuild; the Checks workflow runs their unit tests.
 
 ## Portable handoffs
 
-The plan records selected outputs, dependency order, base and head commits, and
-the published generation. Boolean job outputs control closure, ordinary build
-and publication scheduling. The test and reproducibility matrices contain the
-respective recipe names.
+The plan records selected outputs, dependency order, checkout commit, published
+generation and the Git base where applicable. Job outputs control closure,
+ordinary build and publication scheduling. The test and reproducibility matrices
+contain the respective recipe names.
 
 Each channel artifact is a tar.gz containing its channel directory, linux-64 and
 noarch package archives and indexes, stage-packages.txt and stage-state.json.
-The relative package manifest selects freshly built outputs for independent
-package tests. tzdata is a closure recipe, so the channel carries no seed
-archive.
+The stage manifest lists archives selected for publication. The recipe map
+identifies the archives used by package tests and independent rebuilds.
 
 stage-state.json schema 2 records stage, original checkout commit, plan SHA-256,
 closure input SHA-256 (the fingerprint table and the closure inputs), input
@@ -310,19 +290,11 @@ publishes only its own new packages into channels/ordinary. The level artifacts
 `ordinary-level-N` are partial, unsealed copies of channels/ordinary; only the
 Assemble job seals and the merge step accepts ordinary-channel. Publishing
 verifies and merges those applicable artifacts into channels/result, rejects
-colliding archive names and recreates indexes. An archive whose identity the
-channel already holds with the same payload is not uploaded again, which makes a
-publish of an unchanged tree a no-op; one with another payload is refused,
-because the channel would keep a build that differs from the one this tree
-verified. Of the rest, the uploader sends only what the channel storage lacks,
-so a rerun uploads nothing, and then `scripts/channel-index.py wait` polls the
-channel's repodata until every archive of the published manifest is listed;
-prefix.dev regenerates the index asynchronously, which took 26 minutes on
-2026-12-26, and a solve against a stale index would see the superseded builds.
-The Publish job fails after an hour of waiting; rerunning it continues from the
-artifacts without building or uploading again. A closure-only build publishes
-the closure channel directly; an ordinary-only build publishes only its new
-packages. No placeholder artifact is needed for a skipped stage.
+colliding archive names and recreates indexes. It leaves an existing archive in
+place if the payload and runtime dependencies match. An existing archive with
+different contents fails the publish. The uploader sends only missing archives
+and waits until repodata lists every archive in the publish manifest. A retry of
+a timed-out publication continues from its artifacts.
 
 The publish job also publishes the channel's fingerprint table as the noarch
 package `devkit-manifest`, version `0.<run id>`. Its

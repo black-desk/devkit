@@ -193,99 +193,36 @@ environment is a separate orchestration layer and may use external tools.
 
 ## Rebuild and release policy
 
-The near-term policy is intentionally simple because the channel is small: once
-an input enters the affected closure, rebuild it and all of its direct and
-transitive consumers. We do not try to predict whether a dependency change
-actually alters a downstream artifact.
+A pull request validates its merge result against the published channel. Before
+building a recipe, CI solves its inputs against the working channel and looks
+for a matching fingerprint. A cache miss triggers a build. Keep the version and
+build number for input-only changes whose payload and runtime dependencies are
+expected to stay equal. Increase the build number when an output with the same
+version changes. A new version starts at build 0.
 
-The initial scheduler design deliberately does not compare old and new package
-payloads to decide whether publication can be skipped. A changed build input may
-produce the same bytes, but proving that equivalence safely requires a
-normalized logical comparison and is deferred.
-
-The current Linux scheduler validates the selected closure by rebuilding it in
-pull requests and uploads the generated archives after the change reaches
-`main`. Before any package build, CI checks every selected output against the
-base: an unchanged software version requires a strictly larger build number and
-a changed build string. A new output or changed software version may start at
-build 0. Developers make these changes explicitly, including all affected
-consumers and sibling outputs. CI does not rewrite recipes. Publishing an
-existing filename remains an error rather than an overwrite. Release manifests
-and candidate-channel promotion remain future work.
-
-The initial rules are conservative:
-
-- A bootstrap input change reruns the complete Linux bootstrap and then rebuilds
-  ordinary Linux packages affected by the new generation.
-- A Rust toolchain lock change rebuilds all Rust-using packages.
-- A Go toolchain change rebuilds all Go-using packages.
-- A Python runtime change rebuilds all Python tool packages.
-- A shared C library change rebuilds its reverse runtime/build dependency
-  closure.
-- A leaf tool source change rebuilds that tool.
-- Every package submitted for publication has a deliberate version or build
-  number change; release promotion remains future work.
-
-The reverse dependency graph is derived from the repository's rendered recipe
-metadata. Published channels solve and overlay unchanged packages; they are not
-a second hand-maintained graph source.
-
-### Calculating the affected rebuild set
-
-Use the [dependency graph commands](#dependency-graph-tooling) to calculate the
-closure and check required revisions before preparing a PR. The
-[package planning rules](docs/package-ci.md#affected-build-planning) define
-which paths trigger builds, explicit retirement, dependency constraints and
-current planner limits.
-
-Reproducibility is a later design phase, not a prerequisite for the initial
-scheduler. If reliable logical reproducibility is achieved, result comparison
-could become the primary pruning mechanism: build an affected provider, compare
-its normalized logical digest with the published artifact, and propagate only
-when the output or package interface differs. That approach may replace the
-present conservative propagation model rather than merely optimize it. Such a
-comparison must cover payload paths, hashes, permissions, symlink targets,
-runtime dependencies, constraints, and `run_exports`; archive-level SHA equality
-alone is insufficient. Until that mechanism exists, a changed dependency means a
-rebuild.
-
-Release manifests should eventually record:
-
-- the recipe commit;
-- target platform and generation identifier;
-- toolchain input versions;
-- package filenames and SHA-256 hashes;
-- rendered dependency graph snapshots;
-- whether each rebuilt artifact was retained or published.
+The [package CI reference](docs/package-ci.md#affected-build-planning) describes
+revisions, dependency order and publication. The
+[dependency graph commands](#dependency-graph-tooling) can check revisions
+against a Git base locally.
 
 ## Reproducibility
 
-The bootstrap uses locked source archives, locked build tools, explicit stage
-channels, and deterministic recipe ordering. This provides reproducible inputs
-and a repeatable bootstrap process.
-
-Every build runs at a fixed path inside a mount namespace
-(`/tmp/devkit-build/out`), so build-directory paths do not leak into the
-compiler or the package. The fixed build prefix is the placeholder that the
-installer replaces with the install prefix, so `paths.json` needs no rewriting;
-`scripts/normalize-timestamps.py` normalizes archive timestamps and the
-informational timestamps in `info/index.json` and
-`info/recipe/rendered_recipe.yaml`. zlib and ninja have been rebuilt twice and
-compared equal; the remaining packages are classified in phase 3b. Prefix
-relocation and `info/paths.json` still make installed payload hashes useful for
-logical comparisons.
+Builds use pinned sources and tools. The build driver uses a fixed absolute path
+inside a mount namespace and normalizes archive timestamps. The
+[development layout](docs/development-layout.md) describes the installation
+prefix and runtime paths. CI independently checks recipes with changed build
+fingerprints. The manual audit rebuilds all selected recipes against the
+published channel.
 
 ## Closure iteration
 
-The published channel is the bootstrap input. The closure is one strongly
-connected component through build and host edges, so a change to one member can
-change the payloads of the others. `scripts/closure.sh` starts from the
-published channel and runs three rounds in `bootstrap-order.json` order. Each
-recipe takes an archive with matching inputs or builds it. The next recipe can
-use that archive immediately. Round three must reproduce round two's archive
-identities, payloads and `depends` before the channel is sealed as
-`channels/closure`. `tzdata` has a recipe, so the channel carries no seed
-archive. The audit is a manual single-round workflow.
+The published channel is the bootstrap input. `scripts/closure.sh` handles
+cycles in the build and host dependencies by running three rounds in
+`bootstrap-order.json` order. Each recipe takes an archive with matching inputs
+or builds it. The next recipe can use that archive immediately. Round three must
+reproduce round two's archive identities, payloads and `depends` before the
+channel is sealed as `channels/closure`. The audit is a manual single-round
+workflow.
 
 ## Running the closure
 
@@ -342,30 +279,13 @@ The audit tests cover `scripts/reproducibility/`, the tooling behind the manual
 audit workflow described in the
 [package CI reference](docs/package-ci.md#reproducibility-audit).
 
-Package builds live in `.github/workflows/packages.yml`. A planning job checks
-version/build-number revisions and calculates the affected closure and the
-ordinary dependency levels once. A closure job iterates the closure against the
-published channel as three sequential rounds; a round stops itself at a deadline
-below the six-hour job limit and uploads its state and channel, and the next
-round resumes from that artifact. It is followed by a job for independent
-package tests and channel smoke checks, then one job per ordinary dependency
-level, a job that assembles the channel and one job per recipe for the
-installed-package tests. The closure is skipped when only ordinary recipes
-change; all execution jobs are skipped when no target packages change. The
-[closure iteration](docs/package-ci.md#closure-iteration) and
-[the ordinary build](docs/package-ci.md#ordinary-build-and-tests) are described
-in the package CI reference.
-
-The plan travels as an artifact and small job outputs control scheduling.
-Channel artifacts contain archives, repodata, relative package manifests and
-checksums tied to the closure inputs, or to the checkout and plan for ordinary
-outputs. Each runner creates fresh environments; no installed environment or
-build tree is transferred. The only state that crosses jobs for a build is the
-closure driver's `state.json` together with the channel it published, and only
-within one run. Ordinary output remains separate from the immutable, tested
-closure input. Publication verifies and merges the required artifacts into
-channels/result. Intentional skips pass the final gate; failures, cancellations
-and unexpected skips do not.
+Package builds live in `.github/workflows/packages.yml`. The plan checks
+revisions and orders recipes. PRs check the full graph against the published
+channel; main selects affected recipes from the last successfully published
+commit. Closure jobs replay the rounds from completed package caches. Ordinary
+recipes build in dependency levels. Separate jobs run smoke, installed-package
+tests and independent rebuilds. See the
+[package CI reference](docs/package-ci.md) for job and artifact details.
 
 Pull requests validate without publishing. Main pushes retain prefix.dev OIDC
 trusted publishing after every required build and test succeeds. The workflow
@@ -379,17 +299,10 @@ superseded build; re-resolve against the channel. Planning and stage outcomes
 appear in job summaries. Artifacts are retained for three days, the closure and
 ordinary channels for fourteen, and logs remain available through Actions.
 
-A build number is the claim that an output changed, and CI verifies the claim
-instead of demanding a bump from every selected recipe: a bumped package must
-differ from the published one, an unbumped rebuild must be equal, and a package
-whose inputs did not change is taken from the channel instead of being built.
 The channel's fingerprint table is published as the `devkit-manifest` package.
 On main, Plan can read the package cache from a successful run of its merged
 pull request with the same tree. The merge resolves inputs again and reuses
-archives and reproducibility records by fingerprint. A recipe with new build
-inputs also gets an independent rebuild, even if its output matches the
-published package. Smoke and installed-package tests still run before
-publishing.
+archives and reproducibility records by fingerprint.
 
 See [the stage interfaces and artifact protocol](docs/package-ci.md) for input
 channels, skip rules, local commands and validation.
@@ -424,9 +337,8 @@ and [usage notes](docs/usage.md#compiler-modes) for invocation examples.
   retirement manifest. Unlisted deletion and rename remain rejected.
 - Extend graph rendering to multiple platforms and multiple variants per output.
 - Add channel-wide filename collision checks and release promotion.
-- Add release manifests and promotion scripts.
-- Decide whether `tzdata` remains an imported data-only exception or becomes a
-  local package.
+- Record release provenance as described in the
+  [maintenance plan](docs/maintenance-plan.md#channel-metadata-and-retirement).
 - Replace current Rocky Linux mirror URLs with immutable vault URLs if archive
   stability requires it.
 - Complete LLVM self-hosting and ordinary-package runtime audits, including

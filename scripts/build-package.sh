@@ -59,12 +59,10 @@ if [[ -n "$VARIANT_CONFIG" ]]; then
   variant_args=(--variant-config "$VARIANT_CONFIG")
 fi
 
-# Build in a fixed absolute path. Every build then sees the same build prefix
-# and the same SOURCE_FILENAME, so ThinLTO module hashes do not depend on the
-# output directory. A mount namespace gives each build its own storage at that
-# path, so concurrent builds of the same recipe do not collide. The namespace
-# maps the calling user to itself; the mount capabilities are dropped before
-# the build runs, so build-tree tests see normal file permissions.
+# ThinLTO hashes the bitcode's SOURCE_FILENAME when naming promoted symbols.
+# Clang prefix-map flags leave that field alone. A fixed absolute build path
+# keeps both the names and the install-prefix placeholder stable. Each mount
+# namespace backs that path with private storage so concurrent builds can use it.
 FIXED_BUILD_PATH="${DEVKIT_FIXED_BUILD_PATH:-/tmp/devkit-build/out}"
 FIXED_BUILD_PATH="$(realpath -m "$FIXED_BUILD_PATH")"
 if ! unshare --user --map-current-user --keep-caps --mount --propagation private true 2>/dev/null; then

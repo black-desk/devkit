@@ -120,9 +120,9 @@ def reproduce(args):
             print(f"Reusing reproducibility verification for recipes/{args.recipe}")
             return
 
-    # Round three records inputs that resolve to the converged channel's
-    # identities and payloads. Rebuild against that sealed channel in place
-    # of the incremental overlay used for ordinary levels.
+    # Equal closure rounds can have been built with different inputs or taken
+    # from cache. Rebuild against the sealed channel to check the final input
+    # fingerprint and outputs together.
     overlay = args.channel if args.closure else ordinary_overlay(args, plan, archives)
     output = args.work / "rebuild"
     channels = [str(overlay), *args.channel_input]

@@ -148,7 +148,7 @@ def classify_action(
     rebuilt and must equal the published archive. One that a change reaches
     only through its test environment is not rebuilt; the published archive is
     tested again. The decision to skip a rebuild altogether needs the
-    fingerprints of phase 4 and is taken when a level starts.
+    resolved build fingerprints and is taken just before each recipe.
     """
     if identity_changed:
         return "publish"

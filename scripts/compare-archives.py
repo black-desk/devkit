@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Compare the payload of two package archives, ignoring build metadata.
 
-Phase 3a of the maintenance plan: a strict comparison of every file outside
-info/. Build number and build string live in info/, so an identical rebuild
-compares equal without normalization. Normalization beyond build metadata
-needs a written reason beside the comparison rule.
+Compare files and link targets outside info/, where the build number and
+build string are stored. Callers that decide whether to publish also compare
+the runtime dependency metadata separately.
 """
 
 import argparse

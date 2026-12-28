@@ -10,9 +10,10 @@ its input, and the generator preload encodes maps with sorted keys using the
 same array-or-map rule as libmpack. The bytecode case is handled by the recipe
 with `-DCOMPILE_LUA=OFF`, which embeds the Lua source instead.
 
-Upstream documents `LUA_GEN_PRG` with a fixed-seed LuaJIT as a workaround
-(runtime/doc/dev_tools.txt) and notes that the generators should be fixed
-instead; this is that fix.
+Upstream documents `LUA_GEN_PRG` with a fixed-seed LuaJIT in
+runtime/doc/dev_tools.txt. That stabilized the metadata and bytecode in local
+builds, but options_map.generated.h still varied. LuaJIT uses interned string
+IDs to hash table keys, so option iteration can still follow interning order.
 
 TODO: propose these two changes upstream.
 
