@@ -8,7 +8,7 @@ have a 360-minute limit.
 
 | Job           | Input                                                         | Work                                                                                                                                                                           | Output                                     |
 | ------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| plan          | Base commit and checkout                                      | Check revisions, classify and order the selection; fetch the channel's fingerprints and the latest earlier run's archives; on main, adopt the channels of the pull request run | build-plan, level-inputs, adopted channels |
+| plan          | Base commit and checkout                                      | Check revisions, classify and order the selection; fetch the channel's fingerprints and cached archives from earlier runs; on main, adopt the channels of the pull request run | build-plan, level-inputs, adopted channels |
 | closure       | Plan, level inputs                                            | Iterate the closure against the published channel, three rounds; take, build and compare each member                                                                           | closure-channel, closure work artifacts    |
 | smoke         | Plan and closure-channel                                      | Independent package tests, compiler/runtime policy and glibc baseline checks                                                                                                   | Job success; input artifact unchanged      |
 | Build level N | Plan, level inputs, earlier ordinary levels, optional closure | Take or build the recipes of one dependency level and compare what was built                                                                                                   | ordinary-level-N                           |
@@ -70,8 +70,11 @@ resulting channel regardless of the order chosen.
   the gate.
 - The work artifact carries `state.json` and the closure channel, and nothing
   from `output/`. It exists only inside its run and is retained for three days.
-- The fingerprint table and the earlier run's archives travel as the
-  `level-inputs` artifact; the iteration takes from them before it builds.
+- The fingerprint table and earlier runs' archives travel as the `level-inputs`
+  artifact. Plan collects the sealed closure and its slot checkpoints, including
+  checkpoints from more recent runs. It stores the archives by input fingerprint
+  so the iteration can reuse distinct builds of the same filename as its inputs
+  change between rounds.
 
 ## Ordinary build and tests
 
@@ -348,11 +351,12 @@ project directory.
 
 ## Closure inputs
 
-When bootstrap is selected, the Plan job collects the published fingerprint
-table and the archives of the latest earlier run of the branch as the
-`level-inputs` artifact. The closure iteration takes from them before it builds.
-There is no bootstrap cache: a merge adopts the pull request's channels instead,
-and a miss iterates the closure from the published channel.
+When bootstrap is selected, the `level-inputs` artifact carries the published
+fingerprint table and the branch's earlier closure archives. The closure
+iteration uses the current channels for dependency resolution and checks the
+cache for an archive with the resulting input fingerprint. There is no bootstrap
+cache: a merge adopts the pull request's channels instead, and a miss iterates
+the closure from the published channel.
 
 An ordinary-only plan still uses the published channel and does not iterate the
 closure. Local entry points always perform their requested stages; the earlier

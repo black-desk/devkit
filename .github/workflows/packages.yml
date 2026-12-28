@@ -161,8 +161,6 @@ jobs:
             artifacts="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts?per_page=100" |
               jq -r '.artifacts[] | select(.expired | not) | .name')"
             [[ -n "$artifacts" ]] || continue
-            mkdir -p .build-output/earlier
-            rm -rf .build-output/earlier/*
             if [[ "$ordinary_pending" == true ]]; then
               if summary="$(bash scripts/ordinary-cache.sh fetch "$run_id" .build-output/level-inputs/cache <<<"$artifacts")"; then
                 echo "$summary" >>"$GITHUB_STEP_SUMMARY"
@@ -173,33 +171,12 @@ jobs:
               fi
             fi
             if [[ "$closure_pending" == true ]]; then
-              if grep -qx closure-channel <<<"$artifacts"; then
-                if gh run download "$run_id" -n closure-channel -D .build-output/earlier; then
-                  tar --extract --gzip --file .build-output/earlier/closure-channel.tar.gz \
-                    --directory .build-output/earlier
-                  tar --create --directory .build-output/earlier/closure \
-                    --files-from <(cd .build-output/earlier/closure && find . -name '*.conda' -o -name '*.fingerprint.json') |
-                    tar --extract --directory .build-output/level-inputs/cache
-                  closure_pending=false
-                fi
+              if bash scripts/fetch-closure-cache.sh "$run_id" .build-output/level-inputs/cache \
+                  <<<"$artifacts" >>"$GITHUB_STEP_SUMMARY"; then
+                closure_pending=false
               else
-                # An iteration that stopped on a verification failure leaves a
-                # work artifact instead of a closure channel; its channel is
-                # the cache of the next round.
-                work="$(grep -E '^closure-work-' <<<"$artifacts" | sort -V | tail -1)"
-                if [[ -n "$work" ]] && gh run download "$run_id" -n "$work" -D .build-output/earlier; then
-                  tar --extract --gzip --file ".build-output/earlier/$work.tar.gz" \
-                    --directory .build-output/earlier
-                  if [[ -d .build-output/earlier/channel ]]; then
-                    tar --create --directory .build-output/earlier/channel \
-                      --files-from <(cd .build-output/earlier/channel && find . -name '*.conda' -o -name '*.fingerprint.json') |
-                      tar --extract --directory .build-output/level-inputs/cache
-                    closure_pending=false
-                  fi
-                fi
-              fi
-              if [[ "$closure_pending" == false ]]; then
-                echo "Closure cache from run $run_id" >>"$GITHUB_STEP_SUMMARY"
+                status=$?
+                [[ "$status" == 3 ]] || exit "$status"
               fi
             fi
             [[ "$ordinary_pending" == true || "$closure_pending" == true ]] || break

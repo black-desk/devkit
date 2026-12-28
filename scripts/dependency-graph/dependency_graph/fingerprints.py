@@ -679,10 +679,13 @@ def decide(
     cache_dir: Path | None = None,
     root: Path = ROOT,
 ) -> dict:
-    """skip: every output of the recipe has a published archive with the
+    """skip: every output of the recipe has an archive with the
     planned inputs, and the archives are placed in the destination. build:
     with the reason they cannot be taken. `live` is the recipe's render, which
     lists one entry per output."""
+    # History supplies candidates. The solver only sees the current channels,
+    # so historical sidecars cannot describe the dependencies it resolved.
+    candidates = tables + tables_from(cache_dir) if cache_dir else tables
     taken = []
     with tempfile.TemporaryDirectory(prefix="devkit-take-") as directory:
         for output in live:
@@ -696,7 +699,7 @@ def decide(
                     "decision": "build",
                     "reason": f"no payload hash for {computed['unknown']}",
                 }
-            entry = cached_entry(tables, package, version, number, value)
+            entry = cached_entry(candidates, package, version, number, value)
             if entry is None:
                 return {
                     "decision": "build",
@@ -706,7 +709,7 @@ def decide(
             destination_archive = destination / relative
             sources = [destination_archive]
             if cache_dir is not None:
-                sources.append(cache_dir / relative)
+                sources.extend((cache_dir / value / relative, cache_dir / relative))
             source = next(
                 (p for p in sources if p.is_file() and matches_archive(p, entry)), None
             )
@@ -884,11 +887,10 @@ def main(argv: list[str] | None = None) -> int:
         live = render(
             recipe_dir / "recipe.yaml", rattler_build, args.channel, args.variant_config
         )
-        sources = list(args.tables) + ([args.cache_dir] if args.cache_dir else [])
         decision = decide(
             live,
             recipe_dir,
-            tables_from(*sources),
+            tables_from(*args.tables),
             args.published_channel,
             args.destination,
             args.cache_dir,
