@@ -360,9 +360,10 @@ and closure smoke tests run again.
 
 The cache stores `.conda` archives and their sidecars by build-input
 fingerprint. Several archives with the same filename can coexist under different
-fingerprints. A match goes into the working channel and the job indexes that
-channel from its archives. Each job uploads the builds and verification results
-it produced, including completed work before an ordinary failure or a soft
+fingerprints. A slot with no earlier cache contribution starts with the Plan
+inputs. A match goes into the working channel and the job indexes that channel
+from its archives. Each job uploads the builds and verification results it
+produced, including completed work before an ordinary failure or a soft
 deadline. Artifact retention is fourteen days. A runner terminated before it can
 upload can only leave artifacts from earlier jobs.
 

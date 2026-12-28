@@ -150,6 +150,7 @@ jobs:
           shopt -s nullglob
           # download-artifact extracts a lone match directly to the requested path.
           for archive in .build-output/earlier-cache/{,*/}cache.tar; do
+            [[ -f "$archive" ]] || continue
             tar --extract --file "$archive" --directory "$DEVKIT_ORDINARY_CACHE"
           done
 
