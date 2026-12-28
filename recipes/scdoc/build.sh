@@ -16,6 +16,8 @@ export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
 export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
 
+# Upstream runs the freshly built scdoc to generate its own man pages.
+export SOURCE_DATE_EPOCH=1708128000 # 2024-02-17 UTC, upstream release archive
 make -j"${CPU_COUNT}" LDFLAGS="${LDFLAGS}" PREFIX="${PREFIX}"
 make install LDFLAGS="${LDFLAGS}" PREFIX="${PREFIX}" \
   MANDIR="${PREFIX}/lib/devkit/share/man" PCDIR="${PREFIX}/lib/devkit/lib/pkgconfig"

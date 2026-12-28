@@ -455,9 +455,10 @@ a publish that contains the remaining fix is the final check.
 build time, so a tool that honors it still records when the package was built.
 Recipes that embed `SOURCE_DATE_EPOCH` should set a fixed value before running
 the tool that reads it. The recipes in the table use 315532800 (1980-01-01), the
-epoch `normalize-timestamps.py` uses. scdoc reads the epoch when generating man
-pages. It needs the fixed epoch even when Make receives a fixed release date for
-the binary.
+epoch `normalize-timestamps.py` uses. Man page generators can use the date of
+the pinned release archive. scdoc needs a fixed epoch even when Make receives a
+fixed release date for the binary. Generators that format the epoch in local
+time also need a fixed time zone.
 
 **neovim.** `.text` of `bin/nvim` was identical between builds; the `.rodata`
 string order and the pointer tables in `.data.rel.ro` differed. Three generated
