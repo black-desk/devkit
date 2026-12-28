@@ -8,7 +8,7 @@ source:
   - url: https://codeload.github.com/mvdan/sh/tar.gz/refs/tags/v3.14.1
     sha256: ec4bdb88ab6c95686be3a4eeb4ad77d2b49d33d2ed7b0a65035cd52d2d87c443
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:

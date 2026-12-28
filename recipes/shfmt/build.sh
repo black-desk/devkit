@@ -28,4 +28,6 @@ sed -i 's/version = mod.Version/if mod.Version != "(devel)" { version = mod.Vers
 	-ldflags "-s -w" \
 	-o "${PREFIX}/bin/gosh" ./cmd/gosh
 mkdir -p "${PREFIX}/lib/devkit/share/man/man1"
-scdoc <cmd/shfmt/shfmt.1.scd >"${PREFIX}/lib/devkit/share/man/man1/shfmt.1"
+# scdoc uses the epoch for the man page header. Use the upstream release date.
+SOURCE_DATE_EPOCH=1788652800 \
+	scdoc <cmd/shfmt/shfmt.1.scd >"${PREFIX}/lib/devkit/share/man/man1/shfmt.1"

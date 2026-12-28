@@ -21,7 +21,9 @@ go mod verify
 go build -trimpath -buildvcs=false \
 	-ldflags "-s -w -X github.com/cli/cli/v2/internal/build.Version=${PKG_VERSION}" \
 	-o "${PREFIX}/bin/gh" ./cmd/gh
-go run ./cmd/gen-docs --man-page --doc-path "${PREFIX}/lib/devkit/share/man/man1/"
+# gen-docs formats the epoch in the local time zone. Use the release date in UTC.
+SOURCE_DATE_EPOCH=1792454400 TZ=UTC \
+	go run ./cmd/gen-docs --man-page --doc-path "${PREFIX}/lib/devkit/share/man/man1/"
 "${PREFIX}/bin/gh" completion --shell bash >"${PREFIX}/lib/devkit/share/bash-completion/completions/gh"
 "${PREFIX}/bin/gh" completion --shell fish >"${PREFIX}/lib/devkit/share/fish/vendor_completions.d/gh.fish"
 "${PREFIX}/bin/gh" completion --shell zsh >"${PREFIX}/lib/devkit/share/zsh/site-functions/_gh"
