@@ -1,0 +1,14 @@
+Allow packagers to set the date embedded in the library via PKGBUILD.
+
+diff --git a/Makefile b/Makefile
+--- a/Makefile
++++ b/Makefile
+@@ -109,6 +109,7 @@
+ ###############################################################################
+ #RPATH = -Wl,-rpath,$(LIBDIR)
+ 
+-VCPPFLAGS	:= -DPKGBUILD="\"$(shell date -u +%F)\""
++PKG_BUILD_DATE	?= $(shell date -u +%F)
++VCPPFLAGS	:= -DPKGBUILD="\"$(PKG_BUILD_DATE)\""
+ VCPPFLAGS	+= -DPKGVERSION="\"keyutils-$(VERSION)\""
+ VCPPFLAGS	+= -DAPIVERSION="\"libkeyutils-$(APIVERSION)\""
