@@ -244,12 +244,13 @@ part of the fingerprint, so a cached archive with a different number cannot be
 taken. An equal fingerprint takes the archive from the working channel, the
 latest earlier run of the branch or the published channel. A cache hit skips the
 build. Both cached and freshly built archives are compared with the newest
-published archive of the version: a bump must differ in the payload or in
-`depends`, an unbumped rebuild must be equal. An unbumped rebuild that differs
-stays in the channel so that its consumers are verified in the same run, and the
-level fails at its end with the complete list; `scripts/bump-build-numbers.py`
-turns that list into the bump for the next round, which then takes everything
-else from the cache or the channel. The stage publication manifest contains the
+published archive of the version. A bumped archive that differs in payload or
+`depends` stays in the publication manifest and the level continues. An equal
+archive with a bump fails verification. An unbumped rebuild that differs stays
+in the channel so that its consumers are verified in the same run, and the level
+fails at its end with the complete list; `scripts/bump-build-numbers.py` turns
+that list into the bump for the next round, which then takes everything else
+from the cache or the channel. The stage publication manifest contains the
 verified new archives, including any reused from cache. Publishing reads that
 manifest and leaves equal existing builds in place.
 

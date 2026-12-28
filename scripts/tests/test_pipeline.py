@@ -1187,6 +1187,32 @@ else:
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("first 1.0 1 is bumped but equal", result.stderr)
 
+    def test_bumped_rebuild_that_differs_is_published(self):
+        self.set_plan(
+            False,
+            ["first", "second"],
+            levels=[["first", "second"]],
+            fields={
+                "first": {
+                    "build_number": 1,
+                    "build_string": "h0_1",
+                    "action": "publish",
+                }
+            },
+        )
+        self.run_cmd(
+            ["bash", "scripts/ordinary.sh", "level", "0"],
+            extra={
+                "PIPELINE_PUBLISHED_DIR": str(self.published("first")),
+                "PIPELINE_COMPARE_EQUAL": "false",
+            },
+        )
+        self.assertEqual(self.builds(), ["first", "second"])
+        manifest = self.root / "channels/ordinary/stage-packages.txt"
+        self.assertIn(
+            "linux-64/first-1.0-h0_1.conda", manifest.read_text().splitlines()
+        )
+
     def test_seal_takes_the_published_builds_of_retest_recipes(self):
         self.set_plan(
             False,

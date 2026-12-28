@@ -167,10 +167,11 @@ compare_published() {
       continue
     fi
     if [[ "$(jq -r .action <<<"$item")" == publish ]]; then
-      jq -e .equal <<<"$report" >/dev/null && {
+      # A false comparison is the expected outcome for a valid bump.
+      if jq -e .equal <<<"$report" >/dev/null; then
         printf 'recipes/%s\t%s %s %s is bumped but equal to the published archive\n' \
           "$recipe" "$name" "$version" "$number" >>"$FAILURES"
-      }
+      fi
     elif jq -e .equal <<<"$report" >/dev/null; then
       # Equal to the published archive: it is that archive, so it is not
       # published again. It stays in the channel for its consumers.
