@@ -384,11 +384,12 @@ instead of demanding a bump from every selected recipe: a bumped package must
 differ from the published one, an unbumped rebuild must be equal, and a package
 whose inputs did not change is taken from the channel instead of being built.
 The channel's fingerprint table is published as the `devkit-manifest` package.
-When the tree of a pushed commit equals the head of its merged pull request and
-that run succeeded, the push adopts the channels of that run instead of building
-again; only smoke and the package tests run before the publish. A published
-binary therefore comes from the pull request's run of the same tree. See
-`docs/package-ci.md`.
+On main, Plan can read the package cache from a successful run of its merged
+pull request with the same tree. The merge resolves inputs again and reuses
+archives and reproducibility records by fingerprint. A recipe with new build
+inputs also gets an independent rebuild, even if its output matches the
+published package. Smoke and installed-package tests still run before
+publishing.
 
 See [the stage interfaces and artifact protocol](docs/package-ci.md) for input
 channels, skip rules, local commands and validation.

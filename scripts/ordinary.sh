@@ -26,7 +26,7 @@ PACKAGE_MAP="$CHANNEL/recipe-packages.txt"
 PUBLISHED="$ROOT/.build-output/published"
 GRAPH="$ROOT/scripts/dependency-graph/graph"
 usage() {
-  echo 'usage: ordinary.sh level N | seal | test RECIPE...' >&2
+  echo 'usage: ordinary.sh level N | seal | reproduce RECIPE | test RECIPE...' >&2
   [[ $# == 0 ]] || echo "error: $1" >&2
   exit 2
 }
@@ -75,6 +75,14 @@ fingerprint_tables() {
   tables+=("$CHANNEL")
   [[ "$BOOTSTRAP_REQUIRED" != true ]] || tables+=("$ROOT/channels/closure")
   printf '%s\n' "${tables[@]}"
+}
+
+variant_args() {
+  case "$1" in
+    patchelf | devkit-finalize-elf | sysroot | llvm-libgcc | libcxx | clang | make | perl | pkgconf | openssl | ninja | cmake | zlib | zstd | ncurses | libiconv | liblzma | icu | libxml2)
+      printf -- '--variant-config\n%s\n' "$ROOT/variants/result.yaml"
+      ;;
+  esac
 }
 
 # Record an archive for testing. Candidates are checked against the published
@@ -201,12 +209,8 @@ build_level() {
     channel_args+=(--channel "$channel")
   done < <(channels)
   while IFS= read -r recipe; do
-    local -a variant_args=()
-    case "$recipe" in
-      patchelf | devkit-finalize-elf | sysroot | llvm-libgcc | libcxx | clang | make | perl | pkgconf | openssl | ninja | cmake | zlib | zstd | ncurses | libiconv | liblzma | icu | libxml2)
-        variant_args=(--variant-config "$ROOT/variants/result.yaml")
-        ;;
-    esac
+    local -a variant_args
+    mapfile -t variant_args < <(variant_args "$recipe")
     # The take-or-build decision needs the solve the build will do; the
     # caches of this run and of earlier runs are among its tables.
     decision="$(bash "$GRAPH" fingerprints decide \
@@ -227,6 +231,10 @@ build_level() {
       bash "$ROOT/scripts/build-package.sh" --recipe "$recipe" \
         --output-dir "$ROOT/output/$recipe" "${variant_args[@]}" "${sidecar_args[@]}" \
         -- "${channel_args[@]}"
+      if [[ -n "${DEVKIT_CACHE_OUTPUT:-}" ]]; then
+        python3 "$ROOT/scripts/package-build-cache.py" store "$ROOT/output/$recipe" \
+          "$DEVKIT_CACHE_OUTPUT"
+      fi
       publish_recipe "$recipe"
     fi
     compare_published "$recipe"
@@ -237,6 +245,26 @@ build_level() {
     echo "error: level $level built packages that fail verification; see $FAILURES" >&2
     exit 1
   fi
+}
+
+reproduce_recipe() {
+  local recipe="$1"
+  verify_closure
+  python3 "$ROOT/scripts/channel-artifact.py" verify --plan "$PLAN_FILE" \
+    --channel "$CHANNEL" --stage ordinary
+  local -a options
+  mapfile -t options < <(variant_args "$recipe")
+  if [[ -n "$DEVKIT_FINGERPRINTS" ]]; then
+    options+=(--table "$DEVKIT_FINGERPRINTS")
+  fi
+  if [[ "$BOOTSTRAP_REQUIRED" == true ]]; then
+    options+=(--channel-input "$ROOT/channels/closure" --local-table "$ROOT/channels/closure")
+  fi
+  [[ -z "$DEVKIT_ORDINARY_CACHE" ]] || options+=(--cache "$DEVKIT_ORDINARY_CACHE")
+  [[ -z "${DEVKIT_CACHE_OUTPUT:-}" ]] || options+=(--save "$DEVKIT_CACHE_OUTPUT")
+  python3 "$ROOT/scripts/package-build-cache.py" reproduce "$recipe" \
+    --plan "$PLAN_FILE" --channel "$CHANNEL" --work "$ROOT/.build-output/reproduce/$recipe" \
+    --channel-input "$DEVKIT_CHANNEL" "${options[@]}"
 }
 
 seal_channel() {
@@ -294,6 +322,7 @@ test_recipes() {
 case "$MODE" in
   level) (($# == 1)) || usage "level takes one number"; build_level "$1" ;;
   seal) (($# == 0)) || usage "seal takes no argument"; seal_channel ;;
+  reproduce) (($# == 1)) || usage "reproduce takes one recipe"; reproduce_recipe "$1" ;;
   test) test_recipes "$@" ;;
   *) usage "unknown command: $MODE" ;;
 esac

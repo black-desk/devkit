@@ -3,17 +3,19 @@
 Packages uses one revision-checked plan and schedules the execution work as jobs
 that share one reusable job definition, `package-job.yml`: checkout, Pixi, plan,
 channel artifacts, one command, and an exit-code status. The plan job has a
-30-minute limit. Every bootstrap slot, the smoke job and each ordinary level
+90-minute limit. Every bootstrap slot, the smoke job and each ordinary level
 have a 360-minute limit.
 
-| Job           | Input                                                         | Work                                                                                                                                                                           | Output                                     |
-| ------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| plan          | Base commit and checkout                                      | Check revisions, classify and order the selection; fetch the channel's fingerprints and cached archives from earlier runs; on main, adopt the channels of the pull request run | build-plan, level-inputs, adopted channels |
-| closure       | Plan, level inputs                                            | Iterate the closure against the published channel, three rounds; take, build and compare each member                                                                           | closure-channel, closure work artifacts    |
-| smoke         | Plan and closure-channel                                      | Independent package tests, compiler/runtime policy and glibc baseline checks                                                                                                   | Job success; input artifact unchanged      |
-| Build level N | Plan, level inputs, earlier ordinary levels, optional closure | Take or build the recipes of one dependency level and compare what was built                                                                                                   | ordinary-level-N                           |
-| Assemble      | Plan, all ordinary levels, optional closure                   | Place the published builds of retest recipes, merge the levels, complete the manifest, seal                                                                                    | ordinary-channel                           |
-| Test R        | Plan, ordinary-channel, optional closure                      | Installed-package tests of one recipe, built or taken                                                                                                                          | Job success                                |
+| Job                 | Input                                                         | Work                                                                                                                      | Output                                        |
+| ------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| plan                | Base commit and checkout                                      | Check revisions, classify and order the selection; fetch the channel's fingerprints and cached archives from earlier runs | build-plan, level-inputs, verification-inputs |
+| closure             | Plan, level inputs                                            | Iterate the closure against the published channel, three rounds; take, build and compare each member                      | closure-channel, build cache contributions    |
+| smoke               | Plan and closure-channel                                      | Independent package tests, compiler/runtime policy and glibc baseline checks                                              | Job success; input artifact unchanged         |
+| Build level N       | Plan, level inputs, previous level, optional closure          | Take or build the recipes of one dependency level and compare what was built                                              | ordinary-level-N                              |
+| Assemble            | Plan, final ordinary level, optional closure                  | Place the published builds of retest recipes, complete the manifest and seal                                              | ordinary-channel                              |
+| Reproduce closure R | Plan, closure-channel, verification inputs                    | Independently rebuild a closure recipe with changed inputs against the converged channel                                  | Build cache verification record               |
+| Test R              | Plan, ordinary-channel, optional closure                      | Installed-package tests of one recipe, built or taken                                                                     | Job success                                   |
+| Reproduce R         | Plan, ordinary-channel, optional closure, verification inputs | Independently rebuild an ordinary recipe with changed inputs and compare every output                                     | Build cache verification record               |
 
 The closure iteration is one call of `closure-stage.yml` with three sequential
 rounds; see [Closure iteration](#closure-iteration). The ordinary jobs are
@@ -46,8 +48,16 @@ outputs in the same round. The driver refreshes the index before the next recipe
 and reindexes the affected platform when an archive changes under the same
 filename. Round three must reproduce round two's archive identities, payloads
 and `depends`. Its archives are compared with the published channel before it is
-sealed as `channels/closure`. The recipe-to-archive map survives continuation,
-so archives reused across slots are included in the final comparison.
+sealed as `channels/closure`. Each slot reconstructs this channel from the
+published generation and the package cache.
+
+The sealed channel also provides the Reproduce matrix. It compares round three's
+fingerprints with the published table and selects recipes with a new input
+fingerprint on any output. The Reproduce job builds against the sealed,
+converged channel and compares all recipe outputs and their input fingerprints
+with round three. The new archives stay outside the candidate channel. A
+verified cache entry can replace this extra build. The round-two to round-three
+comparison still uses normal package caching.
 
 Adjust the order in `bootstrap-order.json` when an update needs a different
 starting point. For example, placing an updated compiler before a library bumped
@@ -55,26 +65,13 @@ because of that compiler lets the compiler use the published library first. Its
 build requirements must still allow that version. The third round checks the
 resulting channel regardless of the order chosen.
 
-- `scripts/closure-state.py` records the current round, the signatures of the
-  previous round and the per-recipe progress of the current round in
-  `.build-output/stage-work/closure/state.json`. `--resume` continues a round of
-  the same commit and plan; a done recipe's archives are checked against the
-  channel before it is skipped.
-- `--deadline TIME` stops the round with exit code 75 before a recipe whose
-  estimate would end after TIME. The estimates live in
-  `scripts/bootstrap-estimates.json` under the `closure` stage.
-- The job has three slots in `closure-stage.yml`. A slot exits 0 when the third
-  round verifies the second, 75 when more work is needed, and 1 when the final
-  comparison fails. The work artifact lets the next slot or a rerun continue the
-  recorded round. A deadline that leaves work pending after the last slot fails
-  the gate.
-- The work artifact carries `state.json` and the closure channel, and nothing
-  from `output/`. It exists only inside its run and is retained for three days.
-- The fingerprint table and earlier runs' archives travel as the `level-inputs`
-  artifact. Plan collects the sealed closure and its slot checkpoints, including
-  checkpoints from more recent runs. It stores the archives by input fingerprint
-  so the iteration can reuse distinct builds of the same filename as its inputs
-  change between rounds.
+- `scripts/closure-state.py` records progress and the previous round's
+  signatures within the job. Each new CI slot starts with round one and
+  regenerates this state from matching archives.
+- `--deadline TIME` stops with exit code 75 before a recipe whose estimate would
+  exceed the budget. The estimates live in `scripts/bootstrap-estimates.json`.
+  There are three CI slots. If none finishes the three rounds, the final gate
+  fails.
 
 ## Ordinary build and tests
 
@@ -102,16 +99,21 @@ providers resolve from the public channel.
   so file permission checks behave normally. Only the calling uid is mapped, so
   `setuid`/`chown` to uid 0 fail with `EINVAL` instead of `EPERM`; libuv's tests
   are patched to accept that.
-- Each level uploads its partial channel. The Assemble job merges all levels,
-  re-indexes, completes `stage-packages.txt` and seals the channel. The seal
-  fails when any selected recipe has no archive, so a level that did not run
-  cannot publish a partial channel.
-- A failed level uploads the archives and fingerprint sidecars it already has
-  under `ordinary-cache-<level>-<attempt>`. The next Plan on this branch looks
-  for the newest earlier run with a usable cache, taking its sealed ordinary
-  channel when available or its highest available level. A cache hit still
-  compares the archive with the published build and runs installed-package tests
-  through the usual gate.
+- Each level uploads a cumulative channel. The next level takes that artifact
+  after the preceding job succeeds. Assemble takes the final planned level,
+  re-indexes, completes `stage-packages.txt` and seals the channel. A plan with
+  only retests starts Assemble with an empty ordinary channel.
+- Assemble selects a Reproduce job for each built recipe with a fingerprint that
+  differs from the published table or has no published entry. This includes
+  builds whose payload and runtime dependencies remain equal. For example, an
+  updated runtime dependency of a build tool changes the fingerprint of a
+  package that installs the tool during its build, even if the tool's payload
+  matches the published build. A retest-only recipe has no build to verify.
+- Reproduce reconstructs the first build's provider overlay, builds the whole
+  recipe independently, and requires matching input fingerprints, package
+  identities, payloads and run dependencies for all outputs. A cached
+  verification applies to the same input fingerprints and output signatures.
+  Install tests always run.
 - `recipe-packages.txt` maps recipes to their archives, whose names carry a hash
   that the plan does not know. It selects the archives of a recipe for tests and
   is not part of the sealed state.
@@ -218,24 +220,23 @@ version, payload hash). A dependency enters by its payload, so a rebuilt
 dependency with the same files does not disturb its consumers; the number is
 part of the fingerprint, so a cached archive with a different number cannot be
 taken. An equal fingerprint takes the archive from the working channel, the
-latest earlier run of the branch or the published channel. A cache hit skips the
-build. Both cached and freshly built archives are compared with the newest
-published archive of the version. A bumped archive that differs in payload or
-`depends` stays in the publication manifest and the level continues. An equal
-archive with a bump fails verification. An unbumped rebuild that differs stays
-in the channel so that its consumers are verified in the same run, and the level
-fails at its end with the complete list; `scripts/bump-build-numbers.py` turns
-that list into the bump for the next round, which then takes everything else
-from the cache or the channel. The stage publication manifest contains the
-verified new archives, including any reused from cache. Publishing reads that
-manifest and leaves equal existing builds in place.
+package cache or the published channel. A cache hit skips the build. Both cached
+and freshly built archives are compared with the newest published archive of the
+version. A bumped archive that differs in payload or `depends` stays in the
+publication manifest and the level continues. An equal archive with a bump fails
+verification. An unbumped rebuild that differs stays in the channel so that its
+consumers are verified in the same run, and the level fails at its end with the
+complete list; `scripts/bump-build-numbers.py` turns that list into the bump for
+the next round, which then takes everything else from the cache or the channel.
+The stage publication manifest contains the verified new archives, including any
+reused from cache. Publishing reads that manifest and leaves equal existing
+builds in place.
 
 A change to the build driver, to `variants/` or to one of the global input files
-the planner lists selects every output and changes the bootstrap cache key. The
-cache key also covers the workflow, because that file pins the runner image
-label and the Pixi version. The former `scripts/packaging/` helpers are packages
-now or ship with the interpreter they serve, so a recipe uses them by depending
-on it; see [development-layout.md](development-layout.md#packaging-helpers).
+the planner lists selects every output. The cache lookup uses each recipe's
+resolved build inputs. The former `scripts/packaging/` helpers are packages now
+or ship with the interpreter they serve, so a recipe uses them by depending on
+them. See [development-layout.md](development-layout.md#packaging-helpers).
 
 The `h<hash>` part of a build string identifies variant parameters, rather than
 source contents or the complete resolved dependency set; the fingerprint above
@@ -269,13 +270,10 @@ package rebuild; the Checks workflow runs their unit tests.
 
 ## Portable handoffs
 
-The small boolean controls bootstrap_required, bootstrap_build_required,
-ordinary_required and build_required are GitHub job outputs. bootstrap_required
-means the plan selects a closure recipe; bootstrap_build_required means the
-closure must be iterated rather than adopted. The complete affected-plan.json is
-an artifact containing the selected outputs, dependency order, revision
-validation, base/head commits and ordered deduplicated ordinary recipe list.
-Every consumer reads this same file instead of recomputing the plan.
+The plan records selected outputs, dependency order, base and head commits, and
+the published generation. Boolean job outputs control closure, ordinary build
+and publication scheduling. The test and reproducibility matrices contain the
+respective recipe names.
 
 Each channel artifact is a tar.gz containing its channel directory, linux-64 and
 noarch package archives and indexes, stage-packages.txt and stage-state.json.
@@ -291,17 +289,7 @@ changed files, incorrect stage/input hashes, and publication inputs from
 incompatible stage attempts. Only successfully checked stages are sealed and
 uploaded. Tar preserves channel files; installed environments, build trees and
 runner absolute paths are not transferred. Artifacts belong to the current
-workflow run and are retained for three days; `closure-channel` and
-`ordinary-channel` for fourteen, because a merge adopts them across runs (see
-[Reusing the pull request run after the merge](#reusing-the-pull-request-run-after-the-merge)).
-
-Closure work artifacts carry the round state and its channel. Jobs resume a
-round from that state within the same run. A later Plan can reuse the channel's
-archives by fingerprint (see [Closure iteration](#closure-iteration)).
-
-Ordinary failure caches are retained for three days. They contain only package
-archives and their sidecars. The Plan job extracts them into the build input
-cache outside the solver channels.
+workflow run and transfer the working channels between jobs of that run.
 
 closure-channel contains channels/closure. Ordinary consumes it read-only and
 publishes only its own new packages into channels/ordinary. The level artifacts
@@ -349,57 +337,28 @@ the plan selects packages. This upload includes files under
 workspace-absolute artifact paths to the graph launcher, which runs from its own
 project directory.
 
-## Closure inputs
+## Package caches and publication
 
-When bootstrap is selected, the `level-inputs` artifact carries the published
-fingerprint table and the branch's earlier closure archives. The closure
-iteration uses the current channels for dependency resolution and checks the
-cache for an archive with the resulting input fingerprint. There is no bootstrap
-cache: a merge adopts the pull request's channels instead, and a miss iterates
-the closure from the published channel.
+Plan downloads the published fingerprint table and package cache artifacts from
+recent runs. Main also looks up the successful Packages run of its merged PR,
+with the same code tree, and reads its cache. Main resolves its own inputs,
+constructs its own working channels and runs the same gates. Installed-package
+and closure smoke tests run again.
 
-An ordinary-only plan still uses the published channel and does not iterate the
-closure. Local entry points always perform their requested stages; the earlier
-run's archives are an optimization of the CI handoff, not a correctness
-requirement.
+The cache stores `.conda` archives and their sidecars by build-input
+fingerprint. Several archives with the same filename can coexist under different
+fingerprints. A match goes into the working channel and the job indexes that
+channel from its archives. Each job uploads the builds and verification results
+it produced, including completed work before an ordinary failure or a soft
+deadline. Artifact retention is fourteen days. A runner terminated before it can
+upload can only leave artifacts from earlier jobs.
 
-## Reusing the pull request run after the merge
-
-A merge triggers a second complete build although the pull request already built
-and tested the same inputs: for a change to the closure or to a global input
-that is about five hours on the request and five more on `main`. On a push to
-`main`, the Plan job therefore looks for a run to adopt:
-
-- `scripts/adopt-pull-request-run.py` resolves the pushed commit to its pull
-  request with `gh api repos/<repo>/commits/<sha>/pulls`, which covers merge,
-  squash and rebase commits, and requires the pushed tree to equal the head of
-  the pull request. It takes the latest successful Packages run of that head and
-  checks that the run still holds every artifact the plan needs:
-  `closure-channel` when the plan selects bootstrap, `ordinary-channel` when it
-  selects ordinary recipes. Anything else is recorded in the step summary and
-  leaves a complete build.
-- The Plan job downloads those artifacts across runs with
-  `actions/download-artifact` (`run-id` and `github-token`) and runs
-  `scripts/channel-artifact.py adopt`. The adoption checks each channel against
-  its own seal, including the closure input hash of the closure channel, and
-  requires the archives to be exactly the plan's selection, so the merge
-  publishes nothing this commit did not select. It then seals the ordinary
-  channel to the pushed commit and plan like a channel built here. A rejection
-  is a complete build, not a failed run.
-- With an adoption, the closure iteration and every ordinary level are skipped.
-  Smoke and the installed-package tests still run against the adopted channels,
-  and Publish merges and uploads them. The final gate requires an adoption and a
-  bootstrap build to be exclusive.
-
-The published binary then comes from the pull request's run rather than from a
-build of the merge commit. The tree condition is what makes that acceptable: the
-recipes, scripts and workflow that built it are the ones the merge contains.
-Relaxing it would publish binaries that no reviewed code built.
-
-Adoption is all-or-nothing per stage. When the plan of the merge selects a
-package that the pull request run did not build, for example because another
-pull request was published in between, the whole stage is rebuilt; the levels
-then still take every package whose fingerprint matches.
+Main and pull requests share the Packages queue. A package-changing PR requires
+its base and the last successful main publish to agree on package inputs. Plan
+records the manifest version. A retry that skips Plan checks that version again
+before using its saved inputs. Re-run all jobs if the version changed.
+Successful jobs replace their plan and channel artifacts on a full rerun. The
+full published-channel reproducibility audit stays manually triggered.
 
 ## Local entry points
 
@@ -430,19 +389,11 @@ pixi run bash scripts/closure.sh --resume --deadline "$(date -u -d '+4 hours' +%
 ```
 
 Without `--resume`, a round starts from scratch and replaces any earlier state.
-To repeat the CI handoff, pack the work directory and restore it elsewhere:
-
-```bash
-python3 scripts/stage-state.py pack --work .build-output/stage-work/closure \
-  --channel-dir channels/closure --output closure-work.tar.gz
-python3 scripts/stage-state.py unpack --tarball closure-work.tar.gz \
-  --state-dir .build-output/stage-work/closure --channel-dir channels/closure
-```
-
-build-ordinary.sh remains the serial local build: every level in order, then the
-package tests, then sealing. Only the build driver is a planner input; a change
-to the orchestration scripts requests nothing and is validated by its own tests
-and runs.
+The local ordinary command runs the levels and installed-package tests. For a
+local independent rebuild, run
+`pixi run bash scripts/ordinary.sh reproduce RECIPE` or
+`pixi run bash scripts/closure.sh reproduce RECIPE` after sealing the respective
+channel.
 
 ## Validation
 

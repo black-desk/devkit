@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location(
-    "adopt_pull_request_run", ROOT / "scripts/adopt-pull-request-run.py"
+    "find_merged_package_run", ROOT / "scripts/find-merged-package-run.py"
 )
 ADOPT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ADOPT)
@@ -48,7 +48,7 @@ class SelectTests(unittest.TestCase):
         )
         return result, notes
 
-    def test_adopts_the_successful_run_of_a_tree_identical_head(self):
+    def test_selects_the_successful_run_of_a_tree_identical_head(self):
         pulls = [pull(7, "pr-head")]
         (chosen, runs), notes = self.select(
             pulls, {"pr-head": [run(11, 1)]}, {11: self.REQUIRED}

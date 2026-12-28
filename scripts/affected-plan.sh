@@ -86,6 +86,9 @@ if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     # Compact JSON, one line per job output; the workflow reads them with fromJson.
     printf 'ordinary_levels=%s\n' "$(jq -c '.ordinary_levels' "$PLAN_FILE")"
     printf 'ordinary_level_count=%s\n' "$(jq '.ordinary_levels | length' "$PLAN_FILE")"
+    printf 'ordinary_last_artifact=%s\n' "$(jq -r '
+      .ordinary_levels | length | if . > 0 then "ordinary-level-\(. - 1)" else "" end
+    ' "$PLAN_FILE")"
     printf 'ordinary_recipes=%s\n' "$(jq -c '.ordinary_recipes' "$PLAN_FILE")"
     printf 'retest_recipes=%s\n' "$(jq -c '.retest_recipes' "$PLAN_FILE")"
     printf 'test_recipes=%s\n' "$(jq -c '(.ordinary_recipes + .retest_recipes) | unique' "$PLAN_FILE")"

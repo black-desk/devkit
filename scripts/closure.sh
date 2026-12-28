@@ -11,10 +11,10 @@ set -euo pipefail
 # Round three must reproduce the archive identities, payloads and dependencies
 # of round two before the closure channel can be sealed.
 #
-# The job runs one round per slot. It exits 0 when the round converged, 75 when
+# Each invocation runs one round. It exits 0 when the round converged, 75 when
 # another round is needed, and 1 when the round limit is reached without
-# convergence or when a verification failure remains. The state and the channel
-# travel in the work artifact, so a later slot or a rerun continues the round.
+# convergence or when a verification failure remains. State stays local to
+# the slot. Later slots replay the rounds using cached packages.
 
 ROOT="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 DEVKIT_CHANNEL="${DEVKIT_CHANNEL:-https://prefix.dev/black-desk}"
@@ -31,7 +31,7 @@ ESTIMATES="$ROOT/scripts/bootstrap-estimates.json"
 BOOTSTRAP_ORDER="${BOOTSTRAP_ORDER:-$ROOT/bootstrap-order.json}"
 
 usage() {
-  echo 'usage: closure.sh [round|test] [--resume] [--deadline TIME]' >&2
+  echo 'usage: closure.sh [round|test] [--resume] [--deadline TIME] | closure.sh reproduce RECIPE' >&2
   [[ $# == 0 ]] || echo "error: $1" >&2
   exit 2
 }
@@ -40,6 +40,7 @@ MODE=round
 MODE_SET=0
 RESUME=0
 DEADLINE=''
+RECIPE=''
 while (($#)); do
   case "$1" in
     --resume) RESUME=1 ;;
@@ -52,6 +53,13 @@ while (($#)); do
       ((MODE_SET == 0)) || usage "mode given twice"
       MODE="$1"
       MODE_SET=1
+      ;;
+    reproduce)
+      ((MODE_SET == 0 && $# == 2)) || usage "reproduce takes one recipe"
+      MODE=reproduce
+      MODE_SET=1
+      RECIPE="$2"
+      shift
       ;;
     *) usage "unknown argument: $1" ;;
   esac
@@ -167,6 +175,18 @@ compare_recipe() {
   done < <(awk -F '\t' -v r="$recipe" '$1 == r {print $1 "\t" $2}' "$PACKAGE_MAP")
 }
 
+if [[ "$MODE" == reproduce ]]; then
+  verify_channel
+  mapfile -t options < <(variant_args "$RECIPE")
+  [[ -z "$DEVKIT_FINGERPRINTS" ]] || options+=(--table "$DEVKIT_FINGERPRINTS")
+  [[ -z "$DEVKIT_ORDINARY_CACHE" ]] || options+=(--cache "$DEVKIT_ORDINARY_CACHE")
+  [[ -z "${DEVKIT_CACHE_OUTPUT:-}" ]] || options+=(--save "$DEVKIT_CACHE_OUTPUT")
+  python3 "$ROOT/scripts/package-build-cache.py" reproduce "$RECIPE" --closure \
+    --plan "$PLAN_FILE" --channel "$CHANNEL" --work "$ROOT/.build-output/reproduce/$RECIPE" \
+    --channel-input "$DEVKIT_CHANNEL" "${options[@]}"
+  exit 0
+fi
+
 if [[ "$MODE" == test ]]; then
   verify_channel
   # The converged channel may have taken every archive in its last round, so
@@ -272,6 +292,10 @@ main() {
       python3 "$ROOT/scripts/closure-state.py" fail --work "$WORK" "$recipe"
       printf 'error: closure recipe failed: %s\n' "$recipe" >&2
       exit 1
+    fi
+    if [[ -n "${DEVKIT_CACHE_OUTPUT:-}" ]]; then
+      python3 "$ROOT/scripts/package-build-cache.py" store "$ROOT/output/$recipe" \
+        "$DEVKIT_CACHE_OUTPUT" "$DEVKIT_ORDINARY_CACHE"
     fi
     local -a built=()
     for subdir in linux-64 noarch; do
