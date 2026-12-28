@@ -62,6 +62,8 @@ export LDFLAGS="${LDFLAGS} -Wl,-rpath,${SRC_DIR}/lib/.libs"
   --without-ca-path --without-ca-fallback \
   --without-ngtcp2 --without-quiche --without-libidn2 --without-libssh \
   --without-brotli --disable-ares --disable-ldap --disable-ldaps
+# cd2nroff writes SOURCE_DATE_EPOCH into the installed manual pages.
+export SOURCE_DATE_EPOCH=1788307200 # 2026-09-02 UTC, upstream release archive
 make -j"${CPU_COUNT}"
 make install configbindir="${PREFIX}/lib/devkit/libexec/curl/bin" pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
 rm -rf "${PREFIX}/lib/cmake/CURL"

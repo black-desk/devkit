@@ -37,7 +37,9 @@ export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${BUILD_PREFIX}/bin/ld.lld -L${PREFIX}
 test -d "${SYSROOT}"
 test -x "${CC}"
 NATIVE_LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN:\$\$ORIGIN/../lib/devkit/lib'"
+# The static and shared libraries embed PKGBUILD. Use the source archive date.
 args=(CC="${CC}" CXX="${CXX}" AR="${AR}"
+  PKG_BUILD_DATE=2020-07-07
   CFLAGS="${CFLAGS}" CXXFLAGS="${CXXFLAGS}" CPPFLAGS="${CPPFLAGS} -I."
   LDFLAGS="${NATIVE_LDFLAGS}"
   PREFIX="${PREFIX}" LIBDIR="${PREFIX}/lib/devkit/lib" USRLIBDIR="${PREFIX}/lib/devkit/lib"

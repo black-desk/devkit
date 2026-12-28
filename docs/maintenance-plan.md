@@ -459,7 +459,8 @@ the tool that reads it. The recipes in the table use 315532800 (1980-01-01), the
 epoch `normalize-timestamps.py` uses. Man page generators can use the date of
 the pinned release archive. scdoc needs a fixed epoch even when Make receives a
 fixed release date for the binary. Generators that format the epoch in local
-time also need a fixed time zone.
+time also need a fixed time zone. Builds that call `date` directly need a way to
+pass a fixed date to the build system.
 
 **neovim.** `.text` of `bin/nvim` was identical between builds; the `.rodata`
 string order and the pointer tables in `.data.rel.ro` differed. Three generated
