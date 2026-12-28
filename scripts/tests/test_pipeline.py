@@ -1,5 +1,6 @@
 """Exercise stage handoffs and CI failure/skip behavior without compiling packages."""
 
+import hashlib
 import importlib.util
 import io
 import json
@@ -351,8 +352,9 @@ elif sub == 'decide':
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(archive, target)
             archives.append(str(target))
-    for sidecar in sorted(destination.glob(f'*/{recipe}-*.fingerprint.json')):
-        archives.append(str(sidecar.with_name(sidecar.name.replace('.fingerprint.json', ''))))
+    if recipe != os.environ.get('PIPELINE_REBUILD_RECIPE'):
+        for sidecar in sorted(destination.glob(f'*/{recipe}-*.fingerprint.json')):
+            archives.append(str(sidecar.with_name(sidecar.name.replace('.fingerprint.json', ''))))
     print(json.dumps({'decision': 'skip' if archives else 'build', 'archives': list(dict.fromkeys(archives)),
                       'reason': 'fixture'}))
 elif sub == 'sidecar':
@@ -427,9 +429,10 @@ def zst(members):
   for name,data in members.items():
    info=tarfile.TarInfo(name); info.size=len(data); tar.addfile(info,io.BytesIO(data))
  return compression.zstd.compress(buffer.getvalue())
+payload = recipe + os.environ.get('PIPELINE_PAYLOAD_SUFFIX', '')
 with zipfile.ZipFile(output/(stem+'.conda'),'w') as bundle:
  bundle.writestr('metadata.json','{}')
- bundle.writestr('pkg-'+stem+'.tar.zst', zst({'bin/'+recipe: recipe.encode()}))
+ bundle.writestr('pkg-'+stem+'.tar.zst', zst({'bin/'+recipe: payload.encode()}))
  bundle.writestr('info-'+stem+'.tar.zst', zst({'info/index.json': json.dumps(index).encode()}))
 """,
         )
@@ -606,6 +609,32 @@ PY
         self.assertEqual(
             len((channel / "recipe-packages.txt").read_text().splitlines()), 2
         )
+
+    @unittest.skipUnless(shutil.which("rattler-index"), "rattler-index is needed")
+    def test_closure_reindexes_an_archive_replaced_in_place(self):
+        indexer = self.bin / "rattler-index"
+        indexer.unlink()
+        indexer.symlink_to(shutil.which("rattler-index"))
+        first = self.closure()
+        self.assertEqual(first.returncode, 75, first.stdout + first.stderr)
+        channel = self.root / "channels/closure/linux-64"
+        archive = channel / "llvm-libgcc-1.0-h1_0.conda"
+        old_bytes = archive.read_bytes()
+        second = self.closure(
+            resume=True,
+            extra={
+                "PIPELINE_REBUILD_RECIPE": "llvm-libgcc",
+                "PIPELINE_PAYLOAD_SUFFIX": " rebuilt in round two",
+            },
+        )
+        self.assertEqual(second.returncode, 75, second.stdout + second.stderr)
+        data = archive.read_bytes()
+        self.assertNotEqual(data, old_bytes)
+        record = json.loads((channel / "repodata.json").read_text())["packages.conda"][
+            archive.name
+        ]
+        self.assertEqual(record["size"], len(data))
+        self.assertEqual(record["sha256"], hashlib.sha256(data).hexdigest())
 
     def test_closure_deadline_stops_before_a_recipe(self):
         deadline = self.run_cmd(

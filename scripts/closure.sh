@@ -71,10 +71,30 @@ python3 "$ROOT/scripts/channel-artifact.py" validate-plan --plan "$PLAN_FILE"
   exit 1
 }
 
-index_channel() {
-  mkdir -p "$CHANNEL/linux-64" "$CHANNEL/noarch"
-  rattler-index fs "$CHANNEL" --target-platform linux-64 >/dev/null
-  rattler-index fs "$CHANNEL" --target-platform noarch >/dev/null
+index_recipe_outputs() {
+  local subdir archive indexed_sha archive_sha
+  local -a index_args
+  for subdir in linux-64 noarch; do
+    index_args=()
+    for archive in "$@"; do
+      [[ "$archive" == "$subdir/"* ]] || continue
+      index_args=(--target-platform "$subdir")
+      # Incremental indexing keeps the old record when a later round writes
+      # a different archive with the same filename.
+      indexed_sha="$(jq -r --arg name "${archive##*/}" \
+        '(.["packages.conda"][$name] // .packages[$name]) | select(. != null) | .sha256 // "unknown"' \
+        "$CHANNEL/$subdir/repodata.json")"
+      [[ -n "$indexed_sha" ]] || continue
+      archive_sha="$(sha256sum <"$CHANNEL/$archive")"
+      if [[ "$indexed_sha" != "${archive_sha%% *}" ]]; then
+        index_args+=(--force)
+        break
+      fi
+    done
+    if ((${#index_args[@]} > 0)); then
+      rattler-index fs "$CHANNEL" "${index_args[@]}" >/dev/null
+    fi
+  done
 }
 
 verify_channel() {
@@ -181,7 +201,11 @@ main() {
 
   mkdir -p "$CHANNEL/linux-64" "$CHANNEL/noarch"
   touch "$FAILURES" "$PACKAGE_MAP"
-  index_channel
+  # A checkpoint can be saved after an archive write and before indexing.
+  local subdir
+  for subdir in linux-64 noarch; do
+    rattler-index fs "$CHANNEL" --target-platform "$subdir" --force >/dev/null
+  done
 
   local -a channels_args=(--channel "$CHANNEL" --channel "$DEVKIT_CHANNEL")
   local -a tables=("$CHANNEL")
@@ -232,12 +256,12 @@ main() {
         printf '%s\t%s\n' "$recipe" "$rel" >>"$PACKAGE_MAP"
         taken+=("$rel")
       done < <(jq -r '.archives[]' <<<"$decision")
+      index_recipe_outputs "${taken[@]}"
       local -a archive_args=()
       for rel in "${taken[@]}"; do archive_args+=(--archive "$rel"); done
       python3 "$ROOT/scripts/closure-state.py" done --work "$WORK" \
         --channel-dir "$CHANNEL" "${archive_args[@]}" "$recipe"
       printf 'Taking recipes/%s: inputs match an existing archive\n' "$recipe"
-      index_channel
       continue
     fi
     printf 'Building recipes/%s: %s\n' "$recipe" "$(jq -r .reason <<<"$decision")"
@@ -267,14 +291,13 @@ main() {
       echo "error: no package archive found for recipes/$recipe" >&2
       exit 1
     }
+    index_recipe_outputs "${built[@]}"
     local -a archive_args=()
     for rel in "${built[@]}"; do archive_args+=(--archive "$rel"); done
     python3 "$ROOT/scripts/closure-state.py" done --work "$WORK" \
       --channel-dir "$CHANNEL" "${archive_args[@]}" "$recipe"
-    index_channel
   done
 
-  index_channel
   signatures_file="$(mktemp)"
   python3 "$ROOT/scripts/closure-state.py" signatures --channel-dir "$CHANNEL" \
     >"$signatures_file"
