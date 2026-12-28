@@ -11,6 +11,10 @@ mount namespace, so the build prefix that rattler-build records as the
 install-time placeholder in paths.json and in text files is already identical
 for every build. The installer replaces that placeholder with the install
 prefix, so no post-build path rewriting is needed.
+
+Rattler-build also sets SOURCE_DATE_EPOCH to the build time. A recipe whose
+tools embed a build date must set a stable value before running those tools.
+This pass changes archive timestamps and leaves compiled content alone.
 """
 
 import argparse

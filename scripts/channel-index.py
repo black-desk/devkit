@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
 """Upload only what the channel storage lacks, and wait for its index.
 
-prefix.dev stores an upload at once but regenerates a channel's repodata
-asynchronously; on 2026-12-26 that took 26 minutes. Until the index lists the
-new builds, a solver still sees the superseded ones. A publish therefore
-uploads only the archives the storage lacks, so a rerun uploads nothing, and
-succeeds only when the index lists every archive of its manifest. A rerun of
-a timed-out publish passes as soon as the index has caught up.
+prefix.dev stores uploads before it refreshes repodata. Wait for the index to
+list the new builds before cleanup can remove the old ones. A retry can skip
+archives already in storage and wait for the index to catch up.
 """
 
 import argparse

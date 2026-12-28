@@ -96,7 +96,7 @@ export JEMALLOC_SYS_WITH_LG_HUGEPAGE=21
 # configure and only emits the link flags. That jemalloc then has to export
 # the _rjem_-prefixed symbols the bindings call, and yazi's narenas:1 has to
 # be set elsewhere because JEMALLOC_SYS_WITH_MALLOC_CONF is ignored with an
-# override. The maintenance plan has the details.
+# override.
 
 # mlua-sys builds Lua from the vendored lua-src crate, which enumerates the C
 # sources with read_dir. The order follows the build host's directory order,

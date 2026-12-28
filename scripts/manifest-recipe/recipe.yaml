@@ -1,10 +1,9 @@
 schema_version: 1
 
-# The channel's fingerprint table, published with every publish so that the
-# next run can take an archive whose inputs did not change. It is built by the
-# publish job from the merged table, never by the planner: it lives outside
-# recipes/ so that no plan selects it. Its version is the publish time, so the
-# newest one is the current one; the cleanup deletes the earlier versions.
+# rattler-index drops unknown index.json fields, so publish the fingerprint
+# table as a package. It lives outside recipes/ so Plan never schedules it as
+# a target package. The run ID identifies the publication and
+# cleanup retains only the newest manifest.
 context:
   version: ${{ env.get("DEVKIT_MANIFEST_VERSION") }}
 

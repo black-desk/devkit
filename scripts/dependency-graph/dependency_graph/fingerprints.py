@@ -1,4 +1,4 @@
-"""Build-input fingerprints and payload hashes; maintenance plan, phase 4.
+"""Build-input fingerprints and payload hashes.
 
 F(P) = H(rendered recipe including number and string, the recipe's other
 files, the variant, the global build inputs, and every dependency of the build
@@ -372,6 +372,8 @@ def merge_table(previous: dict | None, entries: list[dict], uploaded: set) -> di
             and entry["fingerprint"]
             and same_contents(entry, packages[key])
         ):
+            # An equal rebuild establishes a new input fingerprint for the
+            # existing archive. Keep its published checksum for future solves.
             packages[key] = {**packages[key], "fingerprint": entry["fingerprint"]}
     if uploaded != replacements.keys():
         raise ValueError(

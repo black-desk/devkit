@@ -3,10 +3,12 @@ set -euo pipefail
 
 # Build two closure rounds and verify the result in a third round.
 #
-# The closure is one strongly connected component: a change to one member can
-# change the payloads of the others through build edges. Each round renders
-# every closure recipe in bootstrap-order.json against the working channel,
-# takes an archive whose fingerprint matches and builds the rest. The final
+# The closure contains a cycle through build and host dependencies. Separate
+# minimal variants leaked their compiler names into outputs such as curl-config
+# and Perl's Config.pm. Rebuilding those outputs with the full tools put the
+# same dependencies back in the cycle. Iterate the full toolchain and prune by
+# input fingerprint instead. Each round follows bootstrap-order.json and makes
+# each output available immediately to recipes later in the order. The final
 # archives are compared with the published channel to select what to upload.
 # Round three must reproduce the archive identities, payloads and dependencies
 # of round two before the closure channel can be sealed.

@@ -21,8 +21,7 @@ DEFAULT_GRAPHQL = "https://prefix.dev/api/graphql"
 DEFAULT_MINT = "https://prefix.dev/api/oidc/mint_token"
 PAGE_SIZE = 100
 BATCH_SIZE = 100
-# The fingerprint table is published as this package, once per publish with a
-# version that is its time; only the newest one is of any use.
+# The newest manifest describes the channel's current fingerprints.
 MANIFEST_PACKAGE = "devkit-manifest"
 
 VARIANTS = """\
@@ -94,6 +93,7 @@ def graphql(token_value: str, query: str, variables: dict) -> dict:
 
 
 def variants(token_value: str, channel: str, name: str) -> list[dict]:
+    # GraphQL includes hidden and yanked variants omitted from public repodata.
     # The API's page parameter is zero-based; page 1 is past a one-page result.
     result: list[dict] = []
     page = 0
@@ -132,6 +132,7 @@ def compute_stale(
         for variant in variants_by_name.get(name, []):
             if variant["platform"] != platform:
                 continue
+            # Compatibility packages can pin older versions exactly.
             if name != MANIFEST_PACKAGE and variant["version"] != version:
                 continue
             if variant["filename"] in filenames:
