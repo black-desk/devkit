@@ -17,18 +17,6 @@ source:
   - url: https://dl.rockylinux.org/pub/rocky/8.10/BaseOS/x86_64/os/Packages/g/glibc-headers-2.28-251.el8_10.40.x86_64.rpm
     sha256: 137c4b4bb4074fca3c51bb64f81b193557efd5f0e4aab9dafa88049c136b78da
     file_name: glibc-headers.rpm
-  - url: https://dl.rockylinux.org/pub/rocky/8.10/PowerTools/x86_64/os/Packages/g/glibc-static-2.28-251.el8_10.40.x86_64.rpm
-    sha256: 27d2099707e36f25096a109385eaec22b981666d3c304d9f577492e80dd93797
-    file_name: glibc-static.rpm
-  - url: https://dl.rockylinux.org/pub/rocky/8.10/BaseOS/x86_64/os/Packages/g/glibc-common-2.28-251.el8_10.40.x86_64.rpm
-    sha256: fef3b59c014ec8d288bbefaf343e74c225a9644813c2078eda53679825a8645e
-    file_name: glibc-common.rpm
-  - url: https://dl.rockylinux.org/pub/rocky/8.10/BaseOS/x86_64/os/Packages/g/glibc-gconv-extra-2.28-251.el8_10.40.x86_64.rpm
-    sha256: cd50cbcfe233fd4e5deee406bfa275d37e2bee15d343e31d9d4f8d9871ba85b8
-    file_name: glibc-gconv-extra.rpm
-  - url: https://dl.rockylinux.org/pub/rocky/8.10/BaseOS/x86_64/os/Packages/g/glibc-langpack-en-2.28-251.el8_10.40.x86_64.rpm
-    sha256: eeb2af8c4b4114f1a9af1f86870cbeb3f8b48fb6f49d4e80ed31794cc207642f
-    file_name: glibc-langpack-en.rpm
   - url: https://dl.rockylinux.org/pub/rocky/8.10/BaseOS/x86_64/os/Packages/k/kernel-headers-4.18.0-553.164.1.el8_10.x86_64.rpm
     sha256: 720389167daa7488fe5286f84a1d0705248c50c7c86da671e3a76776d37a2f75
     file_name: kernel-headers.rpm
@@ -42,7 +30,7 @@ requirements:
     - tzdata
 
 build:
-  number: 17
+  number: 18
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -54,11 +42,15 @@ tests:
       - test -d "${PREFIX}/x86_64-pc-linux-gnu/sysroot/lib64"
       - test -d "${PREFIX}/${{ sysroot_triplet }}/sysroot/lib64"
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/include/stdio.h"
+      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/include/gnu/stubs-64.h"
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/include/linux/version.h"
+      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/lib64/ld-linux-x86-64.so.2"
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/lib64/libc.so.6"
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/crt1.o"
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/libc.so"
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/libc_nonshared.a"
+      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/libmvec_nonshared.a"
+      - test -z "$(find "${PREFIX}/x86_64-pc-linux-gnu/sysroot" -xtype l -print)"
       - test "$(readlink "${PREFIX}/${{ sysroot_triplet }}/sysroot/lib64")" = usr/lib64
       - test ! -L "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64"
 
@@ -66,7 +58,7 @@ about:
   homepage: https://www.rockylinux.org/
   license: LGPL-2.1-or-later AND GPL-2.0-or-later
   summary: Rocky Linux 8.10 glibc and Linux kernel development sysroot
-  description: A relocatable Rocky Linux 8.10 sysroot assembled from pinned RPMs.
+  description: Rocky Linux 8.10 headers and glibc inputs for compiling and dynamically linking Linux binaries.
 
 extra:
   bootstrap-role: target-sysroot
