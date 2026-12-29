@@ -1,29 +1,24 @@
 schema_version: 1
 
-context:
-  version: "2025.07.09"
-
+# The snapshot version and pinned upstream revision come from conda-forge's
+# gnuconfig recipe. GNU config publishes the scripts through its Git repository.
 package:
   name: gnuconfig
-  version: ${{ version }}
+  version: "2025.07.09"
 
 source:
-  # Vendored from GNU config commit a2287c3041a3f2a204eb942e09c015eab00dc7dd:
-  # config.guess 50205cf3ec5c7615b17f937a0a57babf4ec5cd0aade3d7b3cccbe5f1bf91a7ef
-  # config.sub   26b852f75a637448360a956931439f7e818bf63150eaadb9b85484347628d1fd
-  # Keeping the scripts in-tree makes this metadata-only package fully
-  # reproducible without a network fetch.
-  path: source
+  - git: https://git.savannah.gnu.org/git/config.git
+    rev: a2287c3041a3f2a204eb942e09c015eab00dc7dd
+  # Upstream carries the license notice in the script headers.
+  - path: LICENSE.txt
 
 build:
   noarch: generic
   number: 16
   string: h${{ hash }}_${{ build_number }}
   script:
-    - mkdir -p "${PREFIX}/lib/devkit/share/gnuconfig"
-    - cp "${SRC_DIR}/config.guess" "${PREFIX}/lib/devkit/share/gnuconfig/config.guess"
-    - cp "${SRC_DIR}/config.sub" "${PREFIX}/lib/devkit/share/gnuconfig/config.sub"
-    - chmod +x "${PREFIX}/lib/devkit/share/gnuconfig/config.guess" "${PREFIX}/lib/devkit/share/gnuconfig/config.sub"
+    - install -d -m 0755 "${PREFIX}/lib/devkit/share/gnuconfig"
+    - install -m 0755 "${SRC_DIR}/config.guess" "${SRC_DIR}/config.sub" "${PREFIX}/lib/devkit/share/gnuconfig/"
 
 requirements: {}
 
@@ -43,8 +38,12 @@ about:
   license: GPL-3.0-or-later WITH Autoconf-exception-2.0
   license_file: LICENSE.txt
   summary: Updated config.guess and config.sub scripts from GNU
-  description: Canonical platform detection scripts used to refresh Autotools inputs during source builds.
-  repository: https://git.savannah.gnu.org/r/config.git
+  description: >-
+    GNU config provides two scripts used by Autotools. config.guess detects the
+    build machine's system type, and config.sub validates and canonicalizes
+    system triplets such as x86_64-pc-linux-gnu. Devkit recipes use these scripts
+    to refresh the copies bundled with upstream sources before running configure.
+  repository: https://git.savannah.gnu.org/git/config.git
 
 extra:
   bootstrap-role: build-metadata
