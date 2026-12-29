@@ -17,6 +17,8 @@ source:
     file_name: LICENSE.txt
 
 build:
+  dynamic_linking:
+    binary_relocation: false
   noarch: generic
   number: 16
   string: h${{ hash }}_${{ build_number }}

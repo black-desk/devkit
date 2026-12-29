@@ -12,6 +12,8 @@ source:
   - path: ../../LICENSES/MIT.txt
 
 build:
+  dynamic_linking:
+    binary_relocation: false
   noarch: generic
   number: 1
   string: h${{ hash }}_${{ build_number }}
