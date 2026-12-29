@@ -346,6 +346,31 @@ again before using its saved inputs. Re-run all jobs if the version changed.
 Successful jobs replace their plan and channel artifacts on a full rerun. The
 full published-channel reproducibility audit stays manually triggered.
 
+## Channel snapshot releases
+
+The Channel snapshot workflow runs at 03:23 UTC on the first day of January,
+March, May, July, September and November. Run it manually from `main` for an
+extra snapshot. Each Release keeps the archives for every build listed in
+`linux-64` and `noarch`, including `devkit-manifest`, the full channel indexes
+and channel notices. The snapshot uses the monolithic indexes so it can be used
+without the prefix.dev shard CDN.
+
+The downloader verifies each archive against its indexed SHA-256 and checks the
+channel metadata again after the download. If the channel changes during the
+download, rerun the workflow. Releases use a `channel-snapshot-` tag and remain
+available until explicitly deleted.
+
+Download all numbered parts and `SHA256SUMS` from the same Release into an empty
+directory. Verify the parts and extract the channel.
+
+```bash
+sha256sum -c SHA256SUMS &&
+  cat channel.tar.zst.part-* | zstd -dc | tar -xf -
+```
+
+Use the extracted `channel/` directory as a local Conda channel or take the
+original package archives from the relevant subdirectory.
+
 ## Local entry points
 
 The complete local commands remain available:
