@@ -60,6 +60,7 @@ To build against the channel sysroot and LLVM runtimes, opt in explicitly:
 
 The channel sysroot provides headers and libraries for dynamic linking. Use the
 running system's `ldd` to see which shared libraries a built program loads.
+Programs that use the system time zone database read it from the running system.
 
 For other channel libraries, set `CMAKE_PREFIX_PATH=<prefix>/lib/devkit` or
 `PKG_CONFIG_LIBDIR=<prefix>/lib/devkit/lib/pkgconfig` as appropriate. Use their

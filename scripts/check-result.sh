@@ -18,7 +18,7 @@ jq -e '.success == true' "$tmp/result.json" >/dev/null || {
   echo 'error: closure-only solve failed' >&2
   exit 1
 }
-expected_names=$'bzip2\nc-ares\nca-certificates\nclang\ncmake\ncppdap\ncurl\nexpat\ngettext\ngettext-tools\ngnuconfig\nicu\njsoncpp\nkeyutils\nkrb5\nlibarchive\nlibcurl\nlibcxx\nlibedit\nlibev\nlibexpat\nlibiconv\nliblzma\nlibnghttp2\nlibpsl\nlibssh2\nlibuv\nlibxml2\nlibxml2-16\nlibxcrypt\nlibzlib\nllvm-libgcc\nlz4-c\nlzo\nmake\nncurses\nninja\nopenssl\nperl\npkgconf\nrhash\nsysroot_linux-64\ntzdata\nzlib\nzstd'
+expected_names=$'bzip2\nc-ares\nca-certificates\nclang\ncmake\ncppdap\ncurl\nexpat\ngettext\ngettext-tools\ngnuconfig\nicu\njsoncpp\nkeyutils\nkrb5\nlibarchive\nlibcurl\nlibcxx\nlibedit\nlibev\nlibexpat\nlibiconv\nliblzma\nlibnghttp2\nlibpsl\nlibssh2\nlibuv\nlibxml2\nlibxml2-16\nlibxcrypt\nlibzlib\nllvm-libgcc\nlz4-c\nlzo\nmake\nncurses\nninja\nopenssl\nperl\npkgconf\nrhash\nsysroot_linux-64\nzlib\nzstd'
 # Compare package sets with stable collation across developer/CI locales.
 expected_names="$(printf '%s\n' "$expected_names" | LC_ALL=C sort -u)"
 actual_names="$(jq -r '.actions.LINK[].name' "$tmp/result.json" | LC_ALL=C sort -u)"

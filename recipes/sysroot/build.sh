@@ -103,10 +103,6 @@ ln -s usr/lib64 lib64
 # https://github.com/conda-forge/rasterio-feedstock/issues/220
 rm -f usr/include/rpcsvc/yp*
 
-# Reuse the tzdata runtime dependency instead of duplicating its database.
-# From sysroot/usr/share, four parents reach PREFIX; keep the link relocatable.
-ln -s ../../../../share/zoneinfo usr/share/zoneinfo
-
 # The conda-forge seed compiler uses x86_64-conda-linux-gnu. Let it access
 # the canonical sysroot through a relative alias without duplicating files.
 # Later stages use the canonical triplet and need no compatibility alias.
