@@ -44,7 +44,7 @@ def make_conda(path, payload, index):
 class VariantTests(unittest.TestCase):
     def test_variant_config_matches_the_published_builds(self):
         self.assertEqual(
-            REPRO.variant_config("perl"), REPRO.ROOT / "variants/result.yaml"
+            REPRO.variant_config("perl"), REPRO.ROOT / "variants.yaml"
         )
         self.assertIsNone(REPRO.variant_config("ripgrep"))
         self.assertIsNone(REPRO.variant_config("ca-certificates"))

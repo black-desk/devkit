@@ -1,2 +1,0 @@
-sysroot_triplet:
-  - x86_64-conda-linux-gnu

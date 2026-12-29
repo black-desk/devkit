@@ -34,16 +34,9 @@ def closure_digest():
         raise ValueError("no fingerprint table for the closure input")
     hasher = hashlib.sha256()
     hasher.update(b"devkit-closure-v1\0")
-    for name in ("bootstrap-order.json", "variants", *DRIVER):
-        path = ROOT / name
-        if path.is_dir():
-            for file in sorted(path.rglob("*")):
-                if file.is_file():
-                    hasher.update(str(file.relative_to(ROOT)).encode())
-                    hasher.update(digest(file).encode())
-        else:
-            hasher.update(name.encode())
-            hasher.update(digest(path).encode())
+    for name in ("bootstrap-order.json", "variants.yaml", *DRIVER):
+        hasher.update(name.encode())
+        hasher.update(digest(ROOT / name).encode())
     order = json.loads((ROOT / "bootstrap-order.json").read_text())
     for recipe in order:
         for file in sorted((ROOT / "recipes" / recipe).rglob("*")):

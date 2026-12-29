@@ -165,9 +165,9 @@ and scheduling tools:
   builds either. It rebuilds and compares through the existing build scripts and
   produces no package payload; its unit tests run in the Checks workflow.
 - Changes to `bootstrap-order.json`, `retired-packages.json`, `pixi.toml`,
-  `pixi.lock`, variants or the build driver select every recipe in the Git-based
-  plan. The resolved input fingerprints then determine whether existing archives
-  can be taken.
+  `pixi.lock`, the root `variants.yaml` or the build driver select every recipe
+  in the Git-based plan. The resolved input fingerprints then determine whether
+  existing archives can be taken.
 - Nothing else under `scripts/` selects builds: the workflow, the stage drivers
   and the checks schedule and validate builds without reaching a payload, and
   their own tests and runs validate them. Top-level documentation changes do not
@@ -251,9 +251,8 @@ empty list selects every recipe.
 - Each audit job checks out the repository, runs
   `scripts/reproducibility/repro-audit.py` for one recipe and uploads its result
   and rebuilt archives. The script builds with the published channel as the only
-  channel, using the same variant selection as the pipeline: closure recipes use
-  `variants/result.yaml`, noarch closure packages and ordinary recipes use no
-  variant config. It then downloads the newest published archive with the same
+  channel. It passes the root `variants.yaml` via `--variant-config` for native
+  closure recipes. It then downloads the newest published archive with the same
   name and version, checks its archive checksum, payload and run dependencies
   against the table, and compares the rebuilt payload and run dependencies.
 - Each matrix job records its result. The report job uploads `summary.json` and

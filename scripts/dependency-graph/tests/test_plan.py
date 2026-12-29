@@ -298,7 +298,7 @@ class PlanTests(unittest.TestCase):
             "/fixture",
             "linux-64",
             (),
-            "/fixture/variants/result.yaml",
+            "/fixture/variants.yaml",
             frozenset(),
             "rattler-build",
         )
@@ -310,7 +310,7 @@ class PlanTests(unittest.TestCase):
             "scripts/build-package.sh",
             "scripts/build-in-namespace.sh",
             "scripts/normalize-timestamps.py",
-            "variants/result.yaml",
+            "variants.yaml",
         ):
             with self.subTest(name=name), patch(
                 "dependency_graph.plan.git", side_effect=["base", name, ""]
@@ -321,12 +321,60 @@ class PlanTests(unittest.TestCase):
                 with self.assertRaisesRegex(RenderError, "render requested"):
                     repository_plan(options, "base")
 
+    def test_plan_reads_the_variant_from_a_pre_move_baseline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "recipes" / "a"
+            package.mkdir(parents=True)
+            (package / "recipe.yaml").touch()
+            (root / "bootstrap-order.json").write_text('["a"]')
+            legacy = root / "variants/result.yaml"
+            legacy.parent.mkdir()
+            legacy.write_text("sysroot_triplet: [old]\n")
+            for args in (
+                ("init", "-q"),
+                ("add", "."),
+                (
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.com",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "commit",
+                    "-qm",
+                    "base",
+                ),
+            ):
+                subprocess.run(["git", *args], cwd=root, check=True)
+            current = root / "variants.yaml"
+            legacy.unlink()
+            current.write_text("sysroot_triplet: [new]\n")
+            options = RenderOptions(
+                directory, "linux-64", (), str(current), frozenset(), ""
+            )
+            rendered_configs = []
+
+            def render(inputs):
+                rendered_configs.append(Path(inputs.variant_config).read_text())
+                return [output("a")], []
+
+            with patch("dependency_graph.plan.render_outputs", side_effect=render):
+                report = repository_plan(options, "HEAD")
+
+            self.assertTrue(report["global_change"])
+            self.assertTrue(report["valid"])
+            self.assertEqual(
+                rendered_configs,
+                ["sysroot_triplet: [new]\n", "sysroot_triplet: [old]\n"],
+            )
+
     def test_documentation_and_planner_changes_do_not_render_packages(self):
         options = RenderOptions(
             "/fixture",
             "linux-64",
             (),
-            "/fixture/variants/result.yaml",
+            "/fixture/variants.yaml",
             frozenset(),
             "rattler-build",
         )
@@ -362,7 +410,7 @@ class PlanTests(unittest.TestCase):
             "/fixture",
             "linux-64",
             (),
-            "/fixture/variants/result.yaml",
+            "/fixture/variants.yaml",
             frozenset(),
             "rattler-build",
         )
@@ -374,7 +422,7 @@ class PlanTests(unittest.TestCase):
             "recipes/tool/tests/README.md",
             "recipes/tool/fixture.md",
             "scripts/build-package.sh",
-            "variants/result.yaml",
+            "variants.yaml",
         ):
             with self.subTest(path=path), patch(
                 "dependency_graph.plan.git",
@@ -405,8 +453,7 @@ class PlanTests(unittest.TestCase):
 
             recipe("seed")
             (root / "bootstrap-order.json").write_text('["seed"]')
-            (root / "variants").mkdir()
-            (root / "variants/result.yaml").write_text("{}")
+            (root / "variants.yaml").write_text("{}")
 
             def git(*args):
                 return subprocess.run(
@@ -434,7 +481,7 @@ class PlanTests(unittest.TestCase):
                 directory,
                 "linux-64",
                 (),
-                str(root / "variants/result.yaml"),
+                str(root / "variants.yaml"),
                 frozenset(),
                 "rattler-build",
             )

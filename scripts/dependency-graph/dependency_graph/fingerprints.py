@@ -605,7 +605,7 @@ def variant_config_for(recipe_dir: Path, root: Path = ROOT):
     if re.search(r"\bif:\s*sysroot_triplet\s*==", text) or re.search(
         r"\$\{\{\s*sysroot_triplet\s*\}\}", text
     ):
-        return root / "variants/result.yaml"
+        return root / "variants.yaml"
     return None
 
 

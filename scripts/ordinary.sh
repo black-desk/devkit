@@ -85,7 +85,7 @@ fingerprint_tables() {
 variant_args() {
   case "$1" in
     patchelf | devkit-finalize-elf | sysroot | llvm-libgcc | libcxx | clang | make | perl | pkgconf | openssl | ninja | cmake | zlib | zstd | ncurses | libiconv | liblzma | icu | libxml2)
-      printf -- '--variant-config\n%s\n' "$ROOT/variants/result.yaml"
+      printf -- '--variant-config\n%s\n' "$ROOT/variants.yaml"
       ;;
   esac
 }
