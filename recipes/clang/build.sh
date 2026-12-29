@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+
 : "${SYSROOT_TRIPLET:?}"
-SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
-CC="${BUILD_PREFIX}/bin/clang"
-CXX="${BUILD_PREFIX}/bin/clang++"
-COMMON_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -O2 -fPIC --rtlib=compiler-rt"
+COMMON_FLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC --rtlib=compiler-rt"
 COMMON_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-arguments"
-LINK_FLAGS="--ld-path=${BUILD_PREFIX}/bin/ld.lld --unwindlib=none -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${SYSROOT}/lib64 -lgcc_s"
+LINK_FLAGS="${DEVKIT_LINK_FLAGS} --unwindlib=none -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -lgcc_s"
 
 cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
   -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
@@ -24,8 +23,8 @@ cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
   -DCMAKE_C_COMPILER="${CC}" \
   -DCMAKE_CXX_COMPILER="${CXX}" \
   -DCMAKE_ASM_COMPILER="${CC}" \
-  -DCMAKE_AR="${BUILD_PREFIX}/bin/llvm-ar" \
-  -DCMAKE_RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib" \
+  -DCMAKE_AR="${AR}" \
+  -DCMAKE_RANLIB="${RANLIB}" \
   -DCMAKE_C_FLAGS="${COMMON_FLAGS}" \
   -DCMAKE_CXX_FLAGS="${COMMON_FLAGS}" \
   -DCMAKE_ASM_FLAGS="${COMMON_FLAGS}" \

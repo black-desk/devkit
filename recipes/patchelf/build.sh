@@ -1,4 +1,7 @@
 set -euxo pipefail
+
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+
 case "${DEVKIT_RUN_TESTS:-1}" in
   0 | 1) ;;
   *)
@@ -8,33 +11,21 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}/sysroot"
-export CC="${BUILD_PREFIX}/bin/clang"
-export CXX="${BUILD_PREFIX}/bin/clang++"
-DEVKIT_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
-export AR="${BUILD_PREFIX}/bin/llvm-ar"
-export RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib"
-export NM="${BUILD_PREFIX}/bin/llvm-nm"
-export STRIP="${BUILD_PREFIX}/bin/llvm-strip"
-export OBJCOPY="${BUILD_PREFIX}/bin/llvm-objcopy"
-export OBJDUMP="${BUILD_PREFIX}/bin/llvm-objdump"
-export LD="${BUILD_PREFIX}/bin/ld.lld"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_FLAGS} -O2 -fPIC"
+export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
 export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_FLAGS}"
+export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
 # The unwinder comes from the closure's llvm-libgcc. Several tests require a
 # fixture without an rpath, so set the installed binary's relocatable RUNPATH
 # below with the newly built patchelf. The finalizer depends on patchelf.
-export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${BUILD_PREFIX}/bin/ld.lld -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
-test -d "${SYSROOT}"
+export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 
 # Test fixtures invoke CC or CXX directly, so include the selected sysroot
 # configuration and LLD in those commands.
-link_flags="--start-no-unused-arguments --ld-path=${BUILD_PREFIX}/bin/ld.lld -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib --end-no-unused-arguments"
-export CC="${CC} ${DEVKIT_FLAGS} ${link_flags}"
-export CXX="${CXX} ${DEVKIT_FLAGS} ${link_flags}"
+link_flags="--start-no-unused-arguments -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib --end-no-unused-arguments"
+export CC="${CC} ${DEVKIT_CLANG_FLAGS} ${link_flags}"
+export CXX="${CXX} ${DEVKIT_CLANG_FLAGS} ${link_flags}"
 
 ./configure --prefix="${PREFIX}" --docdir="${PREFIX}/lib/devkit/share/doc/patchelf"
 # Only the C++ program needs the unwinder; the C test fixtures link with the

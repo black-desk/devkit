@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+
 # The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
   0 | 1) ;;
@@ -11,29 +13,15 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}/sysroot"
-export CC="${BUILD_PREFIX}/bin/clang"
-export CXX="${BUILD_PREFIX}/bin/clang++"
-DEVKIT_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
-export AR="${BUILD_PREFIX}/bin/llvm-ar"
-export RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib"
-export NM="${BUILD_PREFIX}/bin/llvm-nm"
-export STRIP="${BUILD_PREFIX}/bin/llvm-strip"
-export OBJCOPY="${BUILD_PREFIX}/bin/llvm-objcopy"
-export OBJDUMP="${BUILD_PREFIX}/bin/llvm-objdump"
-export READELF="${BUILD_PREFIX}/bin/llvm-readelf"
-export LD="${BUILD_PREFIX}/bin/ld.lld"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_FLAGS} -O2 -fPIC"
+export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
 # clang.cfg already selects libc++ headers. Adding a second copy from the
 # native host prefix breaks C wrapper include_next. Both prefixes select
 # the same libc++ package from the completed input generation.
 export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_FLAGS}"
+export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
 # Make expands $$ once; shell quotes preserve the literal loader token.
-export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${BUILD_PREFIX}/bin/ld.lld -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
-test -d "${SYSROOT}"
-test -x "${CC}"
+export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 # Keep flags in the environment: command-line LDFLAGS suppress upstream
 # target-specific additions, including -pthread for the multithreaded CLI.
 NATIVE_LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN:\$\$ORIGIN/../lib/devkit/lib'"

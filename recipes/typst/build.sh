@@ -1,18 +1,13 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}/sysroot"
-export CC="${BUILD_PREFIX}/bin/clang"
-export CXX="${BUILD_PREFIX}/bin/clang++"
-DEVKIT_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
-export AR="${BUILD_PREFIX}/bin/llvm-ar"
-export RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib"
-export NM="${BUILD_PREFIX}/bin/llvm-nm"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_FLAGS} -O2 -fPIC"
+export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
 export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_FLAGS}"
-export LDFLAGS="${DEVKIT_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
+export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
+export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
 export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
@@ -20,11 +15,9 @@ export OPENSSL_NO_VENDOR=1
 export OPENSSL_INCLUDE_DIR="${PREFIX}/lib/devkit/include/openssl-3.5.9"
 export OPENSSL_LIB_DIR="${PREFIX}/lib/devkit/lib"
 export OPENSSL_DYNAMIC=1
-test -d "${SYSROOT}"
-test -x "${CC}"
 
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="${CC}"
-export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,--enable-new-dtags,-rpath,\$ORIGIN/../lib/devkit/lib"
+export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${DEVKIT_CLANG_CONFIG} -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,--enable-new-dtags,-rpath,\$ORIGIN/../lib/devkit/lib"
 devkit_rustup() {
 	env -u LD_LIBRARY_PATH LD_PRELOAD="${BUILD_PREFIX}/lib/devkit/lib/libgcc_s.so.1" \
 		"${BUILD_PREFIX}/bin/rustup" "$@"

@@ -26,6 +26,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - devkit-clang-env 1.0.*
     - ninja >=1.13.2,<1.14
     - sysroot_linux-64 ==2.28
 tests:

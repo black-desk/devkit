@@ -107,9 +107,19 @@ not replace our RUNPATH policy with automatic patchelf relinking.
 
 ## Packaging helpers
 
-The three post-processing and audit scripts are packages, so that a recipe uses
-one by depending on it and the dependency is recorded in the package:
+Recipes declare shared packaging helpers as dependencies so the build and test
+environments record which versions they use.
 
+- `devkit-clang-env` supplies the channel compiler and LLVM tool paths to build
+  scripts that source `lib/devkit/share/devkit/clang-env.sh` from their build
+  prefix. Recipes declare the helper alongside their compiler and sysroot
+  dependencies. Sourcing the helper exports the channel compiler, LLVM tools and
+  sysroot, and checks that Clang, LLD and the sysroot are available.
+  `DEVKIT_CLANG_FLAGS` loads the channel driver configuration.
+  `DEVKIT_LINK_FLAGS` supplies defaults to build systems with separate driver
+  link flags. Recipes append package-specific overrides after those defaults.
+  The helper has no package dependencies, so the closure can build it before its
+  first consumer, `llvm-libgcc`.
 - `devkit-finalize-elf` sets the RUNPATH of newly installed ELF files. It is a C
   program built with the channel compiler and declares `patchelf`; the closure's
   recipes run it before Python exists in the channel. Before it was a package,
@@ -142,8 +152,8 @@ one by depending on it and the dependency is recorded in the package:
   python recipe; the recipe installs it beside the interpreter and runs it with
   the interpreter it just built.
 
-The two helpers lead the closure order, so the iteration can resolve them for
-the closure's recipes.
+The closure builds its helpers before their first consumer so the iteration can
+resolve them from the working channel.
 
 ## Python bytecode
 

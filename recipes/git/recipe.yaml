@@ -35,6 +35,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - devkit-clang-env 1.0.*
     - make 4.4.*
     - perl 5.44.*
     - pkgconf 3.0.*

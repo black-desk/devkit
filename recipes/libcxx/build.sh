@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+
 : "${SYSROOT_TRIPLET:?rattler-build must provide sysroot_triplet}"
 : "${LIBCXX_VERSION:?rattler-build must provide LIBCXX_VERSION}"
-SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
-CC="${BUILD_PREFIX}/bin/clang"
-CXX="${BUILD_PREFIX}/bin/clang++"
 # Building libc++ itself must not inherit clang.cfg's installed libc++
 # include path: C wrapper include_next would select the old wrappers.
 COMMON_FLAGS="--no-default-config --sysroot=${SYSROOT} --gcc-toolchain=${BUILD_PREFIX}/lib/devkit/share/devkit/no-gcc -O2 -fPIC --rtlib=compiler-rt"
 COMMON_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-arguments"
-LINK_FLAGS="--ld-path=${BUILD_PREFIX}/bin/ld.lld --unwindlib=none -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${SYSROOT}/lib64"
+LINK_FLAGS="${DEVKIT_LINK_FLAGS} --unwindlib=none -L${PREFIX}/lib/devkit/lib"
 
 cmake -S "${SRC_DIR}/runtimes" -B build -G Ninja \
   -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
@@ -26,8 +25,8 @@ cmake -S "${SRC_DIR}/runtimes" -B build -G Ninja \
   -DCMAKE_CXX_COMPILER="${CXX}" \
   -DCMAKE_C_COMPILER_TARGET=x86_64-pc-linux-gnu \
   -DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-linux-gnu \
-  -DCMAKE_AR="${BUILD_PREFIX}/bin/llvm-ar" \
-  -DCMAKE_RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib" \
+  -DCMAKE_AR="${AR}" \
+  -DCMAKE_RANLIB="${RANLIB}" \
   -DCMAKE_FIND_ROOT_PATH="${SYSROOT};${PREFIX}" \
   -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
   -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \

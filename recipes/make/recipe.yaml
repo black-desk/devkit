@@ -26,6 +26,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - devkit-clang-env 1.0.*
     - gnuconfig 2025.07.*
     - sysroot_linux-64
 tests:

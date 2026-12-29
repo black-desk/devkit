@@ -19,10 +19,10 @@ cmake -S "${SRC_DIR}/compiler-rt" -B runtime-build -G Ninja \
   -DCMAKE_C_COMPILER_TARGET=x86_64-pc-linux-gnu \
   -DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-linux-gnu \
   -DCMAKE_ASM_COMPILER_TARGET=x86_64-pc-linux-gnu \
-  -DCMAKE_AR="${BUILD_PREFIX}/bin/llvm-ar" -DCMAKE_RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib" \
-  -DCMAKE_NM="${BUILD_PREFIX}/bin/llvm-nm" \
-  -DCMAKE_OBJCOPY="${BUILD_PREFIX}/bin/llvm-objcopy" \
-  -DCMAKE_LINKER="${BUILD_PREFIX}/bin/ld.lld" \
+  -DCMAKE_AR="${AR}" -DCMAKE_RANLIB="${RANLIB}" \
+  -DCMAKE_NM="${NM}" \
+  -DCMAKE_OBJCOPY="${OBJCOPY}" \
+  -DCMAKE_LINKER="${LD}" \
   -DCMAKE_C_FLAGS="${RUNTIME_C_FLAGS}" -DCMAKE_CXX_FLAGS="${RUNTIME_CXX_FLAGS}" \
   -DCMAKE_ASM_FLAGS="${RUNTIME_C_FLAGS}" \
   -DCMAKE_EXE_LINKER_FLAGS="${RUNTIME_LINK_FLAGS}" \
