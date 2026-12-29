@@ -317,6 +317,12 @@ publisher can finish before prefix.dev refreshes the index. A missing archive
 can be skipped during initialization once repodata shows a newer build of its
 version.
 
+On pull requests, Plan checks the published table against repodata before using
+it. A missing archive can be dropped when a strictly newer version or build of
+the same package is still indexed for that platform. Indexed records must agree
+with the table, and the newest indexed build of each version must have a table
+entry. Plan uses the resulting table for build decisions and cache lookups.
+
 Plan uploads the fingerprint table and cached archives as `level-inputs` when
 the plan selects packages. This upload includes files under
 `.build-output/level-inputs`, a hidden directory. Plan and Publish pass

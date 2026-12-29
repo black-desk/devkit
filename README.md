@@ -115,8 +115,8 @@ pixi run bash scripts/dependency-graph/graph affected recipes/clang
 
 All graph commands accept `--json`. The tool's Python environment is managed
 separately by `uv` through `scripts/dependency-graph/pyproject.toml` and
-`uv.lock`; Pixi supplies `uv` itself. There are no third-party Python runtime
-dependencies.
+`uv.lock`; Pixi supplies `uv` itself. Channel validation uses Rattler's Conda
+version ordering to identify superseded archives.
 
 ## Migration plan
 

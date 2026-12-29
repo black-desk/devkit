@@ -677,40 +677,62 @@ def latest_build_numbers(indexed):
     return newest
 
 
-def validate_manifest(channel: str, table: dict):
+def validate_manifest(
+    channel: str, table: dict, *, drop_superseded: bool = False
+) -> dict:
+    """Validate published identities and return the records still indexed."""
+    from rattler import Version
+
     packages = list(channel_packages(channel))
     indexed = {(subdir, filename): info for subdir, filename, info in packages}
-    recorded = {}
+    recorded = set()
+    available = []
     newest = latest_build_numbers(packages)
+    latest = {}
+    if drop_superseded:
+        for subdir, _, info in packages:
+            package = (subdir, info["name"])
+            rank = (Version(info["version"]), info["build_number"])
+            if package not in latest or rank > latest[package]:
+                latest[package] = rank
     for entry in table["packages"]:
         key = (entry["subdir"], entry["filename"])
+        if key in recorded:
+            raise ValueError(f"duplicate manifest entry for {key}")
+        recorded.add(key)
         info = indexed.get(key)
+        if info is None:
+            # Drop superseded identities before planning or reusing archives.
+            published = latest.get((entry["subdir"], entry["name"]))
+            if (
+                published is not None
+                and (Version(entry["version"]), entry["build_number"]) < published
+            ):
+                continue
+            raise ValueError(f"published archive missing from repodata: {key}")
         if (
-            key in recorded
-            or info is None
-            or (
-                entry["name"],
-                entry["version"],
-                entry["build_string"],
-                entry["build_number"],
-                entry["depends"],
-            )
-            != (
-                info["name"],
-                info["version"],
-                info["build"],
-                info["build_number"],
-                sorted(info.get("depends", [])),
-            )
-            or (info.get("sha256") and entry["sha256"] != info["sha256"])
+            entry["name"],
+            entry["version"],
+            entry["build_string"],
+            entry["build_number"],
+            entry["depends"],
+        ) != (
+            info["name"],
+            info["version"],
+            info["build"],
+            info["build_number"],
+            sorted(info.get("depends", [])),
+        ) or (
+            info.get("sha256") and entry["sha256"] != info["sha256"]
         ):
             raise ValueError(f"manifest disagrees with repodata for {key}")
-        recorded[key] = entry
+        available.append(entry)
     for key, info in indexed.items():
         group = (key[0], info["name"], info["version"])
         # Repodata may still list superseded builds while cleanup propagates.
         if info["build_number"] == newest[group] and key not in recorded:
             raise ValueError(f"published archive missing from manifest: {key}")
+    return {**table, "packages": available}
 
 
 def decide(
@@ -856,6 +878,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("validate-manifest", help="check the table against repodata")
     p.add_argument("--channel", required=True)
     p.add_argument("--table", type=Path, required=True)
+    p.add_argument(
+        "--drop-superseded", action="store_true", help="allow missing old archives"
+    )
+    p.add_argument("--output", type=Path, help="write the validated live entries")
 
     p = sub.add_parser("table-merge", help="the manifest after a publish")
     p.add_argument("--previous", type=Path)
@@ -886,7 +912,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"manifest: {len(table['packages'])} package(s)")
         return 0
     if args.action == "validate-manifest":
-        validate_manifest(args.channel, load_json(args.table))
+        table = validate_manifest(
+            args.channel, load_json(args.table), drop_superseded=args.drop_superseded
+        )
+        if args.output:
+            with tempfile.TemporaryDirectory(dir=args.output.parent) as directory:
+                temporary = Path(directory) / args.output.name
+                temporary.write_text(json.dumps(table, indent=2, sort_keys=True) + "\n")
+                temporary.replace(args.output)
         return 0
     if args.action == "check-numbers":
         conflicts = number_conflicts(args.channel, load_json(args.manifest)["packages"])

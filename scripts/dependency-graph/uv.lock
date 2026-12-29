@@ -6,3 +6,34 @@ requires-python = ">=3.11"
 name = "devkit-dependency-graph"
 version = "0.1.0"
 source = { virtual = "." }
+dependencies = [
+    { name = "py-rattler" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "py-rattler", specifier = "==0.30.2" }]
+
+[[package]]
+name = "py-rattler"
+version = "0.30.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c1/94/7fb5ace227c1b1eb01f16c1bb15a9b47ffb5d49ede0cc0b7ca36a9552747/py_rattler-0.30.2.tar.gz", hash = "sha256:d35fa3726b0a8716dc7bb4bf8149cdf728f24abf0c5f5fd90cb9ceb31708e878", size = 2147693, upload-time = "2026-12-15T16:20:17.158Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f5/12/3cd399a65eaaeb3cf0ddf22ed26616627bfa2c75e86a62282d879f9e15d2/py_rattler-0.30.2-cp310-abi3-macosx_10_12_universal2.macosx_10_12_x86_64.macosx_11_0_arm64.whl", hash = "sha256:a6b43ffd3d1f6b4b1c4c1413c63560b6cf19d2769c17dbbdeec2ba5cc61c01a8", size = 34467513, upload-time = "2026-12-15T16:19:14.018Z" },
+    { url = "https://files.pythonhosted.org/packages/48/56/a1474436d641991d08d99380532a0ad43418a5f20e828795049861cfd6df/py_rattler-0.30.2-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:3c0988f26c4ded23e4fe3e4184d6abe7f631687576c721dc80377516cf6e4167", size = 18142068, upload-time = "2026-12-15T16:19:17.929Z" },
+    { url = "https://files.pythonhosted.org/packages/9b/7f/c18fc1babc5c58afd8547b9f3d05628d07c26323982af44ff3dfb6951fd9/py_rattler-0.30.2-cp310-abi3-manylinux2014_i686.manylinux_2_17_i686.whl", hash = "sha256:6b9fbee21f941bd1ca9eb04a1aaa99eca828c41b879a48b4ff4e0a4a429f58af", size = 19250020, upload-time = "2026-12-15T16:19:21.753Z" },
+    { url = "https://files.pythonhosted.org/packages/f1/b4/d2fccd394f7278f68deb624c5a72ce13e92b3bb4d91723215988da4f76f5/py_rattler-0.30.2-cp310-abi3-manylinux2014_ppc64.manylinux_2_17_ppc64.whl", hash = "sha256:268411133cb000cc4fffeee0a611c26a06746533bccc293b29ad7f7765ca4fe5", size = 21878647, upload-time = "2026-12-15T16:19:25.454Z" },
+    { url = "https://files.pythonhosted.org/packages/5c/b2/907f75794194fd36ebde995c92d0fe5c3a037da231610a8d30f35d4d2b75/py_rattler-0.30.2-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:6dfcae2273c57529c87c8a54c3a6cf3c4c0dcb152ce5ad1d912837acbaab40ba", size = 18942510, upload-time = "2026-12-15T16:19:29.032Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/6e/ca29ab5926fd127ce04e6b8c1cd1740c4dbfab9bb1167f1e8fc232f61764/py_rattler-0.30.2-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:9a6310f18273e77d0710940b036b119d40587e9551baf9f60c96fad5491de030", size = 17935888, upload-time = "2026-12-15T16:19:33.07Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/61/24e996f67a8847621e82cd5091ddbf0c5eb8b30d774eb8254d93d321b465/py_rattler-0.30.2-cp310-abi3-manylinux_2_28_armv7l.whl", hash = "sha256:a49fc2d87d6576d16d13939355b9b7d8a7f082898bf2df4e247991d23810b7be", size = 17874001, upload-time = "2026-12-15T16:19:36.962Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/2d/8f5bed3a59f8b063d7ae7b4a5545b7f96163a41541a9d2cf6447c84e3dca/py_rattler-0.30.2-cp310-abi3-manylinux_2_28_ppc64le.whl", hash = "sha256:aba882d0f26fdcd3af3c99fef8a211f0d53976163482774ae3b98c9b74cc8744", size = 21694488, upload-time = "2026-12-15T16:19:40.755Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/9f/c6d81bbc6137ff6bf4f8b53cc3870dfeeeab386c3f0401bbae4bc30aab31/py_rattler-0.30.2-cp310-abi3-manylinux_2_31_riscv64.whl", hash = "sha256:e6dc801be794feadd1ca84fa2a7ca8d4c770e199cea387564f3b892ca58d947f", size = 18260955, upload-time = "2026-12-15T16:19:44.852Z" },
+    { url = "https://files.pythonhosted.org/packages/95/f8/ac527d58abfc58102a9015376453e5c303fd8a329ca8c0f2e2288c822732/py_rattler-0.30.2-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:93e19d94c3a03b3807eea3448faa0fe81d99f6808324cb603ff2792d0960e742", size = 18090836, upload-time = "2026-12-15T16:19:48.386Z" },
+    { url = "https://files.pythonhosted.org/packages/99/6b/5b5cd69e1fc910e8527b17e3ed7e23674bcefdf7a792c6ac4d428b798880/py_rattler-0.30.2-cp310-abi3-musllinux_1_2_armv7l.whl", hash = "sha256:393af7d94b2dd7fec067c5ad93c87a76cfa8d1301db209dfd104f7d2256f1565", size = 18055062, upload-time = "2026-12-15T16:19:52.359Z" },
+    { url = "https://files.pythonhosted.org/packages/18/6c/868d560a7186e0f58fc61a1c401df7c9cd332374302b9422deddbdc835bc/py_rattler-0.30.2-cp310-abi3-musllinux_1_2_i686.whl", hash = "sha256:ac756dea497dfce24ad661e4ba16af6a16d04133f7f22dd6093536e697eeabce", size = 20988491, upload-time = "2026-12-15T16:19:56.025Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/4f/31fdb9be4f87e17690081b039062c5e44d69977fae1e0c665d4686d561aa/py_rattler-0.30.2-cp310-abi3-musllinux_1_2_riscv64.whl", hash = "sha256:861530c803e0d3d254f9320ed941ceb985a6f6c32ecfe51fcbeeadeab3ee334a", size = 18367041, upload-time = "2026-12-15T16:19:59.563Z" },
+    { url = "https://files.pythonhosted.org/packages/87/a5/370c6bc47552ed9b8cc15a9a9391deadc3f27b2658554a521895b5810c62/py_rattler-0.30.2-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:8e69312f93303183cab69e9fd782f90bccd5fd814cf690b0e740c4d6d7d25a89", size = 19173765, upload-time = "2026-12-15T16:20:03.576Z" },
+    { url = "https://files.pythonhosted.org/packages/02/92/72803cafa80be2df8f8c5ce91e6abaf6627883329b3f7081adb7b71edb23/py_rattler-0.30.2-cp310-abi3-win32.whl", hash = "sha256:f271ebe3c921dba726d3e605900dc626a09a17b426a33ba35be64d28986cee17", size = 17449231, upload-time = "2026-12-15T16:20:06.837Z" },
+    { url = "https://files.pythonhosted.org/packages/d2/f5/4786cea12f21691ff0918cb3474917c066460f056c301e5650d8f478acbd/py_rattler-0.30.2-cp310-abi3-win_amd64.whl", hash = "sha256:38af85392587e9d33443799badbfb81edd2f472eacb6170d7ad69709874d98f7", size = 19663062, upload-time = "2026-12-15T16:20:10.494Z" },
+    { url = "https://files.pythonhosted.org/packages/05/8d/b72ec0e56b692ef26134d0012d237fd7900f5193464cc2be0aad5c5fd450/py_rattler-0.30.2-cp310-abi3-win_arm64.whl", hash = "sha256:bf3070ae56ded22ee7e2eac8f3369aaab25d082720d729928de030c8362c775e", size = 18291635, upload-time = "2026-12-15T16:20:14.115Z" },
+]
