@@ -20,14 +20,7 @@ build:
       SYSROOT_TRIPLET: ${{ sysroot_triplet }}
 requirements:
   build:
-    - if: sysroot_triplet == 'x86_64-conda-linux-gnu'
-      then:
-        - clang-23 23.1.*
-        - llvm-tools 23.1.*
-        - lld 23.1.*
-        - libgcc-devel_linux-64 16.2.*
-      else:
-        - clang 23.1.*
+    - clang 23.1.*
     - cmake 3.31.*
     - ninja 1.13.*
     - sysroot_linux-64 ==2.28
@@ -38,7 +31,7 @@ requirements:
     - __glibc >=2.28
 tests:
   - script:
-      - devkit-check-package "${PREFIX}" --package c-ares ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+      - devkit-check-package "${PREFIX}" --package c-ares
     requirements:
       run:
         - devkit-check-package 1.0.*

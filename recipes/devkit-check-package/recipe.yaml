@@ -20,18 +20,15 @@ build:
     - cp "${SRC_DIR}/check-package.pl" "${PREFIX}/bin/devkit-check-package"
     - chmod +x "${PREFIX}/bin/devkit-check-package"
 
-# The audit runs in the test environment of most recipes, among them the
-# closure's, which is tested before Python exists in the channel. Perl is in
-# the seed for OpenSSL and the dynamic section is parsed here, so neither a
-# Python nor a binutils dependency reaches every recipe's tests.
+# The audit uses the closure's Perl and reads the ELF dynamic section itself.
+# This keeps Python and binutils out of the common package test dependencies.
 requirements:
   run:
     - perl
 
 tests:
   - script:
-      # Only this package's files: the test environment also holds the seed
-      # Perl and its dependencies, which are not devkit packages.
+      # Audit the files owned by this package.
       - devkit-check-package "${PREFIX}" --package devkit-check-package
 
 about:

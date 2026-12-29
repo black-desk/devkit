@@ -3,9 +3,7 @@ set -euxo pipefail
 
 : "${SYSROOT_TRIPLET:?rattler-build must provide sysroot_triplet}"
 
-# Channel compiler configuration always uses this canonical layout. During
-# seed builds, retain the seed triplet as a relative compatibility alias.
-SYSROOT="${PREFIX}/x86_64-pc-linux-gnu/sysroot"
+SYSROOT="${PREFIX}/${SYSROOT_TRIPLET}/sysroot"
 mkdir -p "${SYSROOT}"
 
 extract_rpm() {
@@ -102,10 +100,3 @@ ln -s usr/lib64 lib64
 # needing NIS should depend on a separately packaged channel libnsl instead.
 # https://github.com/conda-forge/rasterio-feedstock/issues/220
 rm -f usr/include/rpcsvc/yp*
-
-# The conda-forge seed compiler uses x86_64-conda-linux-gnu. Let it access
-# the canonical sysroot through a relative alias without duplicating files.
-# Later stages use the canonical triplet and need no compatibility alias.
-if [[ "${SYSROOT_TRIPLET}" != x86_64-pc-linux-gnu ]]; then
-  ln -s x86_64-pc-linux-gnu "${PREFIX}/${SYSROOT_TRIPLET}"
-fi

@@ -32,7 +32,7 @@ requirements:
     - llvm-libgcc 23.1.*
 tests:
   - script:
-      - devkit-check-package "${PREFIX}" --package just ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+      - devkit-check-package "${PREFIX}" --package just
     requirements:
       run:
         - devkit-check-package 1.0.*

@@ -94,14 +94,3 @@ EOF
   -o "${SRC_DIR}/devkit-consumer"
 
 env -u LD_LIBRARY_PATH -u LD_PRELOAD "${SRC_DIR}/devkit-consumer"
-
-# The seed stage supplied public runtime SONAME aliases for its tools; the
-# closure installs exclusively in the private libdir.
-if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
-  for library in "${PREFIX}/lib/devkit/lib/"libpcre2-8.so.* "${PREFIX}/lib/devkit/lib/"libpcre2-16.so.* "${PREFIX}/lib/devkit/lib/"libpcre2-32.so.* "${PREFIX}/lib/devkit/lib/"libpcre2-posix.so.*; do
-    [[ -f "${library}" ]] || continue
-    soname="$(readelf -d "${library}" | sed -n 's/.*(SONAME).*\[\(.*\)\].*/\1/p')"
-    [[ -n "${soname}" && "${soname}" != */* ]] || continue
-    ln -sfn "devkit/lib/${soname}" "${PREFIX}/lib/${soname}"
-  done
-fi

@@ -36,14 +36,7 @@ outputs:
         binary_relocation: false
     requirements:
       build:
-        - if: sysroot_triplet == 'x86_64-conda-linux-gnu'
-          then:
-            - clang-23 23.1.*
-            - llvm-tools 23.1.*
-            - lld 23.1.*
-            - libgcc-devel_linux-64 16.2.*
-          else:
-            - clang 23.1.*
+        - clang 23.1.*
         - make 4.4.*
         - pkgconf 3.0.*
         - gnuconfig 2025.07.*
@@ -74,7 +67,7 @@ outputs:
         - libpsl 0.23.*
     tests:
       - script:
-          - devkit-check-package "${PREFIX}" --package curl ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+          - devkit-check-package "${PREFIX}" --package curl
         requirements:
           run:
             - devkit-check-package 1.0.*
@@ -160,7 +153,7 @@ outputs:
             test "$("${curl_config}" --ca)" =
             "${PREFIX}/lib/devkit/etc/ssl/certs/ca-certificates.crt"
           - >-
-            test "$("${curl_config}" --cc)" = "${PREFIX}/bin/${{ 'clang-23' if sysroot_triplet == 'x86_64-conda-linux-gnu' else 'clang' }}"
+            test "$("${curl_config}" --cc)" = "${PREFIX}/bin/clang"
           - >-
             test "$("${curl_config}" --ssl-backends)" = "OpenSSL"
           - >-

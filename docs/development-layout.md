@@ -111,13 +111,11 @@ The three post-processing and audit scripts are packages, so that a recipe uses
 one by depending on it and the dependency is recorded in the package:
 
 - `devkit-finalize-elf` sets the RUNPATH of newly installed ELF files. It is a C
-  program built with the seed compiler and declares `patchelf`; the closure's
+  program built with the channel compiler and declares `patchelf`; the closure's
   recipes run it before Python exists in the channel. Before it was a package,
   every one of its users took `patchelf` and, when it was still Python, the
-  interpreter from the CI environment without declaring either. `patchelf` is a
-  closure recipe now, built before the finalizer: the closure iteration resolve
-  a recipe's dependencies from the closure alone, so a seed package cannot be a
-  dependency of a closure recipe. It gives its own installed binary the
+  interpreter from the CI environment without declaring either. The closure
+  builds `patchelf` before the finalizer. It gives its own installed binary the
   relocatable RUNPATH with the build-tree copy of itself, because the finalizer
   does not exist yet when it is built; three of its upstream tests assume GNU ld
   or GNU objcopy and fail with lld and llvm-objcopy, which the recipe records
@@ -163,19 +161,11 @@ file.
 
 ## Bootstrap compatibility
 
-Seed GNU libgcc remains in public `lib`, while channel LLVM-libgcc installs in
-private `lib/devkit/lib`. These packages no longer collide, so the closure
-libgcc metadata-only replacement and seed-version variant generator are removed.
-Seed tools can use GNU's runtime; rebuilt tools select the private runtime.
-Identical SONAMEs still allow a process to reuse an already loaded runtime, so
-this is directory separation, not guaranteed per-process runtime isolation.
-
-Dirty library packages additionally provide public SONAME aliases needed by seed
-tools' existing public RPATH entries. Do not expose unversioned linker `.so`
-names or private metadata there. Include libc++/ABI aliases because seed tools
-may load C++ dependencies through a public runtime alias. Never alias LLVM's
-`libgcc_s.so.1` over GNU libgcc. The closure installs only the private
-compatibility aliases and contain no GNU libgcc/libstdcxx package.
+The closure starts from the published channel. LLVM-libgcc and libc++ install
+their compatibility aliases under `lib/devkit/lib`. A process can reuse an
+already loaded runtime with the same SONAME, even if the GNU and LLVM files live
+in different directories. The audit retains support for public SONAME aliases
+when it checks archived seed-era packages with the explicit compatibility flag.
 
 Imported sysroot/data and language toolchain trees keep their upstream layouts
 without exposing ordinary channel C/C++ development interfaces.

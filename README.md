@@ -314,14 +314,14 @@ stages as CI.
 
 ## Package splits and compatibility names
 
-Content-bearing packages own complete upstream installations. Where a seed or
-consumer requires a split name, provide a file-free compatibility output with an
-exact dependency on the content-bearing sibling. Do not reproduce upstream file
-splits solely to match package names or introduce file collisions.
+Content-bearing packages own complete upstream installations. Where a consumer
+requires a split name, provide a file-free compatibility output with an exact
+dependency on the content-bearing sibling. Do not reproduce upstream file splits
+solely to match package names or introduce file collisions.
 
 Content-bearing build strings use `h<variant-hash>_<build-number>`;
-metadata-only interfaces use the `meta_` prefix. Dirty-stage runtime aliases
-follow the
+metadata-only interfaces use the `meta_` prefix. Compiler runtime aliases follow
+the
 [bootstrap compatibility policy](docs/development-layout.md#bootstrap-compatibility).
 
 ## Compiler interfaces

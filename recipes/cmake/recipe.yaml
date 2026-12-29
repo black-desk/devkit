@@ -30,14 +30,7 @@ build:
     binary_relocation: false
 requirements:
   build:
-    - if: sysroot_triplet == 'x86_64-conda-linux-gnu'
-      then:
-        - clang-23 23.1.*
-        - llvm-tools 23.1.*
-        - lld 23.1.*
-        - libgcc-devel_linux-64 16.2.*
-      else:
-        - clang 23.1.*
+    - clang 23.1.*
     - cmake 3.31.*
     - ninja 1.13.*
     - openssl 3.5.*
@@ -65,7 +58,7 @@ requirements:
     - liblzma 5.8.*
 tests:
   - script:
-      - devkit-check-package "${PREFIX}" --package cmake ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+      - devkit-check-package "${PREFIX}" --package cmake
     requirements:
       run:
         - devkit-check-package 1.0.*

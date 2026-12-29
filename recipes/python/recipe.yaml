@@ -39,7 +39,7 @@ requirements:
 tests:
   # Imported upstream binaries retain their own runtime search-path policy.
   - script:
-      - devkit-check-package "${PREFIX}" --package python --skip-runpath-check ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+      - devkit-check-package "${PREFIX}" --package python --skip-runpath-check
     requirements:
       run:
         - devkit-check-package 1.0.*

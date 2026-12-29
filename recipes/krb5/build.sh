@@ -5,14 +5,7 @@ set -euxo pipefail
 export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}/sysroot"
 export CC="${BUILD_PREFIX}/bin/clang"
 export CXX="${BUILD_PREFIX}/bin/clang++"
-if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
-  # Prepare the fresh seed build environment with unversioned driver names.
-  ln -sfn clang-23 "${BUILD_PREFIX}/bin/clang"
-  ln -sfn clang++-23 "${BUILD_PREFIX}/bin/clang++"
-  DEVKIT_FLAGS="--start-no-unused-arguments --no-default-config --sysroot=${SYSROOT} --gcc-install-dir=${BUILD_PREFIX}/lib/gcc/x86_64-conda-linux-gnu/16.2.0 --rtlib=compiler-rt --unwindlib=none --end-no-unused-arguments"
-else
-  DEVKIT_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
-fi
+DEVKIT_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
 export AR="${BUILD_PREFIX}/bin/llvm-ar"
 export RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib"
 export NM="${BUILD_PREFIX}/bin/llvm-nm"
@@ -23,14 +16,10 @@ export READELF="${BUILD_PREFIX}/bin/llvm-readelf"
 export LD="${BUILD_PREFIX}/bin/ld.lld"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export CFLAGS="${DEVKIT_FLAGS} -O2 -fPIC"
-if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
-  export CXXFLAGS="${CFLAGS} --start-no-unused-arguments -stdlib=libc++ -nostdinc++ -isystem ${PREFIX}/lib/devkit/include/libcxx-23.1.3/c++/v1 --end-no-unused-arguments"
-else
-  # clang.cfg already selects libc++ headers. Adding a second copy from the
-  # native host prefix breaks C wrapper include_next. Both prefixes select
-  # the same libc++ package from the completed input generation.
-  export CXXFLAGS="${CFLAGS}"
-fi
+# clang.cfg already selects libc++ headers. Adding a second copy from the
+# native host prefix breaks C wrapper include_next. Both prefixes select
+# the same libc++ package from the completed input generation.
+export CXXFLAGS="${CFLAGS}"
 export CPPFLAGS="${DEVKIT_FLAGS}"
 export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${BUILD_PREFIX}/bin/ld.lld -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 test -d "${SYSROOT}"
@@ -60,14 +49,3 @@ cd ..
 # Post-link exception: MIT Makefiles use the same LDFLAGS for in-tree tools and installed ELF files at multiple directory depths.
 # TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
-
-# The seed stage supplied public runtime SONAME aliases for its tools; the
-# closure installs exclusively in the private libdir.
-if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
-  for library in "${PREFIX}/lib/devkit/lib/"libcom_err.so.* "${PREFIX}/lib/devkit/lib/"libgssapi_krb5.so.* "${PREFIX}/lib/devkit/lib/"libgssrpc.so.* "${PREFIX}/lib/devkit/lib/"libk5crypto.so.* "${PREFIX}/lib/devkit/lib/"libkadm5clnt.so.* "${PREFIX}/lib/devkit/lib/"libkadm5clnt_mit.so.* "${PREFIX}/lib/devkit/lib/"libkadm5srv.so.* "${PREFIX}/lib/devkit/lib/"libkadm5srv_mit.so.* "${PREFIX}/lib/devkit/lib/"libkdb5.so.* "${PREFIX}/lib/devkit/lib/"libkrad.so.* "${PREFIX}/lib/devkit/lib/"libkrb5.so.* "${PREFIX}/lib/devkit/lib/"libkrb5support.so.* "${PREFIX}/lib/devkit/lib/"libverto.so.*; do
-    [[ -f "${library}" ]] || continue
-    soname="$(readelf -d "${library}" | sed -n 's/.*(SONAME).*\[\(.*\)\].*/\1/p')"
-    [[ -n "${soname}" && "${soname}" != */* ]] || continue
-    ln -sfn "devkit/lib/${soname}" "${PREFIX}/lib/${soname}"
-  done
-fi

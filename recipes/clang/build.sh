@@ -5,20 +5,8 @@ set -euxo pipefail
 SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
 CC="${BUILD_PREFIX}/bin/clang"
 CXX="${BUILD_PREFIX}/bin/clang++"
-if [[ "${SYSROOT_TRIPLET}" == x86_64-conda-linux-gnu ]]; then
-  # Prepare the fresh seed build environment with unversioned driver names.
-  ln -sfn clang-23 "${BUILD_PREFIX}/bin/clang"
-  ln -sfn clang++-23 "${BUILD_PREFIX}/bin/clang++"
-  GCC_INSTALL="${BUILD_PREFIX}/lib/gcc/x86_64-conda-linux-gnu/16.2.0"
-  COMMON_FLAGS="--no-default-config --sysroot=${SYSROOT} --gcc-install-dir=${GCC_INSTALL} -O2 -fPIC --rtlib=compiler-rt"
-else
-  COMMON_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -O2 -fPIC --rtlib=compiler-rt"
-fi
+COMMON_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -O2 -fPIC --rtlib=compiler-rt"
 COMMON_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-arguments"
-CXX_FLAGS="${COMMON_FLAGS}"
-if [[ "${SYSROOT_TRIPLET}" == x86_64-conda-linux-gnu ]]; then
-  CXX_FLAGS="${CXX_FLAGS} --start-no-unused-arguments -stdlib=libc++ -nostdinc++ -isystem ${PREFIX}/lib/devkit/include/libcxx-23.1.3/c++/v1 --end-no-unused-arguments"
-fi
 LINK_FLAGS="--ld-path=${BUILD_PREFIX}/bin/ld.lld --unwindlib=none -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${SYSROOT}/lib64 -lgcc_s"
 
 cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
@@ -39,7 +27,7 @@ cmake -S "${SRC_DIR}/llvm" -B build -G Ninja \
   -DCMAKE_AR="${BUILD_PREFIX}/bin/llvm-ar" \
   -DCMAKE_RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib" \
   -DCMAKE_C_FLAGS="${COMMON_FLAGS}" \
-  -DCMAKE_CXX_FLAGS="${CXX_FLAGS}" \
+  -DCMAKE_CXX_FLAGS="${COMMON_FLAGS}" \
   -DCMAKE_ASM_FLAGS="${COMMON_FLAGS}" \
   -DCMAKE_EXE_LINKER_FLAGS="${LINK_FLAGS}" \
   -DCMAKE_SHARED_LINKER_FLAGS="${LINK_FLAGS}" \

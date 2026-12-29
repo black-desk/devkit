@@ -22,20 +22,11 @@ build:
       DEVKIT_RUN_TESTS: ${{ env.get("DEVKIT_RUN_TESTS", default="1") }}
       SYSROOT_TRIPLET: ${{ sysroot_triplet }}
 
-# A closure member because devkit-finalize-elf runs it, and the result and
-# selfhost stages resolve a recipe's dependencies from the closure alone; a
-# seed package cannot be a dependency of a closure recipe. It is built before
-# the finalizer and records its own RUNPATH at link time.
+# The closure builds patchelf before devkit-finalize-elf, which uses it to set
+# RUNPATH. Patchelf sets its own RUNPATH with the newly built binary.
 requirements:
   build:
-    - if: sysroot_triplet == 'x86_64-conda-linux-gnu'
-      then:
-        - clang-23 23.1.*
-        - llvm-tools 23.1.*
-        - lld 23.1.*
-        - libgcc-devel_linux-64 16.2.*
-      else:
-        - clang 23.1.*
+    - clang 23.1.*
     - make 4.4.*
     - gnuconfig 2025.07.*
     - sysroot_linux-64 ==2.28

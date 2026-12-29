@@ -27,14 +27,7 @@ build:
     binary_relocation: false
 requirements:
   build:
-    - if: sysroot_triplet == 'x86_64-conda-linux-gnu'
-      then:
-        - clang-23 23.1.*
-        - llvm-tools 23.1.*
-        - lld 23.1.*
-        - libgcc-devel_linux-64 16.2.*
-      else:
-        - clang 23.1.*
+    - clang 23.1.*
     - make 4.4.*
     - perl 5.44.*
     - sysroot_linux-64 ==2.28
@@ -47,7 +40,7 @@ requirements:
 
 tests:
   - script:
-      - devkit-check-package "${PREFIX}" --package openssl ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+      - devkit-check-package "${PREFIX}" --package openssl
     requirements:
       run:
         - devkit-check-package 1.0.*
