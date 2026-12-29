@@ -22,22 +22,18 @@ rejected them as duplicate tags in the initial link; an independent LLD probe
 accepted the same script and exported the expected versioned symbol. This is why
 the runtime build explicitly selects LLD rather than the host linker.
 
-## GNU seed coexistence
+## Build inputs
 
-Private installation keeps LLVM-libgcc from colliding with the seed's public GNU
-libgcc. Seed tools retain GNU's runtime; rebuilt tools select LLVM's through
-RUNPATH. Do not restore the former dirty metadata-only libgcc substitution or
-place a public LLVM libgcc alias over the seed library. Equal SONAMEs can still
-make a process reuse whichever implementation was loaded first, so directory
-separation does not prove mixed-process ABI compatibility.
+The closure starts from the published channel. Its Clang builds `llvm-libgcc`
+with the channel compiler configuration, and channel consumers resolve the
+installed runtime through RUNPATH. A process that loads both GNU and LLVM
+libraries with the same SONAME can reuse whichever implementation loaded first.
 
 ## Unresolved GNU ABI coverage
 
 The earlier seed-libstdc++ link experiment found six required `GCC_4.3.0`
 versions exported only as unversioned symbols by LLVM-libgcc: `__trunctfxf2`,
-`__getf2`, `__eqtf2`, `__extendxftf2`, `__unordtf2` and `__letf2`. The installed
-runtime probe is retained in
-[`check-seed-llvm-runtime.sh`](../../scripts/check-seed-llvm-runtime.sh).
+`__getf2`, `__eqtf2`, `__extendxftf2`, `__unordtf2` and `__letf2`.
 
 A diagnostic linked against GNU libgcc separately, then ran with the LLVM
 implementation through embedded RUNPATH. It passed throw/catch and destructor

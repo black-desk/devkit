@@ -137,7 +137,7 @@ does not establish a verified self-hosting fixed point.
 
 Linux uses Clang, LLVM binary tools, LLD, and the Rocky sysroot:
 
-- Clang and the LLVM runtimes are bootstrapped from the fixed seed.
+- The closure rebuilds Clang and the LLVM runtimes from the published channel.
 - The normal compiler interface integrates with the host distribution by default
   and does not embed a sysroot.
 - Channel builds explicitly request the local sysroot, assembler, and linker.
