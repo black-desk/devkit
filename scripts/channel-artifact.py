@@ -65,9 +65,12 @@ def head():
     ).strip()
 
 
-def validate_plan(path):
+def validate_plan(path, *, expected_head=None):
     plan = json.loads(path.read_text())
-    if plan.get("head_sha") != head() or plan.get("valid") is not True:
+    if (
+        plan.get("head_sha") != (expected_head or head())
+        or plan.get("valid") is not True
+    ):
         raise ValueError("plan belongs to another commit or has invalid revisions")
     selected = plan["selected"]
     if any(item.get("error") is not None for item in selected):
@@ -184,11 +187,11 @@ def check_integrity(channel, stage, report):
     return state
 
 
-def verify(channel, stage, plan):
-    report = validate_plan(plan)
+def verify(channel, stage, plan, *, expected_head=None):
+    report = validate_plan(plan, expected_head=expected_head)
     state = check_integrity(channel, stage, report)
     if stage in ("closure", "ordinary") and (
-        state["head_sha"] != head() or state["plan_sha256"] != digest(plan)
+        state["head_sha"] != report["head_sha"] or state["plan_sha256"] != digest(plan)
     ):
         raise ValueError("channel commit/plan provenance mismatch")
     return state
@@ -215,9 +218,9 @@ def seal(channel, stage, plan, inputs):
     (channel / "stage-state.json").write_text(json.dumps(state, indent=2) + "\n")
 
 
-def merge(output, plan, inputs):
+def merge(output, plan, inputs, *, expected_head=None):
     # Verify all inputs before deleting the destination. Never copy stale indexes.
-    report = validate_plan(plan)
+    report = validate_plan(plan, expected_head=expected_head)
     expected = set()
     if report["bootstrap_required"]:
         expected.add("closure")
@@ -228,7 +231,7 @@ def merge(output, plan, inputs):
     archives = {}
     states = {}
     for stage, channel in inputs:
-        states[stage] = verify(channel, stage, plan)
+        states[stage] = verify(channel, stage, plan, expected_head=expected_head)
         if channel.resolve() == output.resolve():
             raise ValueError("merge output must differ from its input channels")
         for key in (channel / "stage-packages.txt").read_text().splitlines():
@@ -260,6 +263,7 @@ def main():
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--channel", type=Path)
     parser.add_argument("--stage", choices=STAGES)
+    parser.add_argument("--tested-head", help="the verified PR checkout SHA for merge")
     parser.add_argument(
         "--input",
         nargs=2,
@@ -268,6 +272,8 @@ def main():
         metavar=("STAGE", "CHANNEL"),
     )
     args = parser.parse_args()
+    if args.tested_head and args.action != "merge":
+        parser.error("--tested-head is only for merge")
     inputs = [(stage, Path(path)) for stage, path in args.input]
     if args.action == "validate-plan":
         validate_plan(args.plan)
@@ -279,7 +285,7 @@ def main():
         elif args.action == "verify":
             verify(args.channel, args.stage, args.plan)
         else:
-            merge(args.channel, args.plan, inputs)
+            merge(args.channel, args.plan, inputs, expected_head=args.tested_head)
 
 
 if __name__ == "__main__":

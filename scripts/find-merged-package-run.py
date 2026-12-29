@@ -48,7 +48,7 @@ def select(pulls, head_tree, tree_of, runs_of, artifacts_of, required, notes):
             notes.append(f"pull request {pull['number']} is not merged to main")
             continue
         head = pull["head"]["sha"]
-        if tree_of(head) != head_tree:
+        if head_tree is not None and tree_of(head) != head_tree:
             notes.append(
                 f"pull request {pull['number']} head {head[:12]} has another tree"
             )
@@ -73,22 +73,28 @@ def select(pulls, head_tree, tree_of, runs_of, artifacts_of, required, notes):
     return None, None
 
 
-def lookup(plan_path, notes):
-    plan = json.loads(plan_path.read_text())
-    required = set()
-    if plan["bootstrap_required"]:
-        required.add("closure-channel")
-    if plan["ordinary_recipes"]:
-        required.add("ordinary-channel")
+def lookup(plan_path, notes, *, promotion=False):
+    if promotion:
+        required = {"build-plan", "verification-inputs"}
+    else:
+        plan = json.loads(plan_path.read_text())
+        required = set()
+        if plan["bootstrap_required"]:
+            required.add("closure-channel")
+        if plan["ordinary_recipes"]:
+            required.add("ordinary-channel")
     result = {"run_id": "", "pull_request": "", "pull_request_head": ""}
     if not required:
         notes.append("the plan needs no channel artifact")
         return result
     repo = os.environ["GITHUB_REPOSITORY"]
     pushed = os.environ["GITHUB_SHA"]
-    head_tree = subprocess.check_output(
-        ["git", "rev-parse", "HEAD^{tree}"], text=True
-    ).strip()
+    # Promotion verifies the tree of the actual PR checkout from its plan.
+    head_tree = None
+    if not promotion:
+        head_tree = subprocess.check_output(
+            ["git", "rev-parse", "HEAD^{tree}"], text=True
+        ).strip()
 
     def tree_of(sha):
         return gh_json(f"repos/{repo}/git/commits/{sha}")["tree"]["sha"]
@@ -128,19 +134,22 @@ def lookup(plan_path, notes):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--plan", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--plan", type=Path)
+    mode.add_argument("--promotion", action="store_true")
     args = parser.parse_args()
     notes = []
     try:
-        result = lookup(args.plan, notes)
+        result = lookup(args.plan, notes, promotion=args.promotion)
     except (KeyError, OSError, subprocess.CalledProcessError, ValueError) as error:
         # Plan can proceed with the published channel and other caches.
         notes.append(f"lookup failed: {error!r}")
         result = {"run_id": "", "pull_request": "", "pull_request_head": ""}
     if result["run_id"]:
+        purpose = "checking publication artifacts" if args.promotion else "using cache"
         notes.insert(
             0,
-            f"using cache from run {result['run_id']} of pull request "
+            f"{purpose} from run {result['run_id']} of pull request "
             f"{result['pull_request']} (head {result['pull_request_head'][:12]})",
         )
     for name, value in result.items():
