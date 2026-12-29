@@ -5,3 +5,5 @@
 - Fetch pinned sources from upstream. Vendor upstream source files only when
   necessary.
 - Use `install` with an explicit mode when installing files directly.
+- Set `build.dynamic_linking.binary_relocation: false` for every package output,
+  including noarch outputs. This preserves the package's ELF RUNPATH.

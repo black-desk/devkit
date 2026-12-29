@@ -26,6 +26,8 @@ source:
 # target sysroot package.
 
 build:
+  dynamic_linking:
+    binary_relocation: false
   number: 18
   string: h${{ hash }}_${{ build_number }}
   script:

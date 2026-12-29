@@ -239,6 +239,8 @@ outputs:
       number: 25
       string: meta_h${{ hash }}_${{ build_number }}
       noarch: generic
+      dynamic_linking:
+        binary_relocation: false
       script: "true"
     requirements:
       run:

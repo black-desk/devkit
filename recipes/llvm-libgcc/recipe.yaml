@@ -21,7 +21,6 @@ outputs:
       number: 25
       string: h${{ hash }}_${{ build_number }}
       dynamic_linking:
-        # CMake installs $ORIGIN RUNPATH; automatic relinking converts it to RPATH.
         binary_relocation: false
       script:
         file: build.sh
