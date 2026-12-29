@@ -1,0 +1,2 @@
+recipes/llvm-libgcc/patches/0001-Use-libgcc_s.so.1-as-the-unwinder-SONAME.patch
+recipes/llvm-libgcc/patches/0002-Resolve-builtins-install-paths-relatively.patch

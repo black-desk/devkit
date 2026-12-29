@@ -7,6 +7,9 @@
 - Use numbered `.patch` files in recipe application order, such as
   `0001-fix-install-path.patch`. Use `git format-patch` format with the author,
   date, subject and a commit message explaining the change.
+- During recipe review, record patches worth submitting upstream in
+  [upstream-patches.txt](upstream-patches.txt), one repository-relative path per
+  line.
 - Use `install` with an explicit mode when installing files directly.
 - Set `build.dynamic_linking.binary_relocation: false` for every package output,
   including noarch outputs. This preserves the package's ELF RUNPATH.
