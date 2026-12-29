@@ -1,1 +1,1 @@
-["binutils", "gcc", "gcc-toolchain", "gxx", "libstdcxx"]
+["binutils", "gcc", "gcc-toolchain", "gxx", "libstdcxx", "tzdata"]

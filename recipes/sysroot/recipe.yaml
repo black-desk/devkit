@@ -25,10 +25,6 @@ source:
 # this bootstrap. They are intentionally tooling dependencies, not part of the
 # target sysroot package.
 
-requirements:
-  run:
-    - tzdata
-
 build:
   number: 18
   string: h${{ hash }}_${{ build_number }}
