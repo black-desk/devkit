@@ -6,14 +6,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
-# clang.cfg already selects libc++ headers. Adding a second copy from the
-# native host prefix breaks C wrapper include_next. Both prefixes select
-# the same libc++ package from the completed input generation.
-export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
 # Make expands $$ once; shell quotes preserve the literal loader token.
-export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 NATIVE_LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN:\$\$ORIGIN/../lib/devkit/lib'"
 # The static and shared libraries embed PKGBUILD. Use the source archive date.
 args=(CC="${CC}" CXX="${CXX}" AR="${AR}"

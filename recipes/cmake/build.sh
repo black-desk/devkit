@@ -15,13 +15,6 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
-# clang.cfg already selects libc++ headers. Adding a second copy from the
-# native host prefix breaks C wrapper include_next. Both prefixes select
-# the same libc++ package from the completed input generation.
-export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
-export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 # ncurses form.h includes <ncurses/curses.h>, while CMake also includes
 # <form.h>; retain both the isolated root and its ncurses subdirectory.
 export CFLAGS="${CFLAGS} -isystem ${PREFIX}/lib/devkit/include/ncurses-6.6"

@@ -9,7 +9,8 @@
 # can override the helper's cache defaults.
 devkit_cmake_configure() {
   # Match the compiler target to the sysroot selected by clang-env.sh.
-  CMAKE_GENERATOR=Ninja CMAKE_BUILD_TYPE=Release CMAKE_INSTALL_PREFIX="${PREFIX}" \
+  ASM="${ASM:-${CC}}" \
+    CMAKE_GENERATOR=Ninja CMAKE_BUILD_TYPE=Release CMAKE_INSTALL_PREFIX="${PREFIX}" \
     command cmake \
       -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
       -DCMAKE_FIND_ROOT_PATH="${SYSROOT};${PREFIX}" \

@@ -12,7 +12,7 @@ COMMON_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-argume
 LINK_FLAGS="${DEVKIT_LINK_FLAGS} --unwindlib=none -L${PREFIX}/lib/devkit/lib"
 
 CFLAGS="${COMMON_FLAGS}" CXXFLAGS="${COMMON_FLAGS} -nostdinc++ -nostdlib++" \
-LDFLAGS="${LINK_FLAGS}" \
+CPPFLAGS="" ASMFLAGS="" LDFLAGS="${LINK_FLAGS}" \
 devkit_cmake_configure_package -S "${SRC_DIR}/runtimes" -B build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN' \
   -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" \

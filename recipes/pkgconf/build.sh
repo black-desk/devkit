@@ -17,13 +17,7 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
-# clang.cfg already selects libc++ headers. Adding a second copy from the
-# native host prefix breaks C wrapper include_next. Both prefixes select
-# the same libc++ package from the completed input generation.
-export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
-export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,--enable-new-dtags,-rpath,\$ORIGIN/../lib/devkit/lib"
+export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,\$ORIGIN/../lib/devkit/lib"
 
 # Default metadata lookup is host-only; recipes opt in with PKG_CONFIG_LIBDIR.
 # Upstream defaults to {prefix}/{libdir}/pkgconfig:{prefix}/{datadir}/pkgconfig;

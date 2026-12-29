@@ -27,6 +27,7 @@ tests:
   - script:
       - |
         source "${PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
+        CC=/tools/clang
         export AR=/tools/llvm-ar RANLIB=/tools/llvm-ranlib NM=/tools/llvm-nm
         SYSROOT_TRIPLET=x86_64-example-linux-gnu
         SYSROOT="/tools/${SYSROOT_TRIPLET}/sysroot"
@@ -34,12 +35,13 @@ tests:
         cat >mock-bin/cmake <<'CMAKE'
         #!/usr/bin/env bash
         set -eu
-        printf '%s\n' "${CMAKE_GENERATOR}" "${CMAKE_BUILD_TYPE}" "${CMAKE_INSTALL_PREFIX}" "$@"
+        printf '%s\n' "${ASM}" "${CMAKE_GENERATOR}" "${CMAKE_BUILD_TYPE}" "${CMAKE_INSTALL_PREFIX}" "$@"
         CMAKE
         chmod +x mock-bin/cmake
         export PATH="${PWD}/mock-bin:${PATH}"
         devkit_cmake_configure_package -S . -B build '-DCMAKE_INSTALL_RPATH=$ORIGIN' >actual
         cat >expected <<EXPECTED
+        /tools/clang
         Ninja
         Release
         ${PREFIX}

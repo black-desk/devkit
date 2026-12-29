@@ -5,16 +5,14 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-COMMON_FLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
-# LLVM adds -stdlib=libc++ too; with the config's -nostdinc++, its compile-only
-# warning would otherwise make CMake's -Werror capability checks fail.
-CXX_FLAGS="${COMMON_FLAGS} -Wno-unused-command-line-argument"
-LINK_FLAGS="${DEVKIT_LINK_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 
 # Use Clang's supported standalone build against the installed channel LLVM.
 # This is also how conda-forge attaches clang-tools-extra to standalone Clang.
 mv "${SRC_DIR}/clang-tools-extra" "${SRC_DIR}/clang/tools/extra"
-CFLAGS="${COMMON_FLAGS}" CXXFLAGS="${CXX_FLAGS}" ASM="${CC}" LDFLAGS="${LINK_FLAGS}" \
+# LLVM adds -stdlib=libc++ too; with the config's -nostdinc++, its compile-only
+# warning would otherwise make CMake's -Werror capability checks fail.
+CXXFLAGS="${CXXFLAGS} -Wno-unused-command-line-argument" \
+LDFLAGS="${DEVKIT_LINK_FLAGS} ${DEVKIT_HOST_LINK_FLAGS}" \
 devkit_cmake_configure -S "${SRC_DIR}/clang" -B build \
 	-DCMAKE_INSTALL_DATADIR=lib/devkit/share \
 	-DCMAKE_INSTALL_LIBDIR=lib/devkit/lib \
