@@ -2,6 +2,7 @@
 set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 # The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
@@ -30,18 +31,8 @@ cmake -S test-googletest -B gtest-build -G Ninja \
   -DCMAKE_AR="${AR}" -DCMAKE_RANLIB="${RANLIB}" \
   -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS}" -DBUILD_SHARED_LIBS=OFF
 cmake --build gtest-build --target install --parallel "${CPU_COUNT}"
-cmake -S . -B build -G Ninja \
-  -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
-  -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-  -DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share \
-  -DCMAKE_INSTALL_LIBEXECDIR=lib/devkit/libexec \
-  -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
-  -DCMAKE_INSTALL_LIBDIR=lib/devkit/lib -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/cppdap-${LIBRARY_VERSION}" \
-  -DCMAKE_C_COMPILER="${CC}" -DCMAKE_CXX_COMPILER="${CXX}" \
-  -DCMAKE_C_FLAGS="${CFLAGS}" -DCMAKE_CXX_FLAGS="${CXXFLAGS}" \
-  -DCMAKE_AR="${AR}" -DCMAKE_RANLIB="${RANLIB}" \
-  -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS}" -DCMAKE_SHARED_LINKER_FLAGS="${LDFLAGS}" \
+devkit_cmake_configure_package -S . -B build \
+  -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/cppdap-${LIBRARY_VERSION}" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DBUILD_SHARED_LIBS=ON -DCPPDAP_USE_EXTERNAL_JSONCPP_PACKAGE=ON \
   -Djsoncpp_DIR="${PREFIX}/lib/devkit/lib/cmake/jsoncpp" \
@@ -52,15 +43,8 @@ if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
   ctest --test-dir build --output-on-failure
 fi
 cmake --install build
-cmake -S . -B static-build -G Ninja \
-  -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-  -DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share \
-  -DCMAKE_INSTALL_LIBEXECDIR=lib/devkit/libexec \
-  -DCMAKE_INSTALL_LIBDIR=lib/devkit/lib -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/cppdap-${LIBRARY_VERSION}" \
-  -DCMAKE_C_COMPILER="${CC}" -DCMAKE_CXX_COMPILER="${CXX}" \
-  -DCMAKE_C_FLAGS="${CFLAGS}" -DCMAKE_CXX_FLAGS="${CXXFLAGS}" \
-  -DCMAKE_AR="${AR}" -DCMAKE_RANLIB="${RANLIB}" \
+devkit_cmake_configure_package -S . -B static-build \
+  -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/cppdap-${LIBRARY_VERSION}" \
   -DBUILD_SHARED_LIBS=OFF -DCPPDAP_USE_EXTERNAL_JSONCPP_PACKAGE=ON \
   -Djsoncpp_DIR="${PREFIX}/lib/devkit/lib/cmake/jsoncpp"
 cmake --build static-build --parallel "${CPU_COUNT}"

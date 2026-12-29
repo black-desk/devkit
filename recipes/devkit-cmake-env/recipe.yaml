@@ -1,0 +1,80 @@
+schema_version: 1
+
+package:
+  name: devkit-cmake-env
+  version: "1.0.0"
+
+source:
+  - path: cmake-env.sh
+  - path: ../../LICENSES/MIT.txt
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  noarch: generic
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    - install -d -m 0755 "${PREFIX}/lib/devkit/share/devkit"
+    - install -m 0644 "${SRC_DIR}/cmake-env.sh" "${PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
+
+requirements: {}
+
+tests:
+  - package_contents:
+      files:
+        - lib/devkit/share/devkit/cmake-env.sh
+  - script:
+      - |
+        source "${PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
+        export AR=/tools/llvm-ar RANLIB=/tools/llvm-ranlib NM=/tools/llvm-nm
+        SYSROOT=/tools/sysroot
+        mkdir -p mock-bin
+        cat >mock-bin/cmake <<'CMAKE'
+        #!/usr/bin/env bash
+        set -eu
+        printf '%s\n' "${CMAKE_GENERATOR}" "${CMAKE_BUILD_TYPE}" "${CMAKE_INSTALL_PREFIX}" "$@"
+        CMAKE
+        chmod +x mock-bin/cmake
+        export PATH="${PWD}/mock-bin:${PATH}"
+        devkit_cmake_configure_package -S . -B build '-DCMAKE_INSTALL_RPATH=$ORIGIN' >actual
+        cat >expected <<EXPECTED
+        Ninja
+        Release
+        ${PREFIX}
+        -DCMAKE_PREFIX_PATH=${PREFIX}/lib/devkit
+        -DCMAKE_FIND_ROOT_PATH=${SYSROOT};${PREFIX}
+        -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY
+        -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY
+        -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY
+        -DCMAKE_AR=/tools/llvm-ar
+        -DCMAKE_RANLIB=/tools/llvm-ranlib
+        -DCMAKE_NM=/tools/llvm-nm
+        -DCMAKE_BUILD_RPATH=${PREFIX}/lib/devkit/lib
+        -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF
+        -DCMAKE_INSTALL_LIBDIR=lib/devkit/lib
+        -DCMAKE_INSTALL_LIBEXECDIR=lib/devkit/libexec
+        -DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share
+        -S
+        .
+        -B
+        build
+        -DCMAKE_INSTALL_RPATH=\$ORIGIN
+        EXPECTED
+        diff -u expected actual
+
+        triplet=x86_64-example-linux-gnu
+        DEVKIT_CMAKE_TARGET="${triplet}" devkit_cmake_configure -S . -B runtime-build >actual
+        for language in C CXX ASM; do
+          grep -Fx -- "-DCMAKE_${language}_COMPILER_TARGET=${triplet}" actual
+        done
+
+about:
+  homepage: https://github.com/black-desk/devkit
+  license: MIT
+  license_file: MIT.txt
+  summary: Shared CMake configuration for devkit package builds
+  description: >-
+    Shell functions that configure CMake builds with the channel's build
+    defaults and installation directories.
+  repository: https://github.com/black-desk/devkit

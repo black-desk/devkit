@@ -2,6 +2,7 @@
 set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
@@ -11,19 +12,8 @@ export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
 export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
 
-cmake -S . -B build -G Ninja \
-	-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-	-DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
-	-DCMAKE_INSTALL_LIBDIR=lib/devkit/lib \
+devkit_cmake_configure_package -S . -B build \
 	-DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/lua-lpeg-1.1.0" \
-	-DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share \
-	-DCMAKE_C_COMPILER="${CC}" -DCMAKE_C_FLAGS="${CFLAGS}" \
-	-DCMAKE_AR="${AR}" -DCMAKE_RANLIB="${RANLIB}" \
-	-DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS}" \
-	-DCMAKE_SHARED_LINKER_FLAGS="${LDFLAGS}" \
-	-DCMAKE_MODULE_LINKER_FLAGS="${LDFLAGS}" \
-	-DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
-	-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
 	"-DCMAKE_INSTALL_RPATH=\$ORIGIN" \
 	-DBUILD_SHARED_LIBS=ON \
 	-DLUAJIT_INCLUDE_DIR="${PREFIX}/lib/devkit/include/luajit-2.1.1774638290" \

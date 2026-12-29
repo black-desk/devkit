@@ -120,6 +120,19 @@ environments record which versions they use.
   link flags. Recipes append package-specific overrides after those defaults.
   The helper has no package dependencies, so the closure can build it before its
   first consumer, `llvm-libgcc`.
+- `devkit-cmake-env` provides CMake configure functions. Source `cmake-env.sh`
+  from the same directory after `clang-env.sh`. The configure function uses
+  CMake's environment variables for the generator, build type and install
+  prefix, and passes the common cache options before the recipe's arguments.
+  CMake reads the compiler paths and flags from the environment when configuring
+  a fresh build tree. Use `devkit_cmake_configure_package` for the channel's
+  GNUInstallDirs layout and `devkit_cmake_configure` for projects with their own
+  layout. Set the installed RUNPATH and project-specific options in the recipe.
+  CMake's library, header and package discovery defaults to the sysroot and host
+  dependency prefix. Recipes can override `CMAKE_FIND_ROOT_PATH` to change the
+  search roots. Program lookup follows its own CMake settings. Runtime builds
+  pass the `sysroot_triplet` variant as `DEVKIT_CMAKE_TARGET` to set the C, C++
+  and assembly compiler targets.
 - `devkit-finalize-elf` sets the RUNPATH of newly installed ELF files. It is a C
   program built with the channel compiler and declares `patchelf`; the closure's
   recipes run it before Python exists in the channel. Before it was a package,

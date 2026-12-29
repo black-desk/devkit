@@ -3,6 +3,7 @@
   "gnuconfig",
   "sysroot",
   "devkit-clang-env",
+  "devkit-cmake-env",
   "llvm-libgcc",
   "libcxx",
   "patchelf",

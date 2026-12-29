@@ -32,6 +32,7 @@ outputs:
         - clang 23.1.*
         - cmake 3.31.*
         - devkit-clang-env 1.0.*
+        - devkit-cmake-env 1.0.*
         - ninja 1.13.*
         - sysroot_linux-64 ==2.28
       run:

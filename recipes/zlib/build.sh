@@ -2,6 +2,7 @@
 set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 # The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
@@ -28,19 +29,9 @@ export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link
 
 # Upstream CMake installs CONFIG exports as well as pkg-config metadata.
 # Keep build/test RUNPATH on runtime directories; install relative RUNPATH.
-cmake -S "${SRC_DIR}" -B "${SRC_DIR}/build" -G Ninja \
-  -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-  -DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share \
-  -DCMAKE_INSTALL_LIBEXECDIR=lib/devkit/libexec \
-  -DCMAKE_INSTALL_LIBDIR=lib/devkit/lib \
+devkit_cmake_configure_package -S "${SRC_DIR}" -B "${SRC_DIR}/build" \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/zlib-${ZLIB_VERSION}" \
-  -DCMAKE_C_COMPILER="${CC}" -DCMAKE_C_FLAGS="${CFLAGS}" \
-  -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS}" \
-  -DCMAKE_SHARED_LINKER_FLAGS="${LDFLAGS}" \
-  -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
-  -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
   -DZLIB_BUILD_SHARED=ON -DZLIB_BUILD_STATIC=ON -DZLIB_BUILD_TESTING=ON
 cmake --build "${SRC_DIR}/build" --parallel "${CPU_COUNT}"
 if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then

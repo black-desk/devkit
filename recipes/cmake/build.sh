@@ -2,6 +2,7 @@
 set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 # The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
@@ -33,29 +34,19 @@ unset PKG_CONFIG_PATH
 # tools on private input libraries; native installation writes relative paths.
 # Use the previous-stage CMake, like the forge recipe. "System" libraries here
 # mean explicit channel host inputs, confined to PREFIX and the glibc sysroot.
-cmake -S . -B build -G Ninja \
-  -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
-  -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
+devkit_cmake_configure -S . -B build \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=OFF \
   -DCMAKE_DATA_DIR=share/cmake-3.31 \
   -DCMAKE_DOC_DIR=lib/devkit/share/doc/cmake-3.31 \
   -DCMAKE_MAN_DIR=lib/devkit/share/man \
   -DCMAKE_INFO_DIR=lib/devkit/share/info \
   -DCMAKE_XDGDATA_DIR=lib/devkit/share \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-  -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
-  -DCMAKE_C_COMPILER="${CC}" -DCMAKE_CXX_COMPILER="${CXX}" \
-  -DCMAKE_C_FLAGS="${CFLAGS}" -DCMAKE_CXX_FLAGS="${CXXFLAGS}" \
-  -DCMAKE_AR="${AR}" -DCMAKE_RANLIB="${RANLIB}" \
-  -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS}" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN/../lib/devkit/lib' \
   -DCMAKE_USE_SYSTEM_LIBRARIES=ON -DCMAKE_USE_SYSTEM_LIBARCHIVE=ON \
   -DCMAKE_USE_SYSTEM_JSONCPP=ON -DCMAKE_USE_SYSTEM_CPPDAP=ON \
   -DCMake_ENABLE_DEBUGGER=ON -DBUILD_CursesDialog=ON -DBUILD_QtDialog=OFF \
   -DBUILD_TESTING=ON \
-  -DCMAKE_FIND_ROOT_PATH="${SYSROOT};${PREFIX}" \
-  -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
-  -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER \
+  -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER \
   -DCURL_INCLUDE_DIR="${PREFIX}/lib/devkit/include/curl-8.22.0" -DCURL_LIBRARY_RELEASE="${PREFIX}/lib/devkit/lib/libcurl.so" \
   -DEXPAT_INCLUDE_DIR="${PREFIX}/lib/devkit/include/expat-2.8.5" -DEXPAT_LIBRARY="${PREFIX}/lib/devkit/lib/libexpat.so" \
   -DLibArchive_INCLUDE_DIR="${PREFIX}/lib/devkit/include/libarchive-3.8.9" -DLibArchive_LIBRARY="${PREFIX}/lib/devkit/lib/libarchive.so" \

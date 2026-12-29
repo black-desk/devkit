@@ -8,28 +8,13 @@ RUNTIME_LINK_FLAGS="--start-no-unused-arguments ${LINK_FLAGS} --end-no-unused-ar
 # The private fuzzer libc++ supplies its own C++ headers. In particular, do
 # not inherit the recipe's clang.cfg, which also adds installed libc++ headers.
 PRIVATE_LIBCXX_FLAGS="--start-no-unused-arguments --no-default-config --sysroot=${SYSROOT} --gcc-toolchain=${PREFIX}/lib/devkit/share/devkit/no-gcc --rtlib=compiler-rt --end-no-unused-arguments -O2 -fPIC"
-cmake -S "${SRC_DIR}/compiler-rt" -B runtime-build -G Ninja \
-  -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
-  -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
+CFLAGS="${RUNTIME_C_FLAGS}" CXXFLAGS="${RUNTIME_CXX_FLAGS}" ASM="${CC}" \
+ASMFLAGS="${RUNTIME_C_FLAGS}" LDFLAGS="${RUNTIME_LINK_FLAGS}" \
+DEVKIT_CMAKE_TARGET="${SYSROOT_TRIPLET}" \
+devkit_cmake_configure -S "${SRC_DIR}/compiler-rt" -B runtime-build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN/..' \
-  -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-  -DCMAKE_C_COMPILER="${CC}" -DCMAKE_CXX_COMPILER="${CXX}" \
-  -DCMAKE_ASM_COMPILER="${CC}" \
-  -DCMAKE_C_COMPILER_TARGET=x86_64-pc-linux-gnu \
-  -DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-linux-gnu \
-  -DCMAKE_ASM_COMPILER_TARGET=x86_64-pc-linux-gnu \
-  -DCMAKE_AR="${AR}" -DCMAKE_RANLIB="${RANLIB}" \
-  -DCMAKE_NM="${NM}" \
   -DCMAKE_OBJCOPY="${OBJCOPY}" \
   -DCMAKE_LINKER="${LD}" \
-  -DCMAKE_C_FLAGS="${RUNTIME_C_FLAGS}" -DCMAKE_CXX_FLAGS="${RUNTIME_CXX_FLAGS}" \
-  -DCMAKE_ASM_FLAGS="${RUNTIME_C_FLAGS}" \
-  -DCMAKE_EXE_LINKER_FLAGS="${RUNTIME_LINK_FLAGS}" \
-  -DCMAKE_SHARED_LINKER_FLAGS="${RUNTIME_LINK_FLAGS}" -DCMAKE_MODULE_LINKER_FLAGS="${RUNTIME_LINK_FLAGS}" \
-  -DCMAKE_FIND_ROOT_PATH="${SYSROOT};${PREFIX}" \
-  -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
-  -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
   -DLLVM_CMAKE_DIR="${PREFIX}/lib/devkit/lib/cmake/llvm" \
   -DPython3_EXECUTABLE="$(command -v python3)" \
   -DCOMPILER_RT_LIBCXX_C_FLAGS="${PRIVATE_LIBCXX_FLAGS}" \

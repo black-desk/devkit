@@ -2,6 +2,7 @@
 set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 : "${PCRE2_VERSION:?rattler-build must provide PCRE2_VERSION}"
 : "${SYSROOT_TRIPLET:?rattler-build must provide SYSROOT_TRIPLET}"
@@ -16,25 +17,12 @@ export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link
 
 # Match forge's complete interfaces and use upstream's relocatable CMake exports.
 # libedit supplies pcre2test's readline interface without another readline library.
-cmake -S . -B build -G Ninja \
-  -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
-  -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
+CFLAGS="${CFLAGS} -O3" \
+devkit_cmake_configure_package -S . -B build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-  -DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share \
-  -DCMAKE_INSTALL_LIBEXECDIR=lib/devkit/libexec \
   -DPCRE2_CONFIG_INSTALL_DIR=lib/devkit/libexec/pcre2/bin \
-  -DCMAKE_INSTALL_LIBDIR=lib/devkit/lib \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/pcre2-${PCRE2_VERSION}" \
-  -DCMAKE_C_COMPILER="${CC}" \
-  -DCMAKE_C_FLAGS="${CFLAGS} -O3" \
-  -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS}" \
-  -DCMAKE_SHARED_LINKER_FLAGS="${LDFLAGS}" \
-  -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
   -DCMAKE_FIND_ROOT_PATH="${PREFIX};${SYSROOT}" \
-  -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
-  -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
   -DCMAKE_DISABLE_FIND_PACKAGE_Readline=ON \
   -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=ON \
   -DPCRE2_BUILD_PCRE2_8=ON -DPCRE2_BUILD_PCRE2_16=ON -DPCRE2_BUILD_PCRE2_32=ON \
