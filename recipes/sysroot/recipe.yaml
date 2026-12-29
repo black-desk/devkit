@@ -54,7 +54,11 @@ about:
   homepage: https://www.rockylinux.org/
   license: LGPL-2.1-or-later AND GPL-2.0-or-later
   summary: Rocky Linux 8.10 glibc and Linux kernel development sysroot
-  description: Rocky Linux 8.10 headers and glibc inputs for compiling and dynamically linking Linux binaries.
+  description: >-
+    This sysroot provides Rocky Linux 8.10 headers for compilation. Its glibc
+    files serve only as link inputs for Clang targeting the Rocky Linux 8.10
+    ABI. The running system supplies the dynamic loader and glibc for Clang
+    itself and for the programs built with this sysroot.
 
 extra:
   bootstrap-role: target-sysroot
