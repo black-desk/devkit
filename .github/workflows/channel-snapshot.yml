@@ -1,0 +1,67 @@
+name: Channel snapshot
+
+on:
+  schedule:
+    - cron: "23 3 1 1,3,5,7,9,11 *"
+  workflow_dispatch:
+
+concurrency:
+  group: channel-snapshot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      DEVKIT_CHANNEL: https://prefix.dev/black-desk
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download and verify the published channel
+        run: |
+          SNAPSHOT_DIR="$RUNNER_TEMP/channel-snapshot"
+          python3 scripts/channel-snapshot.py --channel "$DEVKIT_CHANNEL" \
+            --output "$SNAPSHOT_DIR/channel"
+          printf 'SNAPSHOT_DIR=%s\n' "$SNAPSHOT_DIR" >> "$GITHUB_ENV"
+
+      - name: Compress and split the snapshot
+        shell: bash
+        run: |
+          cd "$SNAPSHOT_DIR"
+          tar -cf - channel | zstd -T0 | split -b 512M -d -a 4 - channel.tar.zst.part-
+          sha256sum channel.tar.zst.part-* > SHA256SUMS
+          cat channel.tar.zst.part-* | zstd --test
+
+      - name: Publish Release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$SNAPSHOT_DIR"
+          day=$(date -u +%F)
+          # A rerun gets a fresh tag if an interrupted upload left a draft.
+          tag="channel-snapshot-$day-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cat > release-notes.md <<EOF
+          Verified snapshot of $DEVKIT_CHANNEL taken on $day (UTC).
+
+          Download all parts and SHA256SUMS into the same directory.
+          Verify and extract the snapshot with:
+
+          \`\`\`bash
+          sha256sum -c SHA256SUMS &&
+            cat channel.tar.zst.part-* | zstd -dc | tar -xf -
+          \`\`\`
+          EOF
+          gh release create "$tag" SHA256SUMS channel.tar.zst.part-* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Channel snapshot $day" --notes-file release-notes.md
