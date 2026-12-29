@@ -98,6 +98,21 @@ class SelectTests(unittest.TestCase):
         )
         self.assertEqual(runs_["id"], 5)
 
+    def test_promotion_lets_the_tested_checkout_prove_tree_equivalence(self):
+        required = {"build-plan", "verification-inputs"}
+        chosen, selected = ADOPT.select(
+            [pull(7, "pr-head")],
+            None,
+            lambda _: self.fail(
+                "promotion must inspect the tested tree, not the PR head"
+            ),
+            lambda _: [run(11, 1)],
+            lambda _: required,
+            required,
+            [],
+        )
+        self.assertEqual((chosen["number"], selected["id"]), (7, 11))
+
 
 if __name__ == "__main__":
     unittest.main()

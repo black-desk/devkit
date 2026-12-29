@@ -205,6 +205,22 @@ class ArtifactTests(unittest.TestCase):
                 [("closure", self.channel), ("ordinary", ordinary)],
             )
 
+    def test_publication_can_verify_a_plan_at_the_tested_head(self):
+        with patch.object(ARTIFACT, "head", return_value="merged"):
+            with self.assertRaisesRegex(ValueError, "another commit"):
+                ARTIFACT.verify(self.channel, "closure", self.plan)
+            with patch.object(ARTIFACT.subprocess, "run"):
+                output = self.root / "publication"
+                ARTIFACT.merge(
+                    output, self.plan, [("closure", self.channel)], expected_head="abc"
+                )
+                self.assertEqual(
+                    (output / "linux-64/pkg.conda").read_bytes(), b"package"
+                )
+            (self.channel / "linux-64/pkg.conda").write_bytes(b"tampered")
+            with self.assertRaisesRegex(ValueError, "corrupted"):
+                ARTIFACT.verify(self.channel, "closure", self.plan, expected_head="abc")
+
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):

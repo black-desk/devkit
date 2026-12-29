@@ -141,11 +141,11 @@ archive. This also allows new providers to be built before solving their
 consumers. The closure keeps its three rounds, and the package test jobs run
 against the assembled candidate.
 
-The Git-based planner used by main and the local commit-based command selects
-all outputs of a changed recipe and their direct and transitive build-time,
-runtime and constraint consumers. Providers build before consumers and sibling
-outputs build together. Selecting one closure member selects the full closure
-and its ordinary consumers.
+The Git-based planner used by the main fallback and the local commit-based
+command selects all outputs of a changed recipe and their direct and transitive
+build-time, runtime and constraint consumers. Providers build before consumers
+and sibling outputs build together. Selecting one closure member selects the
+full closure and its ordinary consumers.
 
 The plan also carries `ordinary_levels`, a partition of the ordinary recipes
 into dependency levels for parallel scheduling (see
@@ -176,9 +176,10 @@ and scheduling tools:
 CI pins Pixi and the setup-pixi action revision. With `pixi.lock` present, that
 action defaults to `pixi install --locked`, rejecting a stale lockfile.
 
-For a push to main, Plan uses the last commit whose `Publish` job succeeded.
-This includes package changes left unpublished by earlier failed or cancelled
-runs. It falls back to `event.before` before the first successful publish.
+When a push to main needs to rebuild, Plan uses the last commit whose `Publish`
+job succeeded. This includes package changes left unpublished by earlier failed
+or cancelled runs. It falls back to `event.before` before the first successful
+publish.
 
 The planner accepts removal of outputs explicitly listed in
 `retired-packages.json`. A whole recipe may be removed only when all its outputs
@@ -331,11 +332,18 @@ project directory.
 
 ## Package caches and publication
 
-Plan downloads the published fingerprint table and package cache artifacts from
-recent runs. Main also looks up the successful Packages run of its merged PR,
-with the same code tree, and reads its cache. Main resolves its own inputs,
-constructs its own working channels and runs the same gates. Installed-package
-and closure smoke tests run again.
+Main can publish the archived packages from a successful Packages run of its
+merged PR. Plan checks the Git tree of the checkout recorded by the PR run,
+checks the published manifest generation and a digest of both platform indexes,
+and verifies the stage seals against the PR's original plan and each other.
+Publish uses the checked archives and fingerprint table. A PR with no new
+archives or fingerprints needs no upload. Publish checks the channel index again
+and accepts matching additions from its own interrupted upload on a retry.
+
+An unavailable or invalid PR candidate falls back to the main build and test
+pipeline. Plan downloads the published fingerprint table and package cache
+artifacts from recent runs, including the matching PR's package cache when
+available. Main resolves its own inputs and runs the package gates in that case.
 
 The cache stores `.conda` archives and their sidecars by build-input
 fingerprint. Several archives with the same filename can coexist under different
