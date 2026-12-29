@@ -15,7 +15,7 @@ build:
   dynamic_linking:
     binary_relocation: false
   noarch: generic
-  number: 1
+  number: 2
   string: h${{ hash }}_${{ build_number }}
   script:
     - mkdir -p "${PREFIX}/bin"
@@ -41,8 +41,8 @@ about:
   description: >-
     Checks the files a package owns in an installed prefix, or a completed
     channel's prefix: no public development or link-time interfaces, private
-    runtime libraries under lib/devkit, relocatable development links, RUNPATH
-    entries that stay inside the prefix, and NEEDED entries that resolve the
-    way the dynamic loader would resolve them. Recipes list it under
+    runtime libraries under lib/devkit, resolvable symbolic links, relocatable
+    development links, RUNPATH entries within the prefix, and NEEDED entries
+    that resolve as they would in the dynamic loader. Recipes list it under
     requirements.test.
   repository: https://github.com/black-desk/devkit

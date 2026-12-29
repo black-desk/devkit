@@ -198,13 +198,15 @@ without exposing ordinary channel C/C++ development interfaces.
 The `devkit-check-package` package checks package-owned installed files,
 including non-ASCII paths in `conda-meta`, and ELF properties. It rejects public
 development interfaces, public runtime DSOs, DT_RPATH, absolute/escaping runtime
-paths, unresolved `NEEDED` entries, invalid private links and ELF files placed
-in development metadata directories. The `NEEDED` audit resolves each entry
-through the ELF's RUNPATH and the sysroot library directories; the virtual DSOs,
-the loader and the host glibc are allowed by name because a package test does
-not install the sysroot. Dirty tests explicitly allow public SONAME symlinks to
-private runtime libraries; normal tests do not. Imported binaries retain their
-existing `--skip-runpath-check` exceptions.
+paths, unresolved `NEEDED` entries, dangling symbolic links, invalid private
+links and ELF files placed in development metadata directories. The symbolic
+link check resolves targets in the installed environment so links into installed
+dependencies can pass. The `NEEDED` audit resolves each entry through the ELF's
+RUNPATH and the sysroot library directories; the virtual DSOs, the loader and
+the host glibc are allowed by name because a package test does not install the
+sysroot. Dirty tests explicitly allow public SONAME symlinks to private runtime
+libraries; normal tests do not. Imported binaries retain their existing
+`--skip-runpath-check` exceptions.
 
 Bootstrap recipes are built with package tests skipped. Run all installed recipe
 tests after the closure converges; the closure builds receive stage closure and

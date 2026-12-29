@@ -157,7 +157,7 @@ class CheckPackageTests(HelperTests):
         static = self.write("lib/libfoo.a")
         link = self.write("lib/libfoo.so", b"\0" * 8)
         link.unlink()
-        link.symlink_to("libfoo.so.1.2.3")
+        link.symlink_to("libbar.so.1")
         runtime = self.write("lib/libbar.so.1", elf64())
         result = self.check()
         self.assertEqual(
@@ -186,18 +186,35 @@ class CheckPackageTests(HelperTests):
         broken.symlink_to("missing.h")
         absolute = self.write("lib/devkit/include/absolute.h", b"\0" * 8)
         absolute.unlink()
-        absolute.symlink_to("/usr/include/absolute.h")
+        target = self.write("lib/devkit/include/existing.h")
+        absolute.symlink_to(target)
         good = self.write("lib/devkit/include/good.h", b"\0" * 8)
         good.unlink()
         good.symlink_to("existing.h")
-        self.write("lib/devkit/include/existing.h")
         result = self.check()
         self.assertEqual(
             result.stderr.splitlines(),
             [
-                f"non-relocatable development link: {absolute} -> /usr/include/absolute.h",
-                f"broken development link: {broken} -> missing.h",
+                f"non-relocatable development link: {absolute} -> {target}",
+                f"broken symbolic link: {broken} -> missing.h",
             ],
+        )
+
+    def test_owned_binary_link_must_resolve_in_installed_prefix(self):
+        target = self.write("libexec/tool")
+        link = self.prefix / "bin/tool"
+        link.parent.mkdir()
+        link.symlink_to("../libexec/tool")
+        self.write(
+            "conda-meta/tool-1.0-0.json",
+            json.dumps({"name": "tool", "files": ["bin/tool"]}),
+        )
+        self.assertEqual(self.check("--package", "tool").returncode, 0)
+        target.unlink()
+        result = self.check("--package", "tool", "--skip-runpath-check")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stderr, f"broken symbolic link: {link} -> ../libexec/tool\n"
         )
 
     def test_runtime_elf_in_metadata_directory(self):

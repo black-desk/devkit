@@ -9,5 +9,7 @@
   including noarch outputs. This preserves the package's ELF RUNPATH.
 - Package shared build and test helpers and declare them in recipe requirements.
   Keep `scripts/` for repository and CI orchestration.
+- Keep build scripts focused on project-specific steps and overrides. Put shared
+  build settings in packaged helpers.
 - Use `devkit-cmake-env` for CMake package configuration. Specify the installed
-  RUNPATH and project-specific options in the recipe.
+  RUNPATH in the recipe.

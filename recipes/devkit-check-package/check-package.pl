@@ -271,7 +271,6 @@ sub check_prefix {
             next;
         }
         my $relative = join("/", @parts);
-        next if grep {is_relative_to($relative, $_)} @SYSROOTS;
         next if is_relative_to($relative, $TEST_INPUTS)
             || $parts[0] eq "info" || $parts[0] eq "conda-meta";
         my $path = "$prefix/$relative";
@@ -292,18 +291,19 @@ sub check_prefix {
             push @errors, "public runtime library: $path" unless $compatible;
         }
         if (-l $path) {
-            if (is_relative_to($relative, $DEVELOPMENT)) {
-                my $link = readlink $path;
+            my $link = readlink $path;
+            # Targets may belong to a dependency in the installed environment.
+            if (!-e $path) {
+                push @errors, "broken symbolic link: $path -> $link";
+            } elsif (is_relative_to($relative, $DEVELOPMENT)) {
                 my $resolved = realpath($path);
                 if ($link =~ m{^/} || !defined($resolved) || !is_relative_to($resolved, $prefix)) {
                     push @errors, "non-relocatable development link: $path -> $link";
-                } elsif (!-e $path) {
-                    # Installed tests have dependencies available, unlike isolated archives.
-                    push @errors, "broken development link: $path -> $link";
                 }
             }
             next;
         }
+        next if grep {is_relative_to($relative, $_)} @SYSROOTS;
         unless (-f $path) {
             push @errors, "missing package file: $path";
             next;

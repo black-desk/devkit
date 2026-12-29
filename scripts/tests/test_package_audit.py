@@ -152,9 +152,10 @@ class PackageAuditTests(unittest.TestCase):
         self.record("runtime", ["lib/devkit/lib/libfoo.so.1"])
         self.assertEqual(self.check("devel").returncode, 0)
         runtime.unlink()
-        self.assertIn("broken development link", self.check("devel").stderr)
+        self.assertIn("broken symbolic link", self.check("devel").stderr)
+        runtime.write_bytes(b"runtime")
         link.unlink()
-        link.symlink_to("/usr/lib/libfoo.so.1")
+        link.symlink_to(runtime.resolve())
         self.assertIn("non-relocatable development link", self.check("devel").stderr)
 
     def test_runtime_elf_belongs_in_private_lib_or_libexec(self):
