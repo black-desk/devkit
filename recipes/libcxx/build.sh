@@ -6,17 +6,9 @@ set -euxo pipefail
 SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
 CC="${BUILD_PREFIX}/bin/clang"
 CXX="${BUILD_PREFIX}/bin/clang++"
-if [[ "${SYSROOT_TRIPLET}" == x86_64-conda-linux-gnu ]]; then
-  # Prepare the fresh seed build environment with unversioned driver names.
-  ln -sfn clang-23 "${BUILD_PREFIX}/bin/clang"
-  ln -sfn clang++-23 "${BUILD_PREFIX}/bin/clang++"
-  GCC_INSTALL="${BUILD_PREFIX}/lib/gcc/x86_64-conda-linux-gnu/16.2.0"
-  COMMON_FLAGS="--no-default-config --sysroot=${SYSROOT} --gcc-install-dir=${GCC_INSTALL} -O2 -fPIC --rtlib=compiler-rt"
-else
-  # Building libc++ itself must not inherit clang.cfg's installed libc++
-  # include path: C wrapper include_next would select the old wrappers.
-  COMMON_FLAGS="--no-default-config --sysroot=${SYSROOT} --gcc-toolchain=${BUILD_PREFIX}/lib/devkit/share/devkit/no-gcc -O2 -fPIC --rtlib=compiler-rt"
-fi
+# Building libc++ itself must not inherit clang.cfg's installed libc++
+# include path: C wrapper include_next would select the old wrappers.
+COMMON_FLAGS="--no-default-config --sysroot=${SYSROOT} --gcc-toolchain=${BUILD_PREFIX}/lib/devkit/share/devkit/no-gcc -O2 -fPIC --rtlib=compiler-rt"
 COMMON_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-arguments"
 LINK_FLAGS="--ld-path=${BUILD_PREFIX}/bin/ld.lld --unwindlib=none -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${SYSROOT}/lib64"
 
@@ -63,11 +55,3 @@ cmake -S "${SRC_DIR}/runtimes" -B build -G Ninja \
 # its gcc_s name is supplied by llvm-libgcc, not the GNU implementation.
 cmake --build build --parallel "${CPU_COUNT}"
 cmake --install build
-
-# Seed tools can load dirty ICU through its public SONAME alias, so its C++
-# dependencies need matching aliases until the entire dirty stage is complete.
-if [[ "${SYSROOT_TRIPLET}" == x86_64-conda-linux-gnu ]]; then
-  for library in libc++.so.1 libc++abi.so.1; do
-    ln -sfn "devkit/lib/${library}" "${PREFIX}/lib/${library}"
-  done
-fi

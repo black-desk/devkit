@@ -35,7 +35,6 @@ build:
 
 tests:
   - script:
-      - test -d "${PREFIX}/x86_64-pc-linux-gnu/sysroot/lib64"
       - test -d "${PREFIX}/${{ sysroot_triplet }}/sysroot/lib64"
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/include/stdio.h"
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/include/gnu/stubs-64.h"
@@ -46,7 +45,7 @@ tests:
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/libc.so"
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/libc_nonshared.a"
       - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/libmvec_nonshared.a"
-      - test -z "$(find "${PREFIX}/x86_64-pc-linux-gnu/sysroot" -xtype l -print)"
+      - test -z "$(find "${PREFIX}/${{ sysroot_triplet }}/sysroot" -xtype l -print)"
       - test "$(readlink "${PREFIX}/${{ sysroot_triplet }}/sysroot/lib64")" = usr/lib64
       - test ! -L "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64"
 

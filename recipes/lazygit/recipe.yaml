@@ -33,7 +33,7 @@ requirements:
 
 tests:
   - script:
-      - devkit-check-package "${PREFIX}" --package lazygit ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+      - devkit-check-package "${PREFIX}" --package lazygit
     requirements:
       run:
         - devkit-check-package 1.0.*

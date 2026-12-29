@@ -1,11 +1,9 @@
 # Compiler design
 
-The channel uses Clang with LLVM binary tools, LLD, libc++ and compiler-rt to
-build a self-hosting LLVM toolchain without GNU compiler or runtime packages in
-the final generation. The seed's GNU development files are bootstrap inputs.
-Clang, LLVM tools and LLD build from the same source revision to keep their
-interfaces aligned; the early runtime recipes break the bootstrap dependency
-cycle.
+The closure rebuilds the LLVM toolchain using Clang, LLVM binary tools, LLD,
+libc++ and compiler-rt from the published channel. Clang, LLVM tools and LLD
+build from the same source revision to keep their interfaces aligned; the early
+runtime recipes break the bootstrap dependency cycle.
 
 ## Host defaults and explicit channel builds
 

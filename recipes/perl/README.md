@@ -6,10 +6,8 @@ which host-prefix text relocation did not cover. Merging the native environments
 lets upstream install its original Config modules and Conda relocate their
 recorded tool paths. A second consumer Config generator is unnecessary.
 
-Dirty builds use the seed-owned versioned compiler names. Creating new driver
-aliases in the merged prefix would make them newly installed files and collect
-them into Perl's payload. Pure-Perl execution does not require a compiler; XS
-users install the matching compiler, Make and sysroot explicitly.
+Perl records the channel's `clang` path in its Config modules. XS users install
+the matching compiler, Make and sysroot explicitly.
 
 Linux Configure hints otherwise query host GCC and can discover host Berkeley DB
 or libcrypt outside the selected sysroot. Supported discovery and preprocessor
@@ -25,7 +23,6 @@ the probes and that Debian and Fedora use. `build.sh` appends `PERL_BUILD_DATE`
 to the generated `config.h`, as Debian and OpenEmbedded do. The fixed epoch
 matches the archive timestamp normalization.
 
-Libxcrypt itself uses Perl to generate headers and symbol maps. The previous
-bootstrap generation supplies that Perl, breaking the build cycle before the
-current generation's Perl is built against channel libxcrypt. Both inputs belong
-in the seed; current stage order and exact pins live in the manifests.
+Libxcrypt uses Perl to generate headers and symbol maps. The closure starts from
+published Perl and libxcrypt, then iterates with rebuilt packages to converge on
+the new pair.

@@ -68,7 +68,7 @@ requirements:
     - expat 2.8.*
 tests:
   - script:
-      - devkit-check-package "${PREFIX}" --package git ${{ '--allow-seed-runtime-aliases' if sysroot_triplet | default('') == 'x86_64-conda-linux-gnu' else '' }}
+      - devkit-check-package "${PREFIX}" --package git
     requirements:
       run:
         - devkit-check-package 1.0.*

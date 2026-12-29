@@ -11,13 +11,7 @@ esac
 export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}/sysroot"
 export CC="${BUILD_PREFIX}/bin/clang"
 export CXX="${BUILD_PREFIX}/bin/clang++"
-if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
-  ln -sfn clang-23 "${BUILD_PREFIX}/bin/clang"
-  ln -sfn clang++-23 "${BUILD_PREFIX}/bin/clang++"
-  DEVKIT_FLAGS="--start-no-unused-arguments --no-default-config --sysroot=${SYSROOT} --gcc-install-dir=${BUILD_PREFIX}/lib/gcc/x86_64-conda-linux-gnu/16.2.0 --rtlib=compiler-rt --unwindlib=none --end-no-unused-arguments"
-else
-  DEVKIT_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
-fi
+DEVKIT_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
 export AR="${BUILD_PREFIX}/bin/llvm-ar"
 export RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib"
 export NM="${BUILD_PREFIX}/bin/llvm-nm"
@@ -27,26 +21,17 @@ export OBJDUMP="${BUILD_PREFIX}/bin/llvm-objdump"
 export LD="${BUILD_PREFIX}/bin/ld.lld"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export CFLAGS="${DEVKIT_FLAGS} -O2 -fPIC"
-if [[ "${SYSROOT_TRIPLET:-}" == x86_64-conda-linux-gnu ]]; then
-  export CXXFLAGS="${CFLAGS} --start-no-unused-arguments -stdlib=libc++ -nostdinc++ -isystem ${PREFIX}/lib/devkit/include/libcxx-23.1.3/c++/v1 --end-no-unused-arguments"
-else
-  export CXXFLAGS="${CFLAGS}"
-fi
+export CXXFLAGS="${CFLAGS}"
 export CPPFLAGS="${DEVKIT_FLAGS}"
-# The unwinder is the closure's llvm-libgcc, as in cmake; the seed flags above
-# select none. No rpath here: the test fixtures link with LDFLAGS too, and
-# several tests require a fixture without one. The installed binary gets its
-# relocatable RUNPATH below, from the just-built patchelf itself, because this
-# recipe is built before devkit-finalize-elf exists.
+# The unwinder comes from the closure's llvm-libgcc. Several tests require a
+# fixture without an rpath, so set the installed binary's relocatable RUNPATH
+# below with the newly built patchelf. The finalizer depends on patchelf.
 export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${BUILD_PREFIX}/bin/ld.lld -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 test -d "${SYSROOT}"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 
-# patchelf's test fixtures link with the bare compiler, without CFLAGS or
-# LDFLAGS: the driver's default linker lookup then finds the GNU
-# x86_64-conda-linux-gnu-ld of the Pixi environment before ld.lld, and the
-# link has no sysroot. The compiler names carry the flags instead; the main
-# build adds them again, which is harmless.
+# Test fixtures invoke CC or CXX directly, so include the selected sysroot
+# configuration and LLD in those commands.
 link_flags="--start-no-unused-arguments --ld-path=${BUILD_PREFIX}/bin/ld.lld -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib --end-no-unused-arguments"
 export CC="${CC} ${DEVKIT_FLAGS} ${link_flags}"
 export CXX="${CXX} ${DEVKIT_FLAGS} ${link_flags}"
