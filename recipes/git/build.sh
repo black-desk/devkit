@@ -26,7 +26,6 @@ devkit_rustup() {
 : "${ZLIB_VERSION:?rattler-build must provide ZLIB_VERSION}"
 : "${PCRE2_VERSION:?rattler-build must provide PCRE2_VERSION}"
 : "${EXPAT_VERSION:?rattler-build must provide EXPAT_VERSION}"
-: "${SYSROOT_TRIPLET:?rattler-build must provide SYSROOT_TRIPLET}"
 
 test -x "${BUILD_PREFIX}/bin/make"
 test -x "${BUILD_PREFIX}/bin/perl"

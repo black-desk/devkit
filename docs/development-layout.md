@@ -114,12 +114,13 @@ environments record which versions they use.
   scripts that source `lib/devkit/share/devkit/clang-env.sh` from their build
   prefix. Recipes declare the helper alongside their compiler and sysroot
   dependencies. Sourcing the helper exports the channel compiler, LLVM tools and
-  sysroot, and checks that Clang, LLD and the sysroot are available.
-  `DEVKIT_CLANG_FLAGS` loads the channel driver configuration.
-  `DEVKIT_LINK_FLAGS` supplies defaults to build systems with separate driver
-  link flags. Recipes append package-specific overrides after those defaults.
-  The helper has no package dependencies, so the closure can build it before its
-  first consumer, `llvm-libgcc`.
+  sysroot, and checks that Clang, LLD and the sysroot are available. The helper
+  exports `SYSROOT_TRIPLET` and defaults it to `x86_64-pc-linux-gnu` when the
+  recipe supplies no variant value. `DEVKIT_CLANG_FLAGS` loads the channel
+  driver configuration. `DEVKIT_LINK_FLAGS` supplies defaults to build systems
+  with separate driver link flags. Recipes append package-specific overrides
+  after those defaults. The helper has no package dependencies, so the closure
+  can build it before its first consumer, `llvm-libgcc`.
 - `devkit-cmake-env` provides CMake configure functions. Source `cmake-env.sh`
   from the same directory after `clang-env.sh`. The configure function uses
   CMake's environment variables for the generator, build type and install
@@ -130,9 +131,8 @@ environments record which versions they use.
   layout. Set the installed RUNPATH and project-specific options in the recipe.
   CMake's library, header and package discovery defaults to the sysroot and host
   dependency prefix. Recipes can override `CMAKE_FIND_ROOT_PATH` to change the
-  search roots. Program lookup follows its own CMake settings. Runtime builds
-  pass the `sysroot_triplet` variant as `DEVKIT_CMAKE_TARGET` to set the C, C++
-  and assembly compiler targets.
+  search roots. Program lookup follows its own CMake settings. The C, C++ and
+  assembly compiler targets use the triplet exported by `clang-env.sh`.
 - `devkit-finalize-elf` sets the RUNPATH of newly installed ELF files. It is a C
   program built with the channel compiler and declares `patchelf`; the closure's
   recipes run it before Python exists in the channel. Before it was a package,

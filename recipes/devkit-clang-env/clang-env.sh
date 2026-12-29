@@ -1,6 +1,7 @@
 : "${BUILD_PREFIX:?rattler-build must provide BUILD_PREFIX}"
 
-export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}/sysroot"
+export SYSROOT_TRIPLET="${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}"
+export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
 export CC="${BUILD_PREFIX}/bin/clang"
 export CXX="${BUILD_PREFIX}/bin/clang++"
 export LD="${BUILD_PREFIX}/bin/ld.lld"

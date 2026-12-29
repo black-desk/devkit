@@ -5,7 +5,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 : "${PCRE2_VERSION:?rattler-build must provide PCRE2_VERSION}"
-: "${SYSROOT_TRIPLET:?rattler-build must provide SYSROOT_TRIPLET}"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"

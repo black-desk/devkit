@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-: "${SYSROOT_TRIPLET:?rattler-build must provide sysroot_triplet}"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
@@ -9,7 +8,6 @@ COMMON_FLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
 # Building the unwinder must not pull in the previous unwinder by default.
 CFLAGS="${COMMON_FLAGS}" CXXFLAGS="${COMMON_FLAGS}" ASM="${CC}" \
 ASMFLAGS="${COMMON_FLAGS}" LDFLAGS="${DEVKIT_LINK_FLAGS} --unwindlib=none" \
-DEVKIT_CMAKE_TARGET="${SYSROOT_TRIPLET}" \
 devkit_cmake_configure_package -S "${SRC_DIR}/llvm-libgcc" -B build \
   -DCMAKE_INSTALL_RPATH='$ORIGIN' \
   -DLLVM_LIBGCC_INSTALL_LIBRARY_DIR:STRING=lib/devkit/lib \
