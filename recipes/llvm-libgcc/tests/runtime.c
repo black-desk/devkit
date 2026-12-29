@@ -7,6 +7,15 @@
 #include <link.h>
 #include <unwind.h>
 
+/*
+ * Upstream llvm-libgcc originally gave the unwinder a libunwind.so.1 SONAME
+ * and provided libgcc names as filename aliases. Our first RUNPATH-only
+ * test could dlopen the LLVM library, but glibc's backtrace() then requested
+ * libgcc_s.so.1 and loaded a second unwinder from the system. An absolute
+ * path to the LLVM library did not register the libgcc name with the loader.
+ * See the recipe README for the SONAME fix and upstream context.
+ */
+
 static _Unwind_Reason_Code count_frame(struct _Unwind_Context *context,
                                        void *argument)
 {
@@ -36,8 +45,11 @@ int main(int argc, char **argv)
                 fprintf(stderr, "%s\n", dlerror());
                 return 1;
         }
-        /* Both an absolute-path load and the libunwind alias must register the
-     libgcc SONAME before glibc requests it. Do not mask this with loader env. */
+        /*
+         * Check the loader identity before calling backtrace(). RTLD_NOLOAD
+         * makes this a lookup of an existing object. Comparing the function
+         * addresses confirms that the libgcc name resolves to this unwinder.
+         */
         void *registered = dlopen("libgcc_s.so.1", RTLD_NOW | RTLD_NOLOAD);
         if (!registered || dlsym(registered, "_Unwind_Backtrace") !=
                                    dlsym(library, "_Unwind_Backtrace")) {
@@ -45,6 +57,7 @@ int main(int argc, char **argv)
                         "libgcc identity was not registered for this unwinder\n");
                 return 1;
         }
+        /* GNU callers can request a specific GCC symbol version. */
         typedef _Unwind_Reason_Code (*backtrace_fn)(_Unwind_Trace_Fn, void *);
         backtrace_fn trace =
                 (backtrace_fn)dlvsym(library, "_Unwind_Backtrace", "GCC_3.3");
@@ -53,12 +66,17 @@ int main(int argc, char **argv)
                 fprintf(stderr, "missing versioned unwind interface\n");
                 return 1;
         }
+        /* Exercise a compiler-rt builtin exported by the same shared object. */
         typedef __int128 (*division_fn)(__int128, __int128);
         division_fn divide =
                 (division_fn)dlvsym(library, "__divti3", "GCC_3.0");
         if (!divide || divide(40, 5) != 8) {
                 return 1;
         }
+        /*
+         * Exercise both the LLVM unwind API and glibc's lazy libgcc lookup.
+         * Count loaded unwinders after backtrace() has had a chance to load one.
+         */
         int frames = 0;
         trace(count_frame, &frames);
         void *addresses[32];

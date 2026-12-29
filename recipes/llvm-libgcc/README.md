@@ -7,9 +7,10 @@ that object by path, then glibc `backtrace` loaded host libgcc as well: the
 alias did not register libgcc's identity. Executable RUNPATH does not control
 glibc's indirect lookup.
 
-`libgcc-soname.patch` makes `libgcc_s.so.1` the canonical identity and keeps the
-libunwind names as aliases to the same object. This avoids a second unwinder
-without replacing RUNPATH globally with old RPATH or requiring loader variables.
+The [SONAME patch](patches/0001-Use-libgcc_s.so.1-as-the-unwinder-SONAME.patch)
+makes `libgcc_s.so.1` the canonical identity and keeps the libunwind names as
+aliases to the same object. [The runtime probe](tests/runtime.c) checks that
+glibc can reuse that identity after loading the library by path or by its alias.
 Related upstream context:
 [LLVM #192891](https://github.com/llvm/llvm-project/issues/192891),
 [the llvm-libgcc refactor](https://github.com/llvm/llvm-project/pull/65455), and

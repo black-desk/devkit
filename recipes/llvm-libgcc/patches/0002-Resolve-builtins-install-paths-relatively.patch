@@ -1,16 +1,29 @@
-Resolve compiler-rt's install directory relative to the llvm-libgcc libdir.
+From ec7528ace301f381ea607937bc70d5fade4e6273 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Mon, 19 Oct 2026 13:58:34 +0800
+Subject: [PATCH 2/2] Resolve builtins install paths relatively
 
-COMPILER_RT_INSTALL_LIBRARY_DIR accepts absolute paths, while llvm-libgcc
-previously stripped a literal "lib/" and appended the remainder to its own
-install directory. An absolute override therefore embedded the full prefix
-inside the installed path and left libgcc.a dangling. Relative custom libdirs
-also need a relative path calculation rather than a hard-coded prefix strip.
+compiler-rt accepts an absolute COMPILER_RT_INSTALL_LIBRARY_DIR. The
+llvm-libgcc install rule stripped a literal lib/ prefix and appended the
+result to its own libdir. With a private absolute libdir this embedded
+the build prefix inside the installed path and left libgcc.a dangling.
 
-TODO: submit this custom-install-directory fix upstream.
+Resolve both install directories against CMAKE_INSTALL_PREFIX and use
+their relative path for the builtins install rule and libgcc.a alias.
+This supports both relative and absolute libdirs.
 
+TODO: Submit this install-directory fix upstream.
+
+Assisted-by: LLM
+---
+ llvm-libgcc/CMakeLists.txt | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/llvm-libgcc/CMakeLists.txt b/llvm-libgcc/CMakeLists.txt
+index 63f294a6c1a3..9ad63f51631d 100644
 --- a/llvm-libgcc/CMakeLists.txt
 +++ b/llvm-libgcc/CMakeLists.txt
-@@ -133,13 +133,18 @@
+@@ -136,13 +136,18 @@ target_link_libraries(unwind_shared PUBLIC
  #===============================================================================
  
  get_compiler_rt_install_dir(${COMPILER_RT_DEFAULT_TARGET_ARCH} install_dir_builtins)

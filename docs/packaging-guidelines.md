@@ -4,6 +4,9 @@
   used in multiple places.
 - Fetch pinned sources from upstream. Vendor upstream source files only when
   necessary.
+- Use numbered `.patch` files in recipe application order, such as
+  `0001-fix-install-path.patch`. Use `git format-patch` format with the author,
+  date, subject and a commit message explaining the change.
 - Use `install` with an explicit mode when installing files directly.
 - Set `build.dynamic_linking.binary_relocation: false` for every package output,
   including noarch outputs. This preserves the package's ELF RUNPATH.
