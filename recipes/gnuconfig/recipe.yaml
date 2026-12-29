@@ -10,7 +10,7 @@ source:
   - git: https://git.savannah.gnu.org/git/config.git
     rev: a2287c3041a3f2a204eb942e09c015eab00dc7dd
   # Upstream carries the license notice in the script headers.
-  - path: LICENSE.txt
+  - path: gnuconfig-notice.txt
 
 build:
   dynamic_linking:
@@ -38,7 +38,7 @@ tests:
 about:
   homepage: https://savannah.gnu.org/projects/config/
   license: GPL-3.0-or-later WITH Autoconf-exception-2.0
-  license_file: LICENSE.txt
+  license_file: gnuconfig-notice.txt
   summary: Updated config.guess and config.sub scripts from GNU
   description: >-
     GNU config provides two scripts used by Autotools. config.guess detects the
