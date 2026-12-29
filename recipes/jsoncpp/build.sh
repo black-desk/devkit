@@ -2,6 +2,7 @@
 set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 # The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
@@ -24,18 +25,8 @@ export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link
 export LDFLAGS="${LDFLAGS} -pthread -lgcc_s"
 # Review R2: POST_BUILD_UNITTEST runs during compilation, independently of
 # DEVKIT_RUN_TESTS. Changing this stage behavior needs a separate decision.
-cmake -S . -B build -G Ninja \
-  -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
-  -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-  -DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share \
-  -DCMAKE_INSTALL_LIBEXECDIR=lib/devkit/libexec \
-  -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
-  -DCMAKE_INSTALL_LIBDIR=lib/devkit/lib -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/jsoncpp-${LIBRARY_VERSION}" \
-  -DCMAKE_C_COMPILER="${CC}" -DCMAKE_CXX_COMPILER="${CXX}" \
-  -DCMAKE_C_FLAGS="${CFLAGS}" -DCMAKE_CXX_FLAGS="${CXXFLAGS}" \
-  -DCMAKE_AR="${AR}" -DCMAKE_RANLIB="${RANLIB}" \
-  -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS}" -DCMAKE_SHARED_LINKER_FLAGS="${LDFLAGS}" \
+devkit_cmake_configure_package -S . -B build \
+  -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/jsoncpp-${LIBRARY_VERSION}" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=ON \
   -DJSONCPP_WITH_TESTS=ON -DJSONCPP_WITH_POST_BUILD_UNITTEST=ON

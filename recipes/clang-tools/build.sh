@@ -2,6 +2,7 @@
 set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
 COMMON_FLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
@@ -13,30 +14,12 @@ LINK_FLAGS="${DEVKIT_LINK_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PR
 # Use Clang's supported standalone build against the installed channel LLVM.
 # This is also how conda-forge attaches clang-tools-extra to standalone Clang.
 mv "${SRC_DIR}/clang-tools-extra" "${SRC_DIR}/clang/tools/extra"
-cmake -S "${SRC_DIR}/clang" -B build -G Ninja \
-	-DCMAKE_BUILD_TYPE=Release \
-	-DCMAKE_INSTALL_PREFIX="${PREFIX}" \
-	-DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
+CFLAGS="${COMMON_FLAGS}" CXXFLAGS="${CXX_FLAGS}" ASM="${CC}" LDFLAGS="${LINK_FLAGS}" \
+devkit_cmake_configure -S "${SRC_DIR}/clang" -B build \
 	-DCMAKE_INSTALL_DATADIR=lib/devkit/share \
 	-DCMAKE_INSTALL_LIBDIR=lib/devkit/lib \
 	-DCMAKE_INSTALL_INCLUDEDIR=lib/devkit/include \
-	-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
 	"-DCMAKE_INSTALL_RPATH=\$ORIGIN/../lib/devkit/lib" \
-	-DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
-	-DCMAKE_C_COMPILER="${CC}" \
-	-DCMAKE_CXX_COMPILER="${CXX}" \
-	-DCMAKE_ASM_COMPILER="${CC}" \
-	-DCMAKE_AR="${AR}" \
-	-DCMAKE_RANLIB="${RANLIB}" \
-	-DCMAKE_C_FLAGS="${COMMON_FLAGS}" \
-	-DCMAKE_CXX_FLAGS="${CXX_FLAGS}" \
-	-DCMAKE_EXE_LINKER_FLAGS="${LINK_FLAGS}" \
-	-DCMAKE_SHARED_LINKER_FLAGS="${LINK_FLAGS}" \
-	-DCMAKE_MODULE_LINKER_FLAGS="${LINK_FLAGS}" \
-	-DCMAKE_FIND_ROOT_PATH="${SYSROOT};${PREFIX}" \
-	-DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
-	-DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
-	-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
 	-DLLVM_DIR="${PREFIX}/lib/devkit/lib/cmake/llvm" \
 	-DLLVM_LIBDIR_SUFFIX=/devkit/lib \
 	-DLLVM_LINK_LLVM_DYLIB=ON \
