@@ -275,7 +275,7 @@ def _add_render_arguments(parser: argparse.ArgumentParser, root: Path) -> None:
     )
     parser.add_argument(
         "--variant-config",
-        default="variants/result.yaml",
+        default="variants.yaml",
         help="stage variant used for the final Linux generation",
     )
     parser.add_argument(

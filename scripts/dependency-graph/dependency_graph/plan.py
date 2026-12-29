@@ -31,6 +31,7 @@ GLOBAL_INPUTS = {
     "retired-packages.json",
     "pixi.toml",
     "pixi.lock",
+    "variants.yaml",
     *DRIVER_INPUTS,
 }
 
@@ -69,7 +70,7 @@ def classify_changes(root: str, paths: list[str]) -> tuple[set[str], bool]:
     changed: set[str] = set()
     full = False
     for path in filter(None, paths):
-        if path in GLOBAL_INPUTS or path.startswith("variants/"):
+        if path in GLOBAL_INPUTS:
             full = True
         parts = path.split("/")
         if len(parts) == 3 and parts[0] == "recipes" and parts[2] == "README.md":
@@ -351,27 +352,27 @@ def repository_plan(options: RenderOptions, base: str) -> dict[str, Any]:
     # Compare missing recipes against baseline outputs below, where the
     # explicit retirement manifest can authorize removal of every output.
     current = build_graph(render_outputs(options)[0])
+    variant_path = Path(options.variant_config).relative_to(options.root).as_posix()
+    archive_paths = ["recipes", "bootstrap-order.json"]
+    if git(options.root, "ls-tree", "--name-only", baseline, "--", variant_path):
+        archive_paths.append(variant_path)
+    elif variant_path == "variants.yaml":
+        # Main can still plan from a publication before the config moved.
+        legacy_path = "variants/result.yaml"
+        if git(options.root, "ls-tree", "--name-only", baseline, "--", legacy_path):
+            variant_path = legacy_path
+            archive_paths.append(variant_path)
     with tempfile.TemporaryDirectory(prefix="devkit-plan-base-") as directory:
         archive = subprocess.run(
-            [
-                "git",
-                "-C",
-                options.root,
-                "archive",
-                baseline,
-                "recipes",
-                "variants",
-                "bootstrap-order.json",
-            ],
+            ["git", "-C", options.root, "archive", baseline, "--", *archive_paths],
             check=True,
             capture_output=True,
         )
         subprocess.run(["tar", "-x", "-C", directory], input=archive.stdout, check=True)
-        variant_relative = Path(options.variant_config).relative_to(options.root)
         previous_options = replace(
             options,
             root=directory,
-            variant_config=str(Path(directory) / variant_relative),
+            variant_config=str(Path(directory) / variant_path),
         )
         before = build_graph(render_outputs(previous_options)[0])
     report = calculate_plan(

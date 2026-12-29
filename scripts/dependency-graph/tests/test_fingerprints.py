@@ -401,7 +401,7 @@ class FingerprintsTests(unittest.TestCase):
         )
         self.assertEqual(
             FP.variant_config_for(self.recipe_dir, self.root),
-            self.root / "variants/result.yaml",
+            self.root / "variants.yaml",
         )
         (self.recipe_dir / "recipe.yaml").write_text(
             "build:\n"
@@ -411,7 +411,7 @@ class FingerprintsTests(unittest.TestCase):
         )
         self.assertEqual(
             FP.variant_config_for(self.recipe_dir, self.root),
-            self.root / "variants/result.yaml",
+            self.root / "variants.yaml",
         )
         (self.recipe_dir / "recipe.yaml").write_text(
             "tests:\n"

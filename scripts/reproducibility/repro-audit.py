@@ -62,13 +62,13 @@ def is_noarch(recipe: str) -> bool:
 
 
 def variant_config(recipe: str) -> Path | None:
-    """Match the closure iteration: closure recipes build with the result variant.
+    """Use the shared variant configuration for native closure recipes.
 
     The two noarch closure packages and every ordinary package build without a
     variant config, exactly as the published channel did.
     """
     if recipe in bootstrap_order() and not is_noarch(recipe):
-        return ROOT / "variants/result.yaml"
+        return ROOT / "variants.yaml"
     return None
 
 

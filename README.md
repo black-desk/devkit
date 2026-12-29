@@ -20,10 +20,10 @@ Recipe features use conda-forge as the baseline. Preserve enabled features where
 possible; a smaller bootstrap closure alone does not justify disabling them.
 Compare actual upstream and conda-forge options before claiming parity. Discuss
 necessary reductions and their user-visible impact with the maintainer first.
-Design reasons and feature investigations live beside the affected recipes.
-See the [packaging guidelines](docs/packaging-guidelines.md) for shared recipe
-conventions.
-Cross-recipe questions remain in the [open review](docs/recipe-review.md).
+Design reasons and feature investigations live beside the affected recipes. See
+the [packaging guidelines](docs/packaging-guidelines.md) for shared recipe
+conventions. Cross-recipe questions remain in the
+[open review](docs/recipe-review.md).
 
 Bootstrap validation must cover the complete seed-free build and runtime
 dependency closure. Building an ordered list of tools or passing focused package
@@ -54,7 +54,7 @@ tests does not establish a self-hosting fixed point.
   carries Perl for the audit the closure's tests run; the closure has no Python.
   `patchelf` is built from source as a closure recipe, because the finalizer
   depends on it and the later bootstrap stages resolve the closure alone.
-- `variants/`: stage-specific recipe configuration.
+- `variants.yaml` defines the shared Linux sysroot triplet for recipe builds.
 - `scripts/`: bootstrap, ordinary build, graph, validation and publication entry
   points.
 - `.github/workflows/`: repository checks and package CI.

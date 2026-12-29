@@ -329,8 +329,7 @@ PY
             path = self.root / "recipes" / name
             path.mkdir(parents=True)
             (path / "recipe.yaml").touch()
-        (self.root / "variants").mkdir()
-        (self.root / "variants" / "result.yaml").write_text("result")
+        (self.root / "variants.yaml").write_text("result")
         self.table = self.root / "fingerprints.json"
         self.table.write_text('{"schema": 1, "packages": []}')
         self.log = self.root / "calls.jsonl"
