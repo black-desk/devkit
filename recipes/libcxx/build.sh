@@ -4,7 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
-: "${SYSROOT_TRIPLET:?rattler-build must provide sysroot_triplet}"
 : "${LIBCXX_VERSION:?rattler-build must provide LIBCXX_VERSION}"
 # Building libc++ itself must not inherit clang.cfg's installed libc++
 # include path: C wrapper include_next would select the old wrappers.
@@ -13,7 +12,7 @@ COMMON_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-argume
 LINK_FLAGS="${DEVKIT_LINK_FLAGS} --unwindlib=none -L${PREFIX}/lib/devkit/lib"
 
 CFLAGS="${COMMON_FLAGS}" CXXFLAGS="${COMMON_FLAGS} -nostdinc++ -nostdlib++" \
-LDFLAGS="${LINK_FLAGS}" DEVKIT_CMAKE_TARGET="${SYSROOT_TRIPLET}" \
+LDFLAGS="${LINK_FLAGS}" \
 devkit_cmake_configure_package -S "${SRC_DIR}/runtimes" -B build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN' \
   -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" \

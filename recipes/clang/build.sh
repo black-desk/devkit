@@ -4,7 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
-: "${SYSROOT_TRIPLET:?}"
 COMMON_FLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC --rtlib=compiler-rt"
 COMMON_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-arguments"
 LINK_FLAGS="${DEVKIT_LINK_FLAGS} --unwindlib=none -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -lgcc_s"

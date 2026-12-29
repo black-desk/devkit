@@ -13,7 +13,6 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 
 : "${PKGCONF_VERSION:?rattler-build must provide PKGCONF_VERSION}"
-: "${SYSROOT_TRIPLET:?rattler-build must provide SYSROOT_TRIPLET}"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"

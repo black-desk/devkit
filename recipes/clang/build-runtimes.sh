@@ -10,7 +10,6 @@ RUNTIME_LINK_FLAGS="--start-no-unused-arguments ${LINK_FLAGS} --end-no-unused-ar
 PRIVATE_LIBCXX_FLAGS="--start-no-unused-arguments --no-default-config --sysroot=${SYSROOT} --gcc-toolchain=${PREFIX}/lib/devkit/share/devkit/no-gcc --rtlib=compiler-rt --end-no-unused-arguments -O2 -fPIC"
 CFLAGS="${RUNTIME_C_FLAGS}" CXXFLAGS="${RUNTIME_CXX_FLAGS}" ASM="${CC}" \
 ASMFLAGS="${RUNTIME_C_FLAGS}" LDFLAGS="${RUNTIME_LINK_FLAGS}" \
-DEVKIT_CMAKE_TARGET="${SYSROOT_TRIPLET}" \
 devkit_cmake_configure -S "${SRC_DIR}/compiler-rt" -B runtime-build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN/..' \
   -DCMAKE_OBJCOPY="${OBJCOPY}" \

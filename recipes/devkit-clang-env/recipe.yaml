@@ -40,6 +40,7 @@ tests:
       - bash --noprofile --norc -c 'test "${CC}" = "$1/bin/clang" && test "${CXX}" = "$1/bin/clang++" && test "${LD}" = "$1/bin/ld.lld"' bash "${BUILD_PREFIX}"
       - unset SYSROOT_TRIPLET
       - source "${helper}"
+      - test "${SYSROOT_TRIPLET}" = x86_64-pc-linux-gnu
       - test "${SYSROOT}" = "${BUILD_PREFIX}/x86_64-pc-linux-gnu/sysroot"
 
 about:

@@ -8,16 +8,7 @@
 # cache paths before environment paths. Recipe arguments come last so they
 # can override the helper's cache defaults.
 devkit_cmake_configure() {
-  # Runtime builds opt in to an explicit target for compiler probes.
-  local -a target_args=()
-  if [[ -n "${DEVKIT_CMAKE_TARGET:-}" ]]; then
-    target_args=(
-      "-DCMAKE_C_COMPILER_TARGET=${DEVKIT_CMAKE_TARGET}"
-      "-DCMAKE_CXX_COMPILER_TARGET=${DEVKIT_CMAKE_TARGET}"
-      "-DCMAKE_ASM_COMPILER_TARGET=${DEVKIT_CMAKE_TARGET}"
-    )
-  fi
-
+  # Match the compiler target to the sysroot selected by clang-env.sh.
   CMAKE_GENERATOR=Ninja CMAKE_BUILD_TYPE=Release CMAKE_INSTALL_PREFIX="${PREFIX}" \
     command cmake \
       -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
@@ -30,7 +21,9 @@ devkit_cmake_configure() {
       -DCMAKE_NM="${NM}" \
       -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
       -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
-      "${target_args[@]}" \
+      -DCMAKE_C_COMPILER_TARGET="${SYSROOT_TRIPLET}" \
+      -DCMAKE_CXX_COMPILER_TARGET="${SYSROOT_TRIPLET}" \
+      -DCMAKE_ASM_COMPILER_TARGET="${SYSROOT_TRIPLET}" \
       "$@"
 }
 

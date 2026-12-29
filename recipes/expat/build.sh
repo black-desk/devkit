@@ -13,7 +13,6 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 
 : "${EXPAT_VERSION:?rattler-build must provide EXPAT_VERSION}"
-: "${SYSROOT_TRIPLET:?rattler-build must provide SYSROOT_TRIPLET}"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"

@@ -28,7 +28,8 @@ tests:
       - |
         source "${PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
         export AR=/tools/llvm-ar RANLIB=/tools/llvm-ranlib NM=/tools/llvm-nm
-        SYSROOT=/tools/sysroot
+        SYSROOT_TRIPLET=x86_64-example-linux-gnu
+        SYSROOT="/tools/${SYSROOT_TRIPLET}/sysroot"
         mkdir -p mock-bin
         cat >mock-bin/cmake <<'CMAKE'
         #!/usr/bin/env bash
@@ -52,6 +53,9 @@ tests:
         -DCMAKE_NM=/tools/llvm-nm
         -DCMAKE_BUILD_RPATH=${PREFIX}/lib/devkit/lib
         -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF
+        -DCMAKE_C_COMPILER_TARGET=${SYSROOT_TRIPLET}
+        -DCMAKE_CXX_COMPILER_TARGET=${SYSROOT_TRIPLET}
+        -DCMAKE_ASM_COMPILER_TARGET=${SYSROOT_TRIPLET}
         -DCMAKE_INSTALL_LIBDIR=lib/devkit/lib
         -DCMAKE_INSTALL_LIBEXECDIR=lib/devkit/libexec
         -DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share
@@ -62,12 +66,6 @@ tests:
         -DCMAKE_INSTALL_RPATH=\$ORIGIN
         EXPECTED
         diff -u expected actual
-
-        triplet=x86_64-example-linux-gnu
-        DEVKIT_CMAKE_TARGET="${triplet}" devkit_cmake_configure -S . -B runtime-build >actual
-        for language in C CXX ASM; do
-          grep -Fx -- "-DCMAKE_${language}_COMPILER_TARGET=${triplet}" actual
-        done
 
 about:
   homepage: https://github.com/black-desk/devkit
