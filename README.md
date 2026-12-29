@@ -21,6 +21,8 @@ possible; a smaller bootstrap closure alone does not justify disabling them.
 Compare actual upstream and conda-forge options before claiming parity. Discuss
 necessary reductions and their user-visible impact with the maintainer first.
 Design reasons and feature investigations live beside the affected recipes.
+See the [packaging guidelines](docs/packaging-guidelines.md) for shared recipe
+conventions.
 Cross-recipe questions remain in the [open review](docs/recipe-review.md).
 
 Bootstrap validation must cover the complete seed-free build and runtime
