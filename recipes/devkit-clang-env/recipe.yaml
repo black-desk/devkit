@@ -1,0 +1,54 @@
+schema_version: 1
+
+package:
+  name: devkit-clang-env
+  version: "1.0.0"
+
+source:
+  - path: clang-env.sh
+  - path: ../../LICENSES/MIT.txt
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  noarch: generic
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    - install -d -m 0755 "${PREFIX}/lib/devkit/share/devkit"
+    - install -m 0644 "${SRC_DIR}/clang-env.sh" "${PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+
+requirements: {}
+
+tests:
+  - package_contents:
+      files:
+        - lib/devkit/share/devkit/clang-env.sh
+
+  - script:
+      - BUILD_PREFIX="${PREFIX}/build-tools"
+      - SYSROOT_TRIPLET=x86_64-example-linux-gnu
+      - helper="${PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+      - mkdir -p "${BUILD_PREFIX}/bin" "${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot" "${BUILD_PREFIX}/x86_64-pc-linux-gnu/sysroot"
+      - install -m 0755 /dev/null "${BUILD_PREFIX}/bin/clang"
+      - install -m 0755 /dev/null "${BUILD_PREFIX}/bin/clang++"
+      - if (source "${helper}"); then exit 1; fi
+      - install -m 0755 /dev/null "${BUILD_PREFIX}/bin/ld.lld"
+      - source "${helper}"
+      - test "${SYSROOT}" = "${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
+      - test "${DEVKIT_LINK_FLAGS}" = "--ld-path=${LD} --rtlib=compiler-rt --unwindlib=libunwind -Wl,-rpath-link,${SYSROOT}/lib64"
+      - bash --noprofile --norc -c 'test "${CC}" = "$1/bin/clang" && test "${CXX}" = "$1/bin/clang++" && test "${LD}" = "$1/bin/ld.lld"' bash "${BUILD_PREFIX}"
+      - unset SYSROOT_TRIPLET
+      - source "${helper}"
+      - test "${SYSROOT}" = "${BUILD_PREFIX}/x86_64-pc-linux-gnu/sysroot"
+
+about:
+  homepage: https://github.com/black-desk/devkit
+  license: MIT
+  license_file: MIT.txt
+  summary: Shared Clang environment for devkit package builds
+  description: >-
+    Shell configuration that sets the compiler, LLVM tools, sysroot and linker
+    defaults for a channel build. Consumers declare Clang and the sysroot
+    separately so the helper can be built early in the closure.
+  repository: https://github.com/black-desk/devkit

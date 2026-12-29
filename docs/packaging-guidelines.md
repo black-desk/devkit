@@ -7,3 +7,5 @@
 - Use `install` with an explicit mode when installing files directly.
 - Set `build.dynamic_linking.binary_relocation: false` for every package output,
   including noarch outputs. This preserves the package's ELF RUNPATH.
+- Package shared build and test helpers and declare them in recipe requirements.
+  Keep `scripts/` for repository and CI orchestration.

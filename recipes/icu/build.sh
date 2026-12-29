@@ -1,29 +1,18 @@
 #!/usr/bin/env bash
 set -euxo pipefail
+
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET:-x86_64-pc-linux-gnu}/sysroot"
-export CC="${BUILD_PREFIX}/bin/clang"
-export CXX="${BUILD_PREFIX}/bin/clang++"
-DEVKIT_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
-export AR="${BUILD_PREFIX}/bin/llvm-ar"
-export RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib"
-export NM="${BUILD_PREFIX}/bin/llvm-nm"
-export STRIP="${BUILD_PREFIX}/bin/llvm-strip"
-export OBJCOPY="${BUILD_PREFIX}/bin/llvm-objcopy"
-export OBJDUMP="${BUILD_PREFIX}/bin/llvm-objdump"
-export READELF="${BUILD_PREFIX}/bin/llvm-readelf"
-export LD="${BUILD_PREFIX}/bin/ld.lld"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_FLAGS} -O2 -fPIC"
+export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
 # clang.cfg already selects libc++ headers. Adding a second copy from the
 # native host prefix breaks C wrapper include_next. Both prefixes select
 # the same libc++ package from the completed input generation.
 export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_FLAGS}"
-export LDFLAGS="${DEVKIT_FLAGS} --ld-path=${BUILD_PREFIX}/bin/ld.lld -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,-rpath,${PREFIX}/lib/devkit/lib"
-test -d "${SYSROOT}"
-test -x "${CC}"
+export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
+export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 unset LD_LIBRARY_PATH LD_PRELOAD ICU_DATA
 export CXXFLAGS="${CXXFLAGS} -std=c++17"
 # ICU runs newly built tools through its upstream loader-environment wrappers.

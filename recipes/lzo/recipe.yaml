@@ -24,6 +24,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - devkit-clang-env 1.0.*
     - cmake 3.31.*
     - ninja 1.13.*
     - gnuconfig 2025.07.*

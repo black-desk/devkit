@@ -2,6 +2,7 @@
   "devkit-check-package",
   "gnuconfig",
   "sysroot",
+  "devkit-clang-env",
   "llvm-libgcc",
   "libcxx",
   "patchelf",

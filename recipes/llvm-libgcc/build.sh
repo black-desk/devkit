@@ -2,18 +2,11 @@
 set -euxo pipefail
 
 : "${SYSROOT_TRIPLET:?rattler-build must provide sysroot_triplet}"
-SYSROOT="${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
-test -d "${SYSROOT}"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-export CC="${BUILD_PREFIX}/bin/clang"
-export CXX="${BUILD_PREFIX}/bin/clang++"
-COMMON_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -O2 -fPIC"
-test -x "${CC}"
-test -x "${CXX}"
-
-LINKER="${BUILD_PREFIX}/bin/ld.lld"
-test -x "${LINKER}"
-LINK_FLAGS="--ld-path=${LINKER} --rtlib=compiler-rt --unwindlib=none -Wl,-rpath-link,${SYSROOT}/lib64"
+COMMON_FLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
+# Building the unwinder must not pull in the previous unwinder by default.
+LINK_FLAGS="${DEVKIT_LINK_FLAGS} --unwindlib=none"
 
 cmake -S "${SRC_DIR}/llvm-libgcc" -B build -G Ninja \
   -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
@@ -28,9 +21,9 @@ cmake -S "${SRC_DIR}/llvm-libgcc" -B build -G Ninja \
   -DCMAKE_C_COMPILER="${CC}" \
   -DCMAKE_CXX_COMPILER="${CXX}" \
   -DCMAKE_ASM_COMPILER="${CC}" \
-  -DCMAKE_AR="${BUILD_PREFIX}/bin/llvm-ar" \
-  -DCMAKE_RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib" \
-  -DCMAKE_NM="${BUILD_PREFIX}/bin/llvm-nm" \
+  -DCMAKE_AR="${AR}" \
+  -DCMAKE_RANLIB="${RANLIB}" \
+  -DCMAKE_NM="${NM}" \
   -DCMAKE_C_COMPILER_TARGET=x86_64-pc-linux-gnu \
   -DCMAKE_CXX_COMPILER_TARGET=x86_64-pc-linux-gnu \
   -DCMAKE_ASM_COMPILER_TARGET=x86_64-pc-linux-gnu \

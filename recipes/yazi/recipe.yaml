@@ -27,6 +27,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - devkit-clang-env 1.0.*
     - make 4.4.*
     - sysroot_linux-64 ==2.28
     - rustup 1.29.*

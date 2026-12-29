@@ -18,6 +18,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - devkit-clang-env 1.0.*
     - sysroot_linux-64 ==2.28
     - rustup 1.29.*
     - rust-toolchain-lock 1.98.*

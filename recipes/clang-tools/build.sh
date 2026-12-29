@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-SYSROOT="${BUILD_PREFIX}/x86_64-pc-linux-gnu/sysroot"
-COMMON_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -O2 -fPIC"
+COMMON_FLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
 # LLVM adds -stdlib=libc++ too; with the config's -nostdinc++, its compile-only
 # warning would otherwise make CMake's -Werror capability checks fail.
 CXX_FLAGS="${COMMON_FLAGS} -Wno-unused-command-line-argument"
-LINK_FLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${SYSROOT}/lib64"
+LINK_FLAGS="${DEVKIT_LINK_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 
 # Use Clang's supported standalone build against the installed channel LLVM.
 # This is also how conda-forge attaches clang-tools-extra to standalone Clang.
@@ -22,11 +23,11 @@ cmake -S "${SRC_DIR}/clang" -B build -G Ninja \
 	-DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
 	"-DCMAKE_INSTALL_RPATH=\$ORIGIN/../lib/devkit/lib" \
 	-DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
-	-DCMAKE_C_COMPILER="${BUILD_PREFIX}/bin/clang" \
-	-DCMAKE_CXX_COMPILER="${BUILD_PREFIX}/bin/clang++" \
-	-DCMAKE_ASM_COMPILER="${BUILD_PREFIX}/bin/clang" \
-	-DCMAKE_AR="${BUILD_PREFIX}/bin/llvm-ar" \
-	-DCMAKE_RANLIB="${BUILD_PREFIX}/bin/llvm-ranlib" \
+	-DCMAKE_C_COMPILER="${CC}" \
+	-DCMAKE_CXX_COMPILER="${CXX}" \
+	-DCMAKE_ASM_COMPILER="${CC}" \
+	-DCMAKE_AR="${AR}" \
+	-DCMAKE_RANLIB="${RANLIB}" \
 	-DCMAKE_C_FLAGS="${COMMON_FLAGS}" \
 	-DCMAKE_CXX_FLAGS="${CXX_FLAGS}" \
 	-DCMAKE_EXE_LINKER_FLAGS="${LINK_FLAGS}" \

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export DEVKIT_LUA_CC="${BUILD_PREFIX}/bin/clang"
-export DEVKIT_LUA_FLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+export DEVKIT_LUA_CC="${CC}"
+export DEVKIT_LUA_FLAGS="${DEVKIT_CLANG_FLAGS}"
 # Luamake's bootstrap and generated Ninja rules otherwise hardcode GNU runtime
 # linkage. Patch only that toolchain integration, retaining all LuaLS features.
 python3 "${RECIPE_DIR}/prepare.py"
@@ -13,7 +15,7 @@ python3 "${RECIPE_DIR}/prepare.py"
 )
 # The bootstrap uses the build toolchain runtime; the final ELF uses host libs.
 3rd/luamake/luamake -compiler clang -cc "${DEVKIT_LUA_CC} ${DEVKIT_LUA_FLAGS}" \
-	-ar "${BUILD_PREFIX}/bin/llvm-ar" \
+	-ar "${AR}" \
 	-ldflags " ${DEVKIT_LUA_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib" \
 	rebuild -notest -j "2"
 install_root="${PREFIX}/lib/devkit/libexec/lua-language-server"

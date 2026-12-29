@@ -27,6 +27,7 @@ outputs:
     requirements:
       build:
         - clang 23.1.*
+        - devkit-clang-env 1.0.*
         - make 4.4.*
         - pkgconf 3.0.*
         - gnuconfig 2025.07.*
