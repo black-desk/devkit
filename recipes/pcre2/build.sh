@@ -9,10 +9,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
-export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
-export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 
 # Match forge's complete interfaces and use upstream's relocatable CMake exports.
 # libedit supplies pcre2test's readline interface without another readline library.

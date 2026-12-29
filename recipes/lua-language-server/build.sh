@@ -16,7 +16,7 @@ python3 "${RECIPE_DIR}/prepare.py"
 # The bootstrap uses the build toolchain runtime; the final ELF uses host libs.
 3rd/luamake/luamake -compiler clang -cc "${DEVKIT_LUA_CC} ${DEVKIT_LUA_FLAGS}" \
 	-ar "${AR}" \
-	-ldflags " ${DEVKIT_LUA_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib" \
+	-ldflags " ${LDFLAGS}" \
 	rebuild -notest -j "2"
 install_root="${PREFIX}/lib/devkit/libexec/lua-language-server"
 mkdir -p "${install_root}/bin" "${PREFIX}/bin"

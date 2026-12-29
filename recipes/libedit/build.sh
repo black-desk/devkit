@@ -14,13 +14,7 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
-# clang.cfg already selects libc++ headers. Adding a second copy from the
-# native host prefix breaks C wrapper include_next. Both prefixes select
-# the same libc++ package from the completed input generation.
-export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
-export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,-rpath,${PREFIX}/lib/devkit/lib"
+export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 export CPPFLAGS="${CPPFLAGS} -I${PREFIX}/lib/devkit/include/ncurses-6.6 -I${PREFIX}/lib/devkit/include/ncurses-6.6/ncurses"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${SRC_DIR}/src/.libs"

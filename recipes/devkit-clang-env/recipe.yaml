@@ -37,6 +37,14 @@ tests:
       - source "${helper}"
       - test "${SYSROOT}" = "${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
       - test "${DEVKIT_LINK_FLAGS}" = "--ld-path=${LD} --rtlib=compiler-rt --unwindlib=libunwind -Wl,-rpath-link,${SYSROOT}/lib64"
+      - >-
+        bash --noprofile --norc -eu -c '
+        test "${CFLAGS}" = "$1 -O2 -fPIC" &&
+        test "${CXXFLAGS}" = "${CFLAGS}" &&
+        test "${CPPFLAGS}" = "$1" &&
+        test "${ASMFLAGS}" = "${CFLAGS}" &&
+        test "${LDFLAGS}" = "$1 -L$2/lib/devkit/lib -Wl,-rpath-link,$2/lib/devkit/lib"'
+        bash "${DEVKIT_CLANG_FLAGS}" "${PREFIX}"
       - bash --noprofile --norc -c 'test "${CC}" = "$1/bin/clang" && test "${CXX}" = "$1/bin/clang++" && test "${LD}" = "$1/bin/ld.lld"' bash "${BUILD_PREFIX}"
       - unset SYSROOT_TRIPLET
       - source "${helper}"
@@ -49,7 +57,7 @@ about:
   license_file: MIT.txt
   summary: Shared Clang environment for devkit package builds
   description: >-
-    Shell configuration that sets the compiler, LLVM tools, sysroot and linker
-    defaults for a channel build. Consumers declare Clang and the sysroot
+    Shell configuration that sets the compiler, LLVM tools, sysroot and build
+    flags for a channel build. Consumers declare Clang and the sysroot
     separately so the helper can be built early in the closure.
   repository: https://github.com/black-desk/devkit

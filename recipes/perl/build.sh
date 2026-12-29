@@ -19,12 +19,9 @@ esac
 # Keep compiler paths in the prefix tracked by Conda's text relocation.
 test "${BUILD_PREFIX}" = "${PREFIX}"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
 # clang.cfg already selects libc++ headers; adding them again breaks the
 # C wrapper headers' include_next search.
-export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
-export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib -Wl,-rpath,${PREFIX}/lib/devkit/lib"
+export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 # Linux hints otherwise query /usr/bin/gcc and may discover host DB/crypt.
 # Set the supported discovery overrides explicitly for both compiler variants.
 PERL_LIBRARY_PATH="${PREFIX}/lib/devkit/lib ${SYSROOT}/lib64"

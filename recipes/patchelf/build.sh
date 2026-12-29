@@ -12,18 +12,14 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
-export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
 # The unwinder comes from the closure's llvm-libgcc. Several tests require a
 # fixture without an rpath, so set the installed binary's relocatable RUNPATH
 # below with the newly built patchelf. The finalizer depends on patchelf.
-export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 
 # Test fixtures invoke CC or CXX directly, so include the selected sysroot
 # configuration and LLD in those commands.
-link_flags="--start-no-unused-arguments -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib --end-no-unused-arguments"
+link_flags="--start-no-unused-arguments ${DEVKIT_HOST_LINK_FLAGS} --end-no-unused-arguments"
 export CC="${CC} ${DEVKIT_CLANG_FLAGS} ${link_flags}"
 export CXX="${CXX} ${DEVKIT_CLANG_FLAGS} ${link_flags}"
 

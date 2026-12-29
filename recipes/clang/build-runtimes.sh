@@ -3,12 +3,11 @@
 # Compiler-rt probes add -nodefaultlibs/-Werror. Scope unused-argument handling
 # to our driver configuration so those probes still diagnose their own flags.
 RUNTIME_C_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-arguments"
-RUNTIME_CXX_FLAGS="--start-no-unused-arguments ${CXX_FLAGS} --end-no-unused-arguments"
 RUNTIME_LINK_FLAGS="--start-no-unused-arguments ${LINK_FLAGS} --end-no-unused-arguments"
 # The private fuzzer libc++ supplies its own C++ headers. In particular, do
 # not inherit the recipe's clang.cfg, which also adds installed libc++ headers.
 PRIVATE_LIBCXX_FLAGS="--start-no-unused-arguments --no-default-config --sysroot=${SYSROOT} --gcc-toolchain=${PREFIX}/lib/devkit/share/devkit/no-gcc --rtlib=compiler-rt --end-no-unused-arguments -O2 -fPIC"
-CFLAGS="${RUNTIME_C_FLAGS}" CXXFLAGS="${RUNTIME_CXX_FLAGS}" ASM="${CC}" \
+CFLAGS="${RUNTIME_C_FLAGS}" CXXFLAGS="${RUNTIME_C_FLAGS}" \
 ASMFLAGS="${RUNTIME_C_FLAGS}" LDFLAGS="${RUNTIME_LINK_FLAGS}" \
 devkit_cmake_configure -S "${SRC_DIR}/compiler-rt" -B runtime-build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN/..' \

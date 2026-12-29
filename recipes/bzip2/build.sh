@@ -14,14 +14,7 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
-# clang.cfg already selects libc++ headers. Adding a second copy from the
-# native host prefix breaks C wrapper include_next. Both prefixes select
-# the same libc++ package from the completed input generation.
-export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
 # Make expands $$ once; shell quotes preserve the literal loader token.
-export LDFLAGS="${DEVKIT_CLANG_FLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 NATIVE_LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN:\$\$ORIGIN/../lib/devkit/lib'"
 export CFLAGS="${CFLAGS} -Wall -Winline -D_FILE_OFFSET_BITS=64"
 # Build libraries/tools separately from the upstream fixture target.
