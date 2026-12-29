@@ -110,7 +110,10 @@ def index(channel: Path, *archives):
         for archive in archives:
             if archive.parent.name != subdir:
                 continue
-            packages[archive.name] = FP.archive_info(archive)
+            packages[archive.name] = {
+                **FP.archive_info(archive),
+                "sha256": FP.sha256_file(archive),
+            }
         path = channel / subdir / "repodata.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(
@@ -531,6 +534,30 @@ class FingerprintsTests(unittest.TestCase):
             new.unlink()
             with self.assertRaisesRegex(ValueError, new.name):
                 FP.table_init(channel.as_uri())
+
+    def test_manifest_drops_only_missing_superseded_archives(self):
+        channel = self.root / "manifest-channel"
+        old = make_conda(channel, "pkg", "2026b", 7, "h1_7", {"bin/x": b"old"})
+        previous = make_conda(channel, "pkg", "2026c", 0, "h1_0", {"bin/x": b"prev"})
+        current = make_conda(channel, "pkg", "2026c", 1, "h1_1", {"bin/x": b"new"})
+        index(channel, old, previous, current)
+        table = FP.table_init(channel.as_uri())
+
+        index(channel, current)
+        with self.assertRaisesRegex(ValueError, "missing from repodata"):
+            FP.validate_manifest(channel.as_uri(), table)
+        reconciled = FP.validate_manifest(channel.as_uri(), table, drop_superseded=True)
+        self.assertEqual(reconciled["packages"], [FP.archive_entry(current)])
+
+        index(channel, old, previous)
+        with self.assertRaisesRegex(ValueError, "missing from repodata"):
+            FP.validate_manifest(channel.as_uri(), table, drop_superseded=True)
+
+        index(channel, old, previous, current)
+        entry = next(row for row in table["packages"] if row["filename"] == old.name)
+        entry["sha256"] = "different"
+        with self.assertRaisesRegex(ValueError, "disagrees with repodata"):
+            FP.validate_manifest(channel.as_uri(), table, drop_superseded=True)
 
     def test_decide_takes_the_published_archive_or_builds(self):
         channel = self.root / "channel"

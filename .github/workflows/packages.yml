@@ -110,7 +110,7 @@ jobs:
               --output "$table"
           fi
           pixi run bash "$graph" fingerprints validate-manifest \
-            --channel "$DEVKIT_CHANNEL" --table "$table"
+            --channel "$DEVKIT_CHANNEL" --table "$table" --drop-superseded --output "$table"
           echo "generation=$generation" >>"$GITHUB_OUTPUT"
 
       - name: Validate revisions and write build plan

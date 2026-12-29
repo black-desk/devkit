@@ -3,7 +3,7 @@ name = "devkit-dependency-graph"
 version = "0.1.0"
 description = "Rendered recipe dependency graph and affected build planner"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["py-rattler==0.30.2"]
 
 [tool.uv]
 package = false
