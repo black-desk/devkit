@@ -11,8 +11,8 @@ source:
   - url: https://github.com/llvm/llvm-project/releases/download/llvmorg-${{ version }}/llvm-project-${{ version }}.src.tar.xz
     sha256: c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34
     patches:
-      - patches/libgcc-soname.patch
-      - patches/relative-builtins-install.patch
+      - patches/0001-Use-libgcc_s.so.1-as-the-unwinder-SONAME.patch
+      - patches/0002-Resolve-builtins-install-paths-relatively.patch
 
 outputs:
   - package:
@@ -55,6 +55,8 @@ outputs:
             - lib/devkit/lib/linux/clang_rt.crtbegin-x86_64.o
             - lib/devkit/lib/linux/clang_rt.crtend-x86_64.o
       - script:
+          # Let runtime-probe load the unwinder explicitly. Its RUNPATH lets
+          # the second invocation find the libunwind alias by name.
           - >-
             "${PREFIX}/bin/clang" --no-default-config
             --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg"
@@ -63,6 +65,7 @@ outputs:
             tests/runtime.c -ldl "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
             -o runtime-probe
           - readelf -d "${PREFIX}/lib/devkit/lib/libgcc_s.so.1" | grep -F '(RUNPATH)'
+          # Each invocation starts with a fresh dynamic-loader state.
           - ./runtime-probe "${PREFIX}/lib/devkit/lib/libgcc_s.so.1"
           - ./runtime-probe libunwind.so.1
         requirements:

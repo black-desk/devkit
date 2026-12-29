@@ -1,16 +1,36 @@
+From 1e2c932851a1fc4be948a56def7eeb37c924a20a Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Mon, 12 Oct 2026 10:19:39 +0800
+Subject: [PATCH 1/2] Use libgcc_s.so.1 as the unwinder SONAME
+
+glibc backtrace opens libgcc_s.so.1 by name. When the already loaded
+LLVM unwinder advertises libunwind.so.1, a filename alias alone does
+not register the libgcc SONAME. In the channel's private library layout
+glibc could then load a second unwinder from the host.
+
+Give the shared object the libgcc SONAME and keep the libunwind names
+as symlinks to it, so both names refer to the same loaded implementation.
+
+Assisted-by: LLM
+---
+ llvm-libgcc/CMakeLists.txt | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/llvm-libgcc/CMakeLists.txt b/llvm-libgcc/CMakeLists.txt
+index a29744732793..63f294a6c1a3 100644
 --- a/llvm-libgcc/CMakeLists.txt
 +++ b/llvm-libgcc/CMakeLists.txt
-@@ -108,6 +108,9 @@
+@@ -108,6 +108,9 @@ set(LIBUNWIND_HAS_GCC_LIB OFF)
  set(LIBUNWIND_HAS_GCC_S_LIB OFF)
  add_subdirectory(${LLVM_LIBGCC_LIBUNWIND_PATH} ${LLVM_LIBGCC_LIBUNWIND_BINARY_DIR})
-
+ 
 +# Advertise the identity requested by glibc, retaining libunwind aliases.
 +set_target_properties(unwind_shared PROPERTIES OUTPUT_NAME "gcc_s")
 +
  add_custom_target(gcc_s.ver
    SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/gcc_s.ver.in
    COMMAND ${CMAKE_C_COMPILER} -E
-@@ -146,9 +149,9 @@
+@@ -146,9 +149,9 @@ add_custom_target(llvm-libgcc ALL
    DEPENDS unwind_shared unwind_static clang_rt.builtins-${COMPILER_RT_DEFAULT_TARGET_ARCH}
    COMMAND ${CMAKE_COMMAND} -E create_symlink ${LLVM_LIBGCC_COMPILER_RT} libgcc.a
    COMMAND ${CMAKE_COMMAND} -E create_symlink libunwind.a libgcc_eh.a
@@ -21,12 +41,12 @@
 +  COMMAND ${CMAKE_COMMAND} -E create_symlink libgcc_s.so.1 libunwind.so.1
 +  COMMAND ${CMAKE_COMMAND} -E create_symlink libgcc_s.so libunwind.so
  )
-
+ 
  install(TARGETS unwind_shared unwind_static
-@@ -161,7 +164,7 @@
+@@ -161,7 +164,7 @@ install(TARGETS clang_rt.builtins-${COMPILER_RT_DEFAULT_TARGET_ARCH}
    ARCHIVE DESTINATION ${LLVM_LIBGCC_INSTALL_LIBRARY_DIR}/${install_dir_builtins} COMPONENT llvm-libgcc
    RUNTIME DESTINATION ${LLVM_LIBGCC_INSTALL_RUNTIME_DIR}/${install_dir_builtins} COMPONENT llvm-libgcc)
-
+ 
 -foreach(VAR libgcc.a libgcc_eh.a libgcc_s.so.1.0 libgcc_s.so.1 libgcc_s.so)
 +foreach(VAR libgcc.a libgcc_eh.a libunwind.so.1.0 libunwind.so.1 libunwind.so)
    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${VAR}
