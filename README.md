@@ -39,8 +39,8 @@ tests does not establish a self-hosting fixed point.
   every finished application must carry at runtime.
 - Derive package dependency graphs from rendered recipe metadata instead of
   maintaining a second graph by hand.
-- Rebuild conservatively. Output-equivalence pruning can be added later, but it
-  is not part of the initial release policy.
+- Rebuild conservatively. Reuse package archives with matching build inputs and
+  verify rebuilt outputs before publication.
 - Separate bootstrap generations from the stable channel so bootstrap changes
   can be validated before users see them.
 
@@ -120,16 +120,10 @@ separately by `uv` through `scripts/dependency-graph/pyproject.toml` and
 `uv.lock`; Pixi supplies `uv` itself. Channel validation uses Rattler's Conda
 version ordering to identify superseded archives.
 
-## Migration plan
+## Maintenance plan
 
-The current migration first validates the LLVM bootstrap closure, then its
-result-only rebuild, and then all ordinary recipes and affected-build CI.
-Default compiler behavior and explicit channel behavior are checked separately.
-Unexpected design constraints are discussed before broadening the
-implementation.
-
-macOS, release manifests and promotion remain later work. A completed seed build
-does not establish a verified self-hosting fixed point.
+See the [maintenance plan](docs/maintenance-plan.md) for the order of upcoming
+package additions, CI changes and release work.
 
 ## Platform and compiler policy
 
@@ -334,18 +328,10 @@ and [usage notes](docs/usage.md#compiler-modes) for invocation examples.
 
 ## Known gaps before stable promotion
 
-- Design and add `osx-arm64` builds; the compiler and SDK strategy is pending.
-- Define remote retirement/publication semantics beyond the explicit local
-  retirement manifest. Unlisted deletion and rename remain rejected.
-- Extend graph rendering to multiple platforms and multiple variants per output.
-- Add channel-wide filename collision checks and release promotion.
-- Record release provenance as described in the
-  [maintenance plan](docs/maintenance-plan.md#channel-metadata-and-retirement).
-- Replace current Rocky Linux mirror URLs with immutable vault URLs if archive
-  stability requires it.
-- Complete LLVM self-hosting and ordinary-package runtime audits, including
-  execution on hosts with older system runtimes.
-- Define and test the oldest supported host glibc baseline.
+See
+[stable release and platform tasks](docs/maintenance-plan.md#stable-releases-and-additional-targets)
+and
+[channel retirement](docs/maintenance-plan.md#channel-metadata-and-retirement).
 
 ## Closure command reference
 

@@ -1,35 +1,8 @@
 # Maintenance plan
 
-This document tracks unfinished work and the evidence needed to finish it.
-Current build, verification and publication behavior is documented in
-[Package CI](package-ci.md). Packaging and installation policy lives in
-[Development layout](development-layout.md).
-
-## Verify the published channel
-
-- After [PR #68](https://github.com/black-desk/devkit/pull/68) lands and main
-  publishes successfully, run the manual reproducibility audit across all
-  recipes. Check the report for payload and runtime dependency differences,
-  missing archives and build failures, and check the fingerprint table against
-  repodata. Audit the new generation after publication so the recipes and
-  archives describe the same build method.
-- The last recorded full audit rebuilt 98 recipes and found one difference. The
-  `uv` rebuild inherited the runner's 57-bit address layout in vendored
-  jemalloc. The recipe now pins the address width and hugepage size. Focused
-  audits verified the fix, but predate the current closure and cache workflow.
-  Use the next full audit to check the published result.
-  [Full audit](https://github.com/black-desk/devkit/actions/runs/51745315859)
-- Confirm the first main run after #68 imports matching PR archives and
-  reproducibility records. Check a closure slot that reaches its deadline and
-  confirm the next slot can replay completed builds from the uploaded cache.
-  Refresh `scripts/bootstrap-estimates.json` using measured durations from the
-  current closure, including upstream suites where enabled. Separate time spent
-  building from time spent taking cached archives.
-- Measure how much CI time goes to repeated solves and installed-package tests.
-  PRs currently schedule all recipes and only prune individual builds through
-  their input fingerprints. To skip tests, first define a test input fingerprint
-  that covers the package under test, the installed test dependency closure, and
-  the test definitions and files. A build fingerprint omits that environment.
+This document tracks unfinished work. See [Package CI](package-ci.md) for the
+current workflow, [Development layout](development-layout.md) for shared policy
+and [Recipe review](recipe-review.md) for open recipe findings.
 
 ## Package build and test tools
 
@@ -41,12 +14,8 @@ Current build, verification and publication behavior is documented in
   that provides `awk`. Omit `env` from the coreutils output. Declare the tools
   where builds and installed-package tests use them.
 - Package Meson with the existing channel Python and use it to build pkgconf and
-  GLib.
-- Package `rattler-build` for running builds and tests with the channel's tool.
-  Treat a Pixi package as a separate task.
-
-Use the upstream standalone micromamba for first installs and the Pixi
-environment's mamba for the CI closure install check.
+  GLib. This can start before the CPython source build.
+- Package `rattler-build` for channel builds and installed-package tests.
 
 ## Build CPython from source
 
@@ -62,29 +31,65 @@ environment's mamba for the CI closure install check.
   into separate packages, and where the bytecode normalizer belongs if they
   split.
 
-## Package vendored libraries
+## Verify the published channel
 
-Package the Lua library used by `yazi` and the jemalloc used by `yazi`, `uv` and
-`difftastic`. Use the existing build hooks documented beside
-`recipes/yazi/build.sh`. Verify that the shared Lua package preserves the
-deterministic source ordering, and move jemalloc's address-width and hugepage
-settings into its own recipe. Preserve the symbol prefix expected by the Rust
-bindings and arrange `yazi`'s allocator configuration when linking the packaged
-library.
+- After the next successful publication, run the full reproducibility audit.
+  Compare payloads and runtime dependencies, and check the manifest against
+  repodata. Include `uv` because the fix for host-dependent jemalloc output has
+  only had focused validation.
+  [Previous full audit](https://github.com/black-desk/devkit/actions/runs/51745315859)
+- Confirm that a closure slot reaching its deadline uploads work that the next
+  slot can reuse. Refresh `scripts/bootstrap-estimates.json` from current build
+  and upstream test times. Track cache restores separately.
+- Verify the first scheduled
+  [channel snapshot](../.github/workflows/channel-snapshot.yml) by checking the
+  part hashes and extracting the channel. Keep one or two verified recovery
+  snapshots in GitHub Releases.
+
+## Isolate package tests and builds
+
+- Once the tools are available, run `rattler-build test` in a filesystem
+  sandbox. Give it the test prefix and the allowed host files, including
+  `/usr/bin/env` and the glibc loader and libraries. Keep network access
+  available. Verify that tests can use declared tools and fail when they try to
+  read a masked host file.
+- Apply the same approach to recipe builds after the test boundary is working.
+  Identify the remaining build-only tools by running with that boundary.
+- Measure time spent solving and running installed-package tests. Use the
+  test-environment solve from
+  [rattler-build PR #3055](https://github.com/prefix-dev/rattler-build/pull/3055)
+  once available. Fingerprint the tested archive, installed test dependencies
+  and test definitions before reusing a previous result.
+
+## Migrate CI tools after the packages are available
+
+- Keep Pixi as the external CI entry point and the upstream standalone
+  micromamba as the first-install tool for users.
+- Move CI tool dependencies to the published Devkit channel as their packages
+  become available. Use Pixi for the closure-only solve and install check when
+  migrating the CI tools. Preserve the checks for package names and channel
+  provenance. The current check uses the mamba supplied by Pixi.
+- Keep the current CI lock during package additions. When migrating to the
+  current published generation, resolve the CI tools once per run and share the
+  result across build, verification and resume jobs. If those archives can be
+  retired while the run is active, save copies as expiring CI artifacts. Include
+  the resolved build tools in the input fingerprint before reusing builds.
 
 ## Channel metadata and retirement
 
-- Define how to retire packages in the published channel. The planner already
-  accepts explicit entries in `retired-packages.json`. The remaining work is to
-  handle remote removal and compatibility for consumers of the retired names.
-  Review exact pins before retiring older package versions.
-- Record publication provenance beyond the fingerprint table and uploaded
-  archive list. Keep the recipe revision, the channel generation and enough
-  information about the solved build inputs and selected outputs to trace a
-  release.
+- After adding the tools and moving CI to per-run resolution, extend the cleanup
+  policy to keep only the current package set on prefix.dev. Before removing
+  older versions, solve using only the proposed retained set. Rebuild consumers
+  whose exact pins still need an older archive.
+- Extend `retired-packages.json` handling to remote removal of retired package
+  names. Record the source revision, channel generation and resolved build
+  inputs needed to trace each publication.
 
 ## Deferred work
 
+- Package the Lua library used by `yazi` and the jemalloc used by `yazi`, `uv`
+  and `difftastic`. Preserve Lua source ordering and jemalloc's address-width,
+  hugepage and Rust symbol-prefix settings.
 - Add per-recipe resume support when a single build approaches the job budget.
   This also makes it possible to revisit Rust from source. Stage-two `rustc`
   needs a matching LLVM major version and has been estimated at four to six
@@ -94,6 +99,15 @@ library.
 - Enable warnings as errors for channel builds after the CPython migration.
   Resolve the Clang warnings from flags that reach compilation steps where they
   have no effect.
-- Submit the local reproducibility patches for Neovim's generators and the libuv
-  user-namespace test adjustments upstream. The patch headers record the
-  behavior each change addresses.
+- Submit the patches in [the upstream patch list](upstream-patches.txt) and the
+  Neovim generator patch.
+
+### Stable releases and additional targets
+
+- Run representative installed packages on a glibc 2.28 host. Keep the runtime
+  check separate from the ELF symbol-version audit.
+- Add channel-wide filename collision checks and stable release promotion.
+- Decide the compiler and SDK strategy for `osx-arm64` and extend graph
+  rendering to cover additional platforms and variants.
+- Check whether the pinned Rocky RPMs need vault URLs for long-term source
+  availability.
