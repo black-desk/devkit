@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "3.4.8"
-
 package:
   name: libffi
-  version: ${{ version }}
+  version: "3.4.8"
 
 source:
   - url: https://github.com/libffi/libffi/releases/download/v3.4.8/libffi-3.4.8.tar.gz

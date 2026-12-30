@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "1.51"
-
 package:
   name: libgpg-error
-  version: ${{ version }}
+  version: "1.51"
 
 source:
   - url: https://www.gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-1.51.tar.bz2

@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "0.6.0"
-
 package:
   name: pynvim
-  version: ${{ version }}
+  version: "0.6.0"
 
 source:
   - url: https://files.pythonhosted.org/packages/54/2d/c28b9293975ed9ee05e52f1d316cb402ba6edb232baa0497754a70182ca2/pynvim-0.6.0-py3-none-any.whl

@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 2.11.3
 package:
   name: libutf8proc
-  version: ${{ version }}
+  version: 2.11.3
 source:
   - url: https://github.com/juliastrings/utf8proc/archive/v2.11.3.tar.gz
     sha256: abfed50b6d4da51345713661370290f4f4747263ee73dc90356299dfc7990c78

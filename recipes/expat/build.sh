@@ -3,7 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-# The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
   0 | 1) ;;
   *)

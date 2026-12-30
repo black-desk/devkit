@@ -80,7 +80,8 @@ tests:
         - lib/devkit/libexec/pcre2/bin/pcre2-config
 
   - script:
-      - export PKG_CONFIG_PATH="${PREFIX}/lib/devkit/lib/pkgconfig"
+      - export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
+      - unset PKG_CONFIG_PATH
       - test "$(command -v pkg-config)" = "${PREFIX}/bin/pkg-config"
       - pc_path="$("${PREFIX}/bin/pkg-config" --path libpcre2-8)"
       - cflags="$("${PREFIX}/bin/pkg-config" --cflags libpcre2-8)"

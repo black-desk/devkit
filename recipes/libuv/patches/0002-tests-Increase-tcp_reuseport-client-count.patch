@@ -1,0 +1,26 @@
+From 352a72bf54a983dbe3c21f6bd37fd4b1270d576f Mon Sep 17 00:00:00 2001
+From: Peter Steinberger <steipete@gmail.com>
+Date: Sat, 10 Oct 2026 10:06:22 +0000
+Subject: [PATCH 2/2] tests: Increase tcp_reuseport client count
+
+Linux hashes connections when choosing an SO_REUSEPORT listener.
+Use a larger sample so both listeners are likely to receive connections.
+
+Backport the test hunk from 84318be9a4568f1ea3c897c0db0d3504d2b8ebde.
+---
+ test/test-tcp-reuseport.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/test/test-tcp-reuseport.c b/test/test-tcp-reuseport.c
+index db77ff222f56..808b032a99a4 100644
+--- a/test/test-tcp-reuseport.c
++++ b/test/test-tcp-reuseport.c
+@@ -54,7 +54,7 @@ TEST_IMPL(tcp_reuseport) {
+ #else
+ 
+ #define NUM_LISTENING_THREADS 2
+-#define MAX_TCP_CLIENTS 10
++#define MAX_TCP_CLIENTS 100
+ 
+ static uv_tcp_t tcp_connect_handles[MAX_TCP_CLIENTS];
+ static uv_connect_t tcp_connect_requests[MAX_TCP_CLIENTS];

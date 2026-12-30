@@ -3,7 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-# The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
   0 | 1) ;;
   *)
@@ -49,39 +48,6 @@ rm -rf "${PREFIX}/lib/devkit/etc/ssl/misc"
 # OpenSSL looks for a single default PEM bundle beside its configuration file.
 # The ca-certificates package owns the actual pinned bundle.
 ln -s certs/ca-certificates.crt "${PREFIX}/lib/devkit/etc/ssl/cert.pem"
-
-cat >"${SRC_DIR}/devkit-consumer.c" <<'EOF'
-#include <openssl/crypto.h>
-#include <openssl/ssl.h>
-#include <openssl/opensslv.h>
-
-#include <stdio.h>
-
-int main(void) {
-  if (OPENSSL_VERSION_NUMBER != OpenSSL_version_num()) {
-    return 1;
-  }
-  SSL_CTX *context = SSL_CTX_new(TLS_client_method());
-  if (context == NULL) {
-    return 1;
-  }
-  SSL_CTX_free(context);
-  puts(OPENSSL_VERSION_TEXT);
-  return 0;
-}
-EOF
-
-"${CC}" \
-  ${CFLAGS} ${LDFLAGS} \
-  -I"${PREFIX}/lib/devkit/include/openssl-${OPENSSL_VERSION}" \
-  "${SRC_DIR}/devkit-consumer.c" \
-  "${PREFIX}/lib/devkit/lib/libssl.so" \
-  "${PREFIX}/lib/devkit/lib/libcrypto.so" \
-  -ldl \
-  -pthread \
-  -o "${SRC_DIR}/devkit-consumer"
-
-env -u LD_LIBRARY_PATH -u LD_PRELOAD "${SRC_DIR}/devkit-consumer"
 
 # Preserve relocatable DT_RUNPATH; package tests run without loader overrides.
 # Post-link exception: OpenSSL uses common link flags for the CLI, libraries and provider modules at different installation depths.

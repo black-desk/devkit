@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 0.8.0
 package:
   name: tree-sitter-query
-  version: ${{ version }}
+  version: 0.8.0
 source:
   - url: https://github.com/tree-sitter-grammars/tree-sitter-query/archive/v0.8.0.tar.gz
     sha256: c2b23b9a54cffcc999ded4a5d3949daf338bebb7945dece229f832332e6e6a7d

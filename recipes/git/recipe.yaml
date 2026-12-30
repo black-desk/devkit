@@ -2,11 +2,6 @@ schema_version: 1
 
 context:
   version: "2.56.0"
-  openssl_version: "3.5.9"
-  curl_version: "8.22.0"
-  zlib_version: "1.3.2"
-  pcre2_version: "10.49"
-  expat_version: "2.8.5"
 
 package:
   name: git
@@ -23,11 +18,11 @@ build:
     file: build.sh
     env:
       GIT_VERSION: ${{ version }}
-      OPENSSL_VERSION: ${{ openssl_version }}
-      CURL_VERSION: ${{ curl_version }}
-      ZLIB_VERSION: ${{ zlib_version }}
-      PCRE2_VERSION: ${{ pcre2_version }}
-      EXPAT_VERSION: ${{ expat_version }}
+      OPENSSL_VERSION: "3.5.9"
+      CURL_VERSION: "8.22.0"
+      ZLIB_VERSION: "1.3.2"
+      PCRE2_VERSION: "10.49"
+      EXPAT_VERSION: "2.8.5"
       SYSROOT_TRIPLET: x86_64-pc-linux-gnu
 
   dynamic_linking:

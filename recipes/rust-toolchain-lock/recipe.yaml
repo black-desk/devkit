@@ -17,8 +17,8 @@ build:
   number: 15
   string: h${{ hash }}_${{ build_number }}
   script:
-    - mkdir -p "${PREFIX}/lib/devkit/share/rust-toolchain"
-    - cp "${SRC_DIR}/version" "${PREFIX}/lib/devkit/share/rust-toolchain/version"
+    - install -d -m 0755 "${PREFIX}/lib/devkit/share/rust-toolchain"
+    - install -m 0644 "${SRC_DIR}/version" "${PREFIX}/lib/devkit/share/rust-toolchain/version"
 
 requirements: {}
 

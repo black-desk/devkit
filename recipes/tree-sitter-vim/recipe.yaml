@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 0.8.1
 package:
   name: tree-sitter-vim
-  version: ${{ version }}
+  version: 0.8.1
 source:
   - url: https://github.com/tree-sitter-grammars/tree-sitter-vim/archive/v0.8.1.tar.gz
     sha256: 93cafb9a0269420362454ace725a118ff1c3e08dcdfdc228aa86334b54d53c2a

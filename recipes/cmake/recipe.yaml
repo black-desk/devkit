@@ -2,7 +2,6 @@ schema_version: 1
 
 context:
   version: "3.31.8"
-  openssl_version: "3.5.9"
 
 package:
   name: cmake
@@ -23,7 +22,7 @@ build:
     env:
       DEVKIT_RUN_TESTS: ${{ env.get("DEVKIT_RUN_TESTS", default="1") }}
       CMAKE_VERSION: ${{ version }}
-      OPENSSL_VERSION: ${{ openssl_version }}
+      OPENSSL_VERSION: "3.5.9"
       SYSROOT_TRIPLET: ${{ sysroot_triplet }}
 
   dynamic_linking:

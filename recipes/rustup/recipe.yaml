@@ -2,8 +2,6 @@ schema_version: 1
 
 context:
   version: "1.29.1"
-  commit: "d95a37b6a"
-  build_date: "2026-08-13"
 
 package:
   name: rustup
@@ -59,7 +57,7 @@ tests:
       - readelf -d "${PREFIX}/lib/rustup/${{ version }}/rustup-init" | grep -F '(RUNPATH)'
       - ldd "${PREFIX}/lib/rustup/${{ version }}/rustup-init" | grep -F 'libgcc_s.so.1 =>' | grep -F "${PREFIX}/"
       - rustup --version > rustup-version.txt
-      - grep -Fx "rustup ${{ version }} (${{ commit }} ${{ build_date }})" rustup-version.txt
+      - grep -Fx "rustup ${{ version }} (d95a37b6a 2026-08-13)" rustup-version.txt
       - test "$(rustup toolchain list)" = "no installed toolchains"
       - rustup show > rustup-show.txt
       - grep -Fx "no active toolchain" rustup-show.txt

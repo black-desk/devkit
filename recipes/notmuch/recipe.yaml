@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "0.39"
-
 package:
   name: notmuch
-  version: ${{ version }}
+  version: "0.39"
 
 source:
   - url: https://notmuchmail.org/releases/notmuch-0.39.tar.xz
