@@ -8,10 +8,13 @@ export DEVKIT_LUA_FLAGS="${CPPFLAGS}"
 # Luamake's bootstrap and generated Ninja rules otherwise hardcode GNU runtime
 # linkage. Patch only that toolchain integration, retaining all LuaLS features.
 python3 "${RECIPE_DIR}/prepare.py"
+# Limit concurrency in both the bootstrap and the LuaLS build.
 (
 	cd 3rd/luamake
 	ninja -f compile/ninja/linux.ninja -j "2" notest
 )
+# Use Luamake's notest targets for the packaged binaries. The recipe smoke
+# test invokes the installed language server separately.
 # The bootstrap uses the build toolchain runtime; the final ELF uses host libs.
 3rd/luamake/luamake -compiler clang -cc "${DEVKIT_LUA_CC} ${DEVKIT_LUA_FLAGS}" \
 	-ar "${AR}" \
@@ -25,5 +28,6 @@ install -m 0644 main.lua debugger.lua changelog.md "${install_root}/"
 cp -a locale meta script "${install_root}/"
 # Relative executable link preserves upstream's executable-relative Lua lookup.
 ln -s ../lib/devkit/libexec/lua-language-server/bin/lua-language-server "${PREFIX}/bin/lua-language-server"
+# The real executable is three levels below the private lib directory.
 # shellcheck disable=SC2016
 patchelf --set-rpath '$ORIGIN/../../../lib' "${install_root}/bin/lua-language-server"

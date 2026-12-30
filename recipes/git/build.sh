@@ -139,5 +139,7 @@ rustup_run_make install INSTALL_STRIP=-s \
   EXPAT_LIBEXPAT="${EXPAT_LIBEXPAT}" \
   OPENSSL_LIBSSL="${OPENSSL_LIBSSL}" \
   LIB_4_CRYPTO="${LIB_4_CRYPTO}"
+# The top-level install omits git-subtree. Install it as a Git subcommand
+# in the same private exec path Git searches for its other helpers.
 make -C contrib/subtree -j"${CPU_COUNT}" install \
   gitexecdir="${PREFIX}/lib/devkit/libexec/git-core"

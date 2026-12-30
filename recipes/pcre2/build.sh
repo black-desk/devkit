@@ -34,6 +34,8 @@ cmake --build build --parallel "${CPU_COUNT}"
 ctest --test-dir build --output-on-failure --parallel "${CPU_COUNT}"
 cmake --install build
 
+# Check that a C consumer can use the installed header and shared library
+# before the build prefix is packaged. See the installed-test review note.
 cat >"${SRC_DIR}/devkit-consumer.c" <<'EOF'
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>

@@ -22,6 +22,7 @@ INSTALL_INCDIR="${PREFIX}/lib/devkit/include/rhash-${LIBRARY_VERSION}" \
   --disable-openssl --enable-lib-static --enable-lib-shared
 make -j"${CPU_COUNT}"
 if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
+  # Exercise both API linkage and the command-line checks in the source tree.
   make test-libs test-full
 fi
 # The default install target omits the generated library pkg-config file.

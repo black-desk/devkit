@@ -11,6 +11,8 @@ export GOPATH="${SRC_DIR}/.go-path"
 export GOMODCACHE="${SRC_DIR}/.go-mod-cache"
 export GOCACHE="${SRC_DIR}/.go-build-cache"
 export GOENV=off GOWORK=off GOTOOLCHAIN=local GOTELEMETRY=off
+# The optional notmuch backend uses cgo. Give it the channel's versioned
+# notmuch headers and keep it enabled for both Make and go test.
 export CGO_ENABLED=1
 export CGO_CFLAGS="${CFLAGS} -I${PREFIX}/lib/devkit/include/notmuch-0.39"
 export CGO_LDFLAGS="${LDFLAGS}"
@@ -20,6 +22,8 @@ go mod verify
 # Use the pinned upstream release date for both the binary and the man pages.
 # scdoc reads SOURCE_DATE_EPOCH independently of Make's DATE variable.
 export SOURCE_DATE_EPOCH=1785283200 # 2026-07-29 UTC
+# The recipe patch resolves these compiled-in relative paths against
+# the installed executable, so filters and data follow a relocated prefix.
 make_args=(
   VERSION="${PKG_VERSION}" DATE=2026-07-29
   PREFIX="${PREFIX}" SHAREDIR="${PREFIX}/lib/devkit/share/aerc"

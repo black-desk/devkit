@@ -26,6 +26,7 @@ export RUSTUP_HOME="${SRC_DIR}/.rustup"
 export CARGO_HOME="${SRC_DIR}/.cargo"
 export CARGO_TARGET_DIR="${SRC_DIR}/target"
 export GIT_CEILING_DIRECTORIES="$(dirname "${SRC_DIR}")"
+# Default to two concurrent Cargo jobs to bound build memory use.
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 # The embedded QuickJS runtime generates its bindings with channel libclang.
 export LIBCLANG_PATH="${BUILD_PREFIX}/lib/devkit/lib"

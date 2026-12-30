@@ -47,6 +47,8 @@ build:
     binary_relocation: false
   script:
     file: build.sh
+  # MakeMaker inherits Perl's Config paths. The shared prefix gives the XS
+  # build both the recorded compiler and the Xapian host dependency.
   merge_build_and_host_envs: true
 
 requirements:

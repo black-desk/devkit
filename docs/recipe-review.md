@@ -13,8 +13,8 @@ unresolved ICU environment experiment is recorded
 ## Installed consumer tests
 
 Move the PCRE2 consumer probe from the build script to an installed-package
-test. Pass the short C source to the compiler on standard input to avoid
-installing a fixture. [PCRE2 build script](../recipes/pcre2/build.sh)
+test. Ship its C source as a test fixture.
+[PCRE2 build script](../recipes/pcre2/build.sh)
 
 ## Stage test gating
 
@@ -58,6 +58,15 @@ Several recipes append `-lgcc_s` even though the shared Clang configuration
 selects the channel unwinder. Check each link that uses this flag before
 removing it, including compiler-driver defaults and link order in upstream build
 rules. [zstd](../recipes/zstd/build.sh), [JsonCpp](../recipes/jsoncpp/build.sh)
+
+## Recipe-local compiler flag resets
+
+Several recipes clear `CPPFLAGS` after sourcing `clang-env.sh`. A subset also
+replaces `LDFLAGS` with library search flags. The compile flags still select the
+channel Clang configuration. Check which upstream commands consume the reset
+variables and compare link commands and installed ELF dependencies before
+changing these overrides. [GLib](../recipes/glib/build.sh) and
+[Neovim](../recipes/neovim/build.sh) cover both forms.
 
 ## Cleanup ownership
 
@@ -106,6 +115,6 @@ upstream-binary runtime requirement.
 
 ## Parallelism limits
 
-Gopls uses `go build -p 2`; just and yazi default `CARGO_BUILD_JOBS` to two.
-LLVM separately limits simultaneous link jobs to two while allowing compilation
-to use `CPU_COUNT`. Measure peak memory before changing the limits.
+Several Go and Rust recipes and the Lua language server cap their build
+parallelism at two. LLVM limits simultaneous link jobs to two while allowing
+compilation to use `CPU_COUNT`. Measure peak memory before changing the limits.

@@ -29,6 +29,8 @@ outputs:
       dynamic_linking:
         binary_relocation: false
     requirements:
+      # The Expat output declares its own runtime dependencies. Suppress the
+      # LLVM runtime pins inherited from these host inputs.
       ignore_run_exports:
         from_package:
           - libcxx
@@ -86,6 +88,8 @@ outputs:
             - cmake ==3.31.8
             - make ==4.4.1
   - package:
+      # The expat output owns the native files. This name selects that
+      # exact build as a compatibility dependency.
       name: libexpat
     build:
       number: 22

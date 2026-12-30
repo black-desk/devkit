@@ -18,6 +18,7 @@ esac
 NATIVE_LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN:\$\$ORIGIN/../lib/devkit/lib'"
 LDFLAGS="${NATIVE_LDFLAGS}" make -j"${CPU_COUNT}" PREFIX="${PREFIX}" libdir="${PREFIX}/lib/devkit/lib" DATAROOTDIR="${PREFIX}/lib/devkit/share" INCLUDEDIR="${PREFIX}/lib/devkit/include/lz4-${LIBRARY_VERSION}"
 if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
+  # Build just the generator needed for the CLI compression probes below.
   LDFLAGS="${NATIVE_LDFLAGS}" make -C tests datagen
   # Preserve conda-forge's corpus, including large and linked blocks.
   tests/datagen -g0 | ./lz4 -v | ./lz4 -t

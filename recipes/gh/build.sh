@@ -6,6 +6,7 @@ export GOMODCACHE="${SRC_DIR}/.go-mod-cache"
 export GOCACHE="${SRC_DIR}/.go-build-cache"
 export GOTMPDIR="${SRC_DIR}/.go-tmp"
 export GOENV=off GOWORK=off GOTOOLCHAIN=local GOTELEMETRY=off
+# Keep the CLI's Go build independent of the build host's C libraries.
 export CGO_ENABLED=0
 export GOFLAGS="-mod=readonly"
 
@@ -17,6 +18,7 @@ mkdir -p "${GOPATH}" "${GOMODCACHE}" "${GOCACHE}" "${GOTMPDIR}" \
 
 go mod download
 go mod verify
+# Stamp the archive's release version without reading devkit Git metadata.
 go build -trimpath -buildvcs=false \
 	-ldflags "-s -w -X github.com/cli/cli/v2/internal/build.Version=${PKG_VERSION}" \
 	-o "${PREFIX}/bin/gh" ./cmd/gh

@@ -28,6 +28,7 @@ export CARGO_TARGET_DIR="${SRC_DIR}/target"
 export GIT_CEILING_DIRECTORIES="$(dirname "${SRC_DIR}")"
 # Keep release optimization while reducing the memory needed by upstream's fat LTO.
 export CARGO_PROFILE_RELEASE_LTO=thin
+# Default to two concurrent Cargo jobs to bound build memory use.
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 
 mkdir -p \

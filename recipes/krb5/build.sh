@@ -6,6 +6,8 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
+# The release's configure scripts live under src and read GNU config
+# from src/config, which is the copy to refresh.
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* src/config/
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 export CPPFLAGS="${CPPFLAGS} -I${PREFIX}/lib/devkit/include/openssl-3.5.9 -I${PREFIX}/lib/devkit/include/keyutils-1.6.3"

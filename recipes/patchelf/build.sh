@@ -36,6 +36,7 @@ if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
   fi
 fi
 make install
+# Drop the completion tree installed outside the channel's private data directory.
 rm -rf "${PREFIX}/share/zsh"
 # This recipe is built before devkit-finalize-elf exists, so the installed
 # binary gets its relocatable RUNPATH from the just-built patchelf itself.

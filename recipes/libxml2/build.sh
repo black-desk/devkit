@@ -14,6 +14,8 @@ esac
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 unset LD_LIBRARY_PATH LD_PRELOAD
+# Python bindings are disabled below. Clear the interpreter variable
+# injected by the build environment before upstream's Python checks.
 unset PYTHON
 export CPPFLAGS="${CPPFLAGS} -I${PREFIX}/lib/devkit/include/libiconv-1.18 -I${PREFIX}/lib/devkit/include/zlib-1.3.2"
 export LDFLAGS="${LDFLAGS} -lgcc_s -liconv -Wl,-rpath,${SRC_DIR}/.libs"

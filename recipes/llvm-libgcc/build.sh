@@ -4,6 +4,8 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
+# Keep this early runtime limited to builtins, CRT objects and the unwinder.
+# The Clang recipe builds the optional compiler-rt runtimes later.
 # Building the unwinder must not pull in the previous unwinder by default.
 LDFLAGS="--unwindlib=none" \
 devkit_cmake_configure_package -S "${SRC_DIR}/llvm-libgcc" -B build \
@@ -23,6 +25,8 @@ devkit_cmake_configure_package -S "${SRC_DIR}/llvm-libgcc" -B build \
   -DLIBUNWIND_INSTALL_INCLUDE_DIR="lib/devkit/include/libunwind-23.1.3" \
   -DLIBUNWIND_INCLUDE_TESTS=OFF
 
+# Select the libgcc-compatible libraries and the separate compiler-rt CRT
+# target explicitly. The llvm-libgcc target itself has no CRT dependency.
 cmake --build build --target llvm-libgcc crt --parallel "${CPU_COUNT}"
 cmake --install build --component llvm-libgcc
 cmake --install build --component clang_rt.crtbegin-x86_64

@@ -110,6 +110,8 @@ outputs:
             - sysroot_linux-64 ==2.28
             - pkgconf ==3.0.7
   - package:
+      # The curl output owns the native files. This name selects that
+      # exact build as a compatibility dependency.
       name: libcurl
     build:
       number: 27

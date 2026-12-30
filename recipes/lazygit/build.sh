@@ -21,6 +21,8 @@ export CGO_ENABLED=0
 
 mkdir -p "${GOPATH}" "${GOMODCACHE}" "${GOCACHE}" "${GOTMPDIR}" "${PREFIX}/bin"
 
+# Use the vendor directory carried by the pinned release tarball instead
+# of resolving the Go dependencies again during the build.
 go build \
   -mod=vendor \
   -trimpath \
