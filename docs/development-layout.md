@@ -138,8 +138,8 @@ environments record which versions they use.
   defaults to the C compiler driver for assembly.
 - `pkgconf` ships `lib/devkit/share/devkit/pkg-config-env.sh`. Sourcing it sets
   `PKG_CONFIG` to the build prefix's `pkg-config`, sets `PKG_CONFIG_LIBDIR` to
-  the host prefix's devkit metadata directory and clears `PKG_CONFIG_PATH`.
-  Set `PKG_CONFIG_PATH` after sourcing when a build needs extra directories.
+  the host prefix's devkit metadata directory and clears `PKG_CONFIG_PATH`. Set
+  `PKG_CONFIG_PATH` after sourcing when a build needs extra directories.
 - `devkit-finalize-elf` sets the RUNPATH of newly installed ELF files. It is a C
   program built with the channel compiler and declares `patchelf`; the closure's
   recipes run it before Python exists in the channel. Before it was a package,

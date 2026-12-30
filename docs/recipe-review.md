@@ -15,19 +15,20 @@ unresolved ICU environment experiment is recorded
 ## Installed ELF RUNPATH
 
 - [ ] Finish the [patchelf recipe review](../recipes/patchelf/recipe.yaml) after
-  deciding how to set its installed RUNPATH.
+      deciding how to set its installed RUNPATH.
 - [ ] After the package review, evaluate using `devkit-finalize-elf` to set
-  install RUNPATH per file in the current layout. Use
-  `$ORIGIN/../lib/devkit/lib` for public executables and `$ORIGIN` for libraries
-  in the private libdir. Check deeper install paths and targets that load
-  libraries from their own directory before changing the helper. Check which
-  recipes could use it in place of patches that only set install RUNPATH.
+      install RUNPATH per file in the current layout. Use
+      `$ORIGIN/../lib/devkit/lib` for public executables and `$ORIGIN` for
+      libraries in the private libdir. Check deeper install paths and targets
+      that load libraries from their own directory before changing the helper.
+      Check which recipes could use it in place of patches that only set install
+      RUNPATH.
 - [ ] Revisit the proposed private `bin` layout separately after the review.
 
 ## Stage test gating
 
-Recipe builds default to `DEVKIT_RUN_TESTS=1`. The reproducibility audit sets
-it to `0`. Some projects still compile their upstream test targets in that mode.
+Recipe builds default to `DEVKIT_RUN_TESTS=1`. The reproducibility audit sets it
+to `0`. Some projects still compile their upstream test targets in that mode.
 
 JsonCpp sets `JSONCPP_WITH_POST_BUILD_UNITTEST=ON`; consequently its build can
 run unit tests even with `DEVKIT_RUN_TESTS=0`. The shell condition only controls
@@ -79,9 +80,9 @@ focused consumer expectations.
 
 ## GNU config refreshes
 
-Several recipes overwrite the release's `config.guess` and `config.sub`
-before `configure`, including ncurses, ICU and curl. Check each release's
-canonical triplet and compare the installed output before removing a refresh.
+Several recipes overwrite the release's `config.guess` and `config.sub` before
+`configure`, including ncurses, ICU and curl. Check each release's canonical
+triplet and compare the installed output before removing a refresh.
 [ncurses](../recipes/ncurses/build.sh), [ICU](../recipes/icu/build.sh),
 [curl](../recipes/curl/build.sh)
 
@@ -89,24 +90,25 @@ canonical triplet and compare the installed output before removing a refresh.
 
 Some builds accept a minor-version range when solving dependencies and use a
 specific patch version in the installed include path. For example, zstd accepts
-`zlib 1.3.*` and passes `include/zlib-1.3.2` to CMake, so a newer zlib within the
-range can satisfy the solve while the configured path still points to 1.3.2.
-Check whether upstream can consume the dependency's installed CMake or pkg-config
-metadata before changing the pins. [zstd requirements](../recipes/zstd/recipe.yaml)
-and [build script](../recipes/zstd/build.sh)
+`zlib 1.3.*` and passes `include/zlib-1.3.2` to CMake, so a newer zlib within
+the range can satisfy the solve while the configured path still points to 1.3.2.
+Check whether upstream can consume the dependency's installed CMake or
+pkg-config metadata before changing the pins.
+[zstd requirements](../recipes/zstd/recipe.yaml) and
+[build script](../recipes/zstd/build.sh)
 
 ## Recipe-local unwind linkage
 
 Several recipes append `-lgcc_s` even though the shared Clang configuration
 selects the channel unwinder. Check each link that uses this flag before
-removing it, including compiler-driver defaults and link order in upstream
-build rules. [zstd](../recipes/zstd/build.sh), [JsonCpp](../recipes/jsoncpp/build.sh)
+removing it, including compiler-driver defaults and link order in upstream build
+rules. [zstd](../recipes/zstd/build.sh), [JsonCpp](../recipes/jsoncpp/build.sh)
 
 ## libuv upstream network tests
 
 The local `uv_test` run passed `fs_chown`, both `spawn_set*id_fails` cases and
 `tcp_reuseport`. Three other cases depended on local network behavior.
-`getaddrinfo_fail` and `getaddrinfo_fail_sync` resolved `example.invalid.`,
-and `tcp_connect_timeout` connected to `8.8.8.8:9999` before cancellation.
-Recheck the full suite in CI. The installed shared and static timer probes
-passed locally. [libuv recipe](../recipes/libuv/recipe.yaml)
+`getaddrinfo_fail` and `getaddrinfo_fail_sync` resolved `example.invalid.`, and
+`tcp_connect_timeout` connected to `8.8.8.8:9999` before cancellation. Recheck
+the full suite in CI. The installed shared and static timer probes passed
+locally. [libuv recipe](../recipes/libuv/recipe.yaml)
