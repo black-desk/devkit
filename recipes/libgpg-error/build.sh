@@ -5,9 +5,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
 export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
-export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 ./configure --prefix="${PREFIX}" --libdir="${PREFIX}/lib/devkit/lib" \
   --includedir="${PREFIX}/lib/devkit/include/libgpg-error-1.51" --datarootdir="${PREFIX}/lib/devkit/share" --disable-static --disable-nls --disable-doc

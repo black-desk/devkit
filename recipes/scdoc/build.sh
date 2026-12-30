@@ -5,9 +5,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
 export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
-export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 # Upstream runs the freshly built scdoc to generate its own man pages.
 export SOURCE_DATE_EPOCH=1708128000 # 2024-02-17 UTC, upstream release archive

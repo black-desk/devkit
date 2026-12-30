@@ -7,9 +7,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* src/config/
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkgconf"
-export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-unset PKG_CONFIG_PATH
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 export CPPFLAGS="${CPPFLAGS} -I${PREFIX}/lib/devkit/include/openssl-3.5.9 -I${PREFIX}/lib/devkit/include/keyutils-1.6.3"
 export LDFLAGS="${LDFLAGS} -lgcc_s -Wl,-rpath,${SRC_DIR}/src/lib"
 cd src

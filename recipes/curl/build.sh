@@ -9,9 +9,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 test "${BUILD_PREFIX}" = "${PREFIX}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkgconf"
-export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-unset PKG_CONFIG_PATH
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 export CPPFLAGS="${CPPFLAGS} -I${PREFIX}/lib/devkit/include/krb5-1.22.2"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${SRC_DIR}/lib/.libs"
 # Match the exact seed's native features. HTTP/3, IDN2, Brotli and LDAP

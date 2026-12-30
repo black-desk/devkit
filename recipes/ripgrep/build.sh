@@ -18,9 +18,7 @@ devkit_rustup() {
 
 # Require the channel PCRE2 probe before Cargo so its binding cannot silently
 # fall back to building a second, bundled copy.
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
-export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-export PKG_CONFIG_PATH="${PREFIX}/lib/devkit/lib/pkgconfig"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 export PCRE2_SYS_STATIC=0
 "${PKG_CONFIG}" --exists libpcre2-8
 # Upstream metadata returns -L/-l flags, not an absolute shared-library filename.

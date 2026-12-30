@@ -3,9 +3,7 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
-export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 export OPENSSL_NO_VENDOR=1
 export OPENSSL_INCLUDE_DIR="${PREFIX}/lib/devkit/include/openssl-3.5.9"
 export OPENSSL_LIB_DIR="${PREFIX}/lib/devkit/lib"
