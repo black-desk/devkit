@@ -14,7 +14,6 @@ source:
 build:
   number: 0
   string: h${{ hash }}_${{ build_number }}
-  skip: not linux or not x86_64
   dynamic_linking:
     binary_relocation: false
   script:
@@ -22,13 +21,10 @@ build:
     env:
       SYSROOT_TRIPLET: ${{ sysroot_triplet }}
 
-# The closure's recipes run this at the end of their build scripts. It is a
-# compiled program rather than a script: patchelf rewrites files in place, and
-# an interpreter that lives in the same prefix as the files it rewrites
-# rewrites its own loaded modules. The Perl version died that way during the
-# perl recipe's build, where the freshly built perl had replaced the seed perl
-# the finalizer had started with. patchelf is the dependency every recipe used
-# to take from the CI environment without declaring it.
+# Recipes can call this helper after installation to set RUNPATH. The C
+# executable keeps its runtime outside the files it rewrites. When the Perl
+# version ran during the perl recipe's build, it crashed after patchelf rewrote
+# its loaded Cwd.so module in place.
 requirements:
   build:
     - clang 23.1.*
