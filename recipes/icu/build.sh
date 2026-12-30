@@ -5,7 +5,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 unset LD_LIBRARY_PATH LD_PRELOAD ICU_DATA
 export CXXFLAGS="${CXXFLAGS} -std=c++17"

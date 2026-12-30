@@ -5,7 +5,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 # Make expands $$ once; shell quotes preserve the literal loader token.
 NATIVE_LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN:\$\$ORIGIN/../lib/devkit/lib'"
 # The static and shared libraries embed PKGBUILD. Use the source archive date.

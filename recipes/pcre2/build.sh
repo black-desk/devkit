@@ -8,7 +8,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 
 # Match forge's complete interfaces and use upstream's relocatable CMake exports.
 # libedit supplies pcre2test's readline interface without another readline library.

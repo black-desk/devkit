@@ -3,7 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export CPPFLAGS=""
 export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
 export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
@@ -11,7 +10,7 @@ export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
 
 # Python helper shebangs must select the host/runtime interpreter.
-export PATH="${PREFIX}/bin:${BUILD_PREFIX}/bin:${PATH}"
+export PATH="${PREFIX}/bin:${PATH}"
 # Meson is an orchestration tool supplied by the pinned Pixi environment.
 meson setup build --prefix="${PREFIX}" --libdir=lib/devkit/lib \
   --includedir="lib/devkit/include/glib-${PKG_VERSION}" \

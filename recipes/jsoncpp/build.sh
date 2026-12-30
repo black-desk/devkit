@@ -14,7 +14,6 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export LDFLAGS="${LDFLAGS} -pthread -lgcc_s"
 # Review R2: POST_BUILD_UNITTEST runs during compilation, independently of
 # DEVKIT_RUN_TESTS. Changing this stage behavior needs a separate decision.

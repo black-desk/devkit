@@ -13,7 +13,6 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* build-aux/m4-autogen/
 export PERL="${BUILD_PREFIX}/bin/perl"

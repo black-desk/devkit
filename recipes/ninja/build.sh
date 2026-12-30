@@ -14,7 +14,6 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export LDFLAGS="${LDFLAGS} -pthread -lgcc_s"
 # Use the release-generated lexer instead of requiring re2c to regenerate it.
 # GoogleTest comes from the pinned recipe source; FetchContent stays offline.

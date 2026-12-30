@@ -16,7 +16,6 @@ esac
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,\$ORIGIN/../lib/devkit/lib"
 
 # Default metadata lookup is host-only; recipes opt in with PKG_CONFIG_LIBDIR.

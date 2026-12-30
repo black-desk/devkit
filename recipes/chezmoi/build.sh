@@ -8,7 +8,6 @@ export GOTMPDIR="${SRC_DIR}/.go-tmp"
 export GOENV=off GOWORK=off GOTOOLCHAIN=local GOTELEMETRY=off
 export CGO_ENABLED=0
 export GOFLAGS="-mod=readonly"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 
 mkdir -p "${GOPATH}" "${GOMODCACHE}" "${GOCACHE}" "${GOTMPDIR}" \
 	"${PREFIX}/bin" \

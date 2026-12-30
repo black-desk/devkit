@@ -7,7 +7,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 : "${PREFIX:?}"
 # Record compiler paths in the prefix relocated by Conda at installation.
 test "${BUILD_PREFIX}" = "${PREFIX}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 export PKG_CONFIG="${BUILD_PREFIX}/bin/pkgconf"

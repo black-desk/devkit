@@ -3,7 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 
 export UV_NO_CONFIG=1 UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never
 export UV_CACHE_DIR="${SRC_DIR}/.uv-cache"
