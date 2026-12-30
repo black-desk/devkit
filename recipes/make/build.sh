@@ -12,13 +12,8 @@ case "${DEVKIT_RUN_TESTS:-1}" in
     ;;
 esac
 
-# Refresh Autotools platform detection before configure.
-cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.guess" ./build-aux/config.guess
-cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.sub" ./build-aux/config.sub
-
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 # Make expands $$ once; shell quotes preserve the literal loader token.
 
 ./configure \
