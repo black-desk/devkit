@@ -14,8 +14,8 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -pthread -lgcc_s"
-# Review R2: POST_BUILD_UNITTEST runs during compilation, independently of
-# DEVKIT_RUN_TESTS. Changing this stage behavior needs a separate decision.
+# Upstream attaches POST_BUILD_UNITTEST to the test binary as a CMake build
+# step. DEVKIT_RUN_TESTS controls only the separate CTest invocation below.
 devkit_cmake_configure_package -S . -B build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/jsoncpp-${LIBRARY_VERSION}" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \

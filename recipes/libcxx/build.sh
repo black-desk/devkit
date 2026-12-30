@@ -23,6 +23,8 @@ export CXXFLAGS="${CFLAGS} -nostdinc++ -nostdlib++"
 export ASMFLAGS="${CFLAGS}"
 export LDFLAGS="${CPPFLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib --unwindlib=none"
 
+# libc++abi uses the externally packaged unwinder through the libgcc_s
+# interface. That interface is provided by the channel's llvm-libgcc.
 devkit_cmake_configure_package -S "${SRC_DIR}/runtimes" -B build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN' \
   -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" \
@@ -39,7 +41,5 @@ devkit_cmake_configure_package -S "${SRC_DIR}/runtimes" -B build \
   -DLIBCXXABI_USE_LLVM_UNWINDER=OFF \
   -DLIBCXXABI_HAS_GCC_S_LIB=ON
 
-# USE_LLVM_UNWINDER=OFF means use the separately packaged system interface;
-# its gcc_s name is supplied by llvm-libgcc, not the GNU implementation.
 cmake --build build --parallel "${CPU_COUNT}"
 cmake --install build

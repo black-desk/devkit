@@ -14,6 +14,8 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -lgcc_s"
+# The CLI's gzip support uses FindZLIB. Give it the channel library and its
+# versioned header directory as a pair.
 devkit_cmake_configure_package -S build/cmake -B devkit-build-tree \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/zstd-${LIBRARY_VERSION}" \

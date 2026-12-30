@@ -21,9 +21,9 @@ make -j"${CPU_COUNT}" "${args[@]}"
 # in package builders. Validate the library's userspace ABI without keyring writes.
 make "${args[@]}" install
 
-# The sbin tools live one level below bin. The Makefile's RUNPATH is relative
-# to bin and resolves to a nonexistent lib/devkit/lib/devkit/lib from sbin, so
-# key.dns_resolver and request-key could not find libkeyutils.
+# The Makefile uses a RUNPATH relative to public bin. From lib/devkit/sbin
+# it resolves to lib/devkit/lib/devkit/lib. Use the sibling lib directory so
+# key.dns_resolver and request-key can load libkeyutils.
 for tool in "${PREFIX}/lib/devkit/sbin/"*; do
   [[ -f "${tool}" ]] || continue
   patchelf --set-rpath '$ORIGIN:$ORIGIN/../lib' "${tool}"

@@ -13,12 +13,14 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
+# The shared test runner loads the just-built libuv from the build directory.
 devkit_cmake_configure_package -S . -B build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/libuv-${LIBRARY_VERSION}" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN' -DCMAKE_BUILD_RPATH="${PWD}/build;${PREFIX}/lib/devkit/lib" \
   -DLIBUV_BUILD_SHARED=ON -DLIBUV_BUILD_TESTS=ON -DBUILD_TESTING=ON
 cmake --build build --target uv uv_a uv_run_tests --parallel "${CPU_COUNT}"
-# Run the full shared-library suite; tests run against the build-tree RUNPATH.
+# CTest's uv_test uses the shared library. The installed-package probe also
+# compiles and runs a consumer of the static archive.
 if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
   ctest --test-dir build -R '^uv_test$' --output-on-failure
 fi
