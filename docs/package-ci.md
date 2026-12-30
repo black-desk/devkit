@@ -90,8 +90,8 @@ providers resolve from the public channel.
   `rattler-build build`. Package tests (`tests:` sections) are always skipped
   during the build; source build-tree tests stay with the build.
 - Rattler-build activation adds the build environment's `bin` to `PATH` before
-  running recipe scripts. Recipes can adjust the search order when a build
-  needs a specific tool from the host environment.
+  running recipe scripts. Recipes can adjust the search order when a build needs
+  a specific tool from the host environment.
 - `build-package.sh` runs each build in a user + mount namespace at the fixed
   path `/tmp/devkit-build/out` with `--no-build-id`, so the build prefix and the
   compiler's `SOURCE_FILENAME` do not depend on the real output directory. The

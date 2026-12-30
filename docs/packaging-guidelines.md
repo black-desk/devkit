@@ -25,6 +25,6 @@
   `lib/devkit/share/devkit/pkg-config-env.sh` from the build prefix.
 - When testing a channel package's `.pc` files, set `PKG_CONFIG_LIBDIR` to the
   test prefix's metadata directory and clear `PKG_CONFIG_PATH`.
-- Run consumer probes from `tests` against the installed package. Keep
-  upstream build-tree tests in the build script. For a short C probe, pass
-  the source to the compiler on standard input to avoid installing a fixture.
+- Run consumer probes from `tests` against the installed package. Keep upstream
+  build-tree tests in the build script. For a short C probe, pass the source to
+  the compiler on standard input to avoid installing a fixture.
