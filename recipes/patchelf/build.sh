@@ -14,9 +14,6 @@ esac
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
 
 ./configure --prefix="${PREFIX}" --docdir="${PREFIX}/lib/devkit/share/doc/patchelf"
-# Only the C++ program needs the unwinder; the C test fixtures link with the
-# plain LDFLAGS and several of them inspect their own DT_NEEDED lists.
-make -C src -j"${CPU_COUNT}" LDFLAGS="${LDFLAGS} -lgcc_s"
 make -j"${CPU_COUNT}"
 if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
   # Several test fixtures must start without an RPATH.
