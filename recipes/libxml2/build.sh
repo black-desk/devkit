@@ -3,13 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
@@ -35,9 +28,7 @@ cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.sub" config.sub
 # Libtool's -no-install builds executables with build-tree RUNPATH instead of
 # loader-environment shell wrappers. Finalization replaces that RUNPATH.
 make -j"${CPU_COUNT}" AM_LDFLAGS=-no-install
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  make check AM_LDFLAGS=-no-install
-fi
+make check AM_LDFLAGS=-no-install
 make install configbindir="${PREFIX}/lib/devkit/libexec/libxml2/bin" AM_LDFLAGS=-no-install \
   pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" \
   cmakedir="${PREFIX}/lib/devkit/lib/cmake/libxml2"

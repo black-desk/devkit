@@ -3,14 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
-
 : "${PKGCONF_VERSION:?rattler-build must provide PKGCONF_VERSION}"
 
 : "${BUILD_PREFIX:?}"
@@ -40,9 +32,7 @@ meson setup build \
   -Dwith-system-includedir=/usr/include
 
 meson compile -C build
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  meson test -C build --print-errorlogs
-fi
+meson test -C build --print-errorlogs
 
 # This package intentionally exposes the command-line interface only. Keeping
 # libpkgconf private avoids publishing another ordinary C library interface.

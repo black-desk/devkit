@@ -3,14 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
-
 : "${OPENSSL_VERSION:?rattler-build must provide OPENSSL_VERSION}"
 
 : "${BUILD_PREFIX:?}"
@@ -35,9 +27,7 @@ export SOURCE_DATE_EPOCH=315532800
   no-zlib
 
 make -j"${CPU_COUNT}"
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  make test
-fi
+make test
 make install
 
 # These Perl helpers would make the OpenSSL runtime pull in Perl. The channel

@@ -3,13 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
@@ -32,9 +25,7 @@ export LDFLAGS="${LDFLAGS} -lgcc_s -Wl,-rpath,${SRC_DIR}/gettext-tools/src/.libs
 make -j"${CPU_COUNT}" AM_LDFLAGS=-no-install
 # The build already embeds build-tree RUNPATH. Do not propagate the Libtool-only
 # option into autopoint's generated ordinary C example through MAKEFLAGS.
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  make check
-fi
+make check
 make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" AM_LDFLAGS=-no-install
 rm -f "${PREFIX}/lib/devkit/share/info/dir"
 find "${PREFIX}" -name '*.la' -delete

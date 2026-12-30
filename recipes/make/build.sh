@@ -3,14 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
-
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 ./configure \
@@ -25,9 +17,7 @@ esac
 
 # GNU Make's source tree can bootstrap itself without an existing make.
 bash build.sh
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  ./make check
-fi
+./make check
 # Use the bootstrap binary to rebuild make with the final relative
 # RUNPATH. Move it aside so make's target is rebuilt with these flags.
 # Make expands $$ once, and shell quotes preserve the literal loader token.

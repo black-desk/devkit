@@ -114,10 +114,10 @@ providers resolve from the public channel.
   matches the published build. A retest-only recipe has no build to verify.
 - Reproduce reconstructs the first build's provider overlay and uses the same
   channel priority: that overlay, the closure if selected, then the published
-  channel. It builds the whole recipe and requires matching input fingerprints,
-  package identities, payloads and run dependencies for all outputs. A cached
-  verification applies to the same input fingerprints and output signatures.
-  Install tests always run.
+  channel. It builds the whole recipe, including its source-tree tests, and
+  requires matching input fingerprints, package identities, payloads and run
+  dependencies for all outputs. A cached verification applies to the same input
+  fingerprints and output signatures. Install tests always run.
 - `recipe-packages.txt` maps recipes to their archives, whose names carry a hash
   that the plan does not know. It selects the archives of a recipe for tests and
   is not part of the sealed state.
@@ -253,11 +253,12 @@ empty list selects every recipe.
   fingerprint table against repodata.
 - Each audit job checks out the repository, runs
   `scripts/reproducibility/repro-audit.py` for one recipe and uploads its result
-  and rebuilt archives. The script builds with the published channel as the only
-  channel. It passes the root `variants.yaml` via `--variant-config` for native
-  closure recipes. It then downloads the newest published archive with the same
-  name and version, checks its archive checksum, payload and run dependencies
-  against the table, and compares the rebuilt payload and run dependencies.
+  and rebuilt archives. The script runs the recipe build and its source-tree
+  tests with the published channel as the only channel. It passes the root
+  `variants.yaml` via `--variant-config` for native closure recipes. It then
+  downloads the newest published archive with the same name and version, checks
+  its archive checksum, payload and run dependencies against the table, and
+  compares the rebuilt payload and run dependencies.
 - Each matrix job records its result. The report job uploads `summary.json` and
   `report.md` as `reproducibility-report` and writes the job summary before
   failing if any selected recipe did not match.

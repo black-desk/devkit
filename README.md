@@ -353,5 +353,5 @@ explicit channel configuration without loader overrides.
 Stage channels, test scheduling and artifact handoffs are described in the
 [package CI reference](docs/package-ci.md). Installed tests compile consumers
 against the completed test environment; they must not carry build-stage probe
-executables into another stage. Source build-tree tests are separate and honor
-`DEVKIT_RUN_TESTS` without reducing final-stage workloads.
+executables into another stage. The recipe runs its source-tree tests with each
+actual build, including reproducibility rebuilds.

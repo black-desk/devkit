@@ -4,13 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -lgcc_s"
@@ -25,9 +18,7 @@ devkit_cmake_configure_package -S build/cmake -B devkit-build-tree \
   -DZLIB_LIBRARY="${PREFIX}/lib/devkit/lib/libz.so" \
   -DZSTD_BUILD_TESTS=ON
 cmake --build devkit-build-tree --parallel "${CPU_COUNT}"
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  ctest --test-dir devkit-build-tree --output-on-failure --parallel "${CPU_COUNT}"
-fi
+ctest --test-dir devkit-build-tree --output-on-failure --parallel "${CPU_COUNT}"
 cmake --install devkit-build-tree
 # pzstd is a separate Make build, so CMake's install RUNPATH does not apply.
 # Make expands $$ once and shell quotes keep the loader token literal.

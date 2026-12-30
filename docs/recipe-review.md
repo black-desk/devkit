@@ -16,14 +16,6 @@ Move the PCRE2 consumer probe from the build script to an installed-package
 test. Ship its C source as a test fixture.
 [PCRE2 build script](../recipes/pcre2/build.sh)
 
-## Stage test gating
-
-Recipe builds default to `DEVKIT_RUN_TESTS=1`. The reproducibility audit sets it
-to `0`. JsonCpp still runs unit tests as a CMake post-build step when
-`JSONCPP_WITH_POST_BUILD_UNITTEST=ON`. Decide how to keep coverage while
-honoring the audit's test setting.
-[JsonCpp build script](../recipes/jsoncpp/build.sh)
-
 ## libuv upstream network tests
 
 The local `uv_test` run passed `fs_chown`, both `spawn_set*id_fails` cases and
