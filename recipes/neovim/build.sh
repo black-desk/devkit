@@ -6,9 +6,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 export CPPFLAGS=""
 export LDFLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
-export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 # COMPILE_LUA=OFF embeds the Lua sources instead of string.dump() bytecode:
 # the order of bytecode constants follows LuaJIT's per-process string hash, so

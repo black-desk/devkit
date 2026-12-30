@@ -18,9 +18,7 @@ unset LD_LIBRARY_PATH LD_PRELOAD
 unset PYTHON
 export CPPFLAGS="${CPPFLAGS} -I${PREFIX}/lib/devkit/include/libiconv-1.18 -I${PREFIX}/lib/devkit/include/zlib-1.3.2"
 export LDFLAGS="${LDFLAGS} -lgcc_s -liconv -Wl,-rpath,${SRC_DIR}/.libs"
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkgconf"
-export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-unset PKG_CONFIG_PATH
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.guess" config.guess
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.sub" config.sub
 # FTP and LZMA were removed upstream before/in 2.15; the forge recipe's old

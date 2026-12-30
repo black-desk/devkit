@@ -19,9 +19,7 @@ esac
 export CFLAGS="${CFLAGS} -isystem ${PREFIX}/lib/devkit/include/ncurses-6.6"
 export CXXFLAGS="${CXXFLAGS} -isystem ${PREFIX}/lib/devkit/include/ncurses-6.6"
 export LDFLAGS="${LDFLAGS} -pthread -lgcc_s"
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkgconf"
-export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-unset PKG_CONFIG_PATH
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 # CMake itself defaults BUILD_WITH_INSTALL_RPATH to ON. Keep the build-tree
 # tools on private input libraries; native installation writes relative paths.
 # Use the previous-stage CMake, like the forge recipe. "System" libraries here

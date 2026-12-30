@@ -15,9 +15,8 @@ esac
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkgconf"
-export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-unset PKG_CONFIG_PATH PYTHON
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
+unset PYTHON
 # AM_PATH_PYTHON's supported interpreter-absent branch is sufficient for release
 # builds: installed man pages are shipped, Python only regenerates Sphinx API docs.
 export am_cv_pathless_PYTHON=none

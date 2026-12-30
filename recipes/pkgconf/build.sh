@@ -50,5 +50,7 @@ fi
 install -d -m 0755 "${PREFIX}/bin"
 install -m 0755 build/pkgconf "${PREFIX}/bin/pkgconf"
 ln -s pkgconf "${PREFIX}/bin/pkg-config"
+install -d -m 0755 "${PREFIX}/lib/devkit/share/devkit"
+install -m 0644 "${SRC_DIR}/pkg-config-env.sh" "${PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 # Preserve relocatable DT_RUNPATH; package tests run without loader overrides.

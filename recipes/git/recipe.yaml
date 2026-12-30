@@ -38,7 +38,7 @@ requirements:
     - devkit-clang-env 1.0.*
     - make 4.4.*
     - perl 5.44.*
-    - pkgconf 3.0.*
+    - pkgconf[version="3.0.*",build_number=">=18"]
     - openssl 3.5.*
     - curl 8.22.*
     - zlib 1.3.*

@@ -19,3 +19,5 @@
   build settings in packaged helpers.
 - Use `devkit-cmake-env` for CMake package configuration. Specify the installed
   RUNPATH in the recipe.
+- For build-time `.pc` lookup, declare `pkgconf` and source its
+  `lib/devkit/share/devkit/pkg-config-env.sh` from the build prefix.

@@ -24,7 +24,6 @@ devkit_rustup() {
 
 test -x "${BUILD_PREFIX}/bin/make"
 test -x "${BUILD_PREFIX}/bin/perl"
-test -x "${BUILD_PREFIX}/bin/pkg-config"
 test -x "${BUILD_PREFIX}/bin/rustup"
 test -f "${BUILD_PREFIX}/lib/devkit/share/rust-toolchain/version"
 
@@ -53,8 +52,7 @@ for library in \
   test -f "${BUILD_PREFIX}/lib/devkit/lib/${library}"
 done
 
-export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
-export PKG_CONFIG_PATH="${PREFIX}/lib/devkit/lib/pkgconfig${PKG_CONFIG_PATH:+:${PKG_CONFIG_PATH}}"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 COMMON_CFLAGS="${CFLAGS}"
 EXTERNAL_CFLAGS="$(

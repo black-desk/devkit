@@ -10,9 +10,10 @@ package:
 source:
   - url: https://github.com/pkgconf/pkgconf/archive/pkgconf-${{ version }}.tar.gz
     sha256: a9ae678879771fcf15247ac2435e7ad8308be8a5921898e6720b3b8949410f73
+  - path: pkg-config-env.sh
 
 build:
-  number: 17
+  number: 18
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -39,6 +40,8 @@ tests:
       bin:
         - pkgconf
         - pkg-config
+      files:
+        - lib/devkit/share/devkit/pkg-config-env.sh
 
   - script:
       - bash tests/discovery.sh
