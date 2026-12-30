@@ -12,10 +12,6 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
-# The unwinder comes from the closure's llvm-libgcc. Several tests require a
-# fixture without an rpath, so set the installed binary's relocatable RUNPATH
-# below with the newly built patchelf. The finalizer depends on patchelf.
-cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 
 # Test fixtures invoke CC or CXX directly, so include the selected sysroot
 # configuration and LLD in those commands.
@@ -29,6 +25,7 @@ export CXX="${CXX} ${CPPFLAGS} ${link_flags}"
 make -C src -j"${CPU_COUNT}" LDFLAGS="${LDFLAGS} -lgcc_s"
 make -j"${CPU_COUNT}"
 if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
+  # Several test fixtures must start without an RPATH.
   # The build-tree binary has no RUNPATH; the tests find libc++ in the prefix.
   # Three tests assume the section layout of GNU ld or the leniency of GNU
   # objcopy and fail with lld and llvm-objcopy: contiguous-note-sections
