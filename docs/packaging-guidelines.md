@@ -28,3 +28,5 @@
 - Run consumer probes from `tests` against the installed package. Keep upstream
   build-tree tests in the build script. For a short C probe, pass the source to
   the compiler on standard input to avoid installing a fixture.
+- Count changes to test fixtures installed under `etc/conda/test-files/` as
+  payload changes when assigning a build number.
