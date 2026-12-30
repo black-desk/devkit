@@ -3,13 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
@@ -21,10 +14,8 @@ INSTALL_INCDIR="${PREFIX}/lib/devkit/include/rhash-${LIBRARY_VERSION}" \
   --extra-cflags="${CFLAGS}" --extra-ldflags="${LDFLAGS} -Wl,-rpath,${SRC_DIR}/librhash" \
   --disable-openssl --enable-lib-static --enable-lib-shared
 make -j"${CPU_COUNT}"
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  # Exercise both API linkage and the command-line checks in the source tree.
-  make test-libs test-full
-fi
+# Exercise both API linkage and the command-line checks in the source tree.
+make test-libs test-full
 # The default install target omits the generated library pkg-config file.
 make install install-pkg-config
 make -C librhash install-lib-headers install-so-link

@@ -3,13 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
@@ -28,9 +21,7 @@ done
   --sbindir="${PREFIX}/lib/devkit/sbin" --libdir="${PREFIX}/lib/devkit/lib" --enable-static --disable-rpath \
   --enable-extra-encodings
 make -j"${CPU_COUNT}"
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  make check
-fi
+make check
 # Match conda-forge's library package: retain all encodings and static libraries,
 # install library headers only, without the separately licensed CLI/docs.
 make install-lib libdir="${PREFIX}/lib/devkit/lib" includedir="${PREFIX}/lib/devkit/include/libiconv-1.18"

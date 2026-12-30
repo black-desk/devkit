@@ -2,38 +2,29 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 
 ./configure --prefix="${PREFIX}" --docdir="${PREFIX}/lib/devkit/share/doc/patchelf"
 make -j"${CPU_COUNT}"
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  # Several test fixtures must start without an RPATH.
-  # The build-tree binary has no RUNPATH; the tests find libc++ in the prefix.
-  # Three tests assume the section layout of GNU ld or the leniency of GNU
-  # objcopy and fail with lld and llvm-objcopy: contiguous-note-sections
-  # (lld places the note sections apart, so patchelf cannot normalize the
-  # PT_NOTE segment), build-resolution-cache-stale (llvm-objcopy refuses a
-  # one-byte .note.nixos.ldcache section) and shared-rpath (its check for
-  # leftover taint depends on the GNU layout). Everything else passes; the
-  # run fails unless exactly those three fail.
-  # clang.cfg pins LLD, so -fuse-ld probes would all test the same linker.
-  PROPERTY_TEST_LINKERS= \
-    LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
-    make check || true
-  failed="$(grep -E '^FAIL: ' tests/test-suite.log | sed 's/^FAIL: //' | sort)"
-  expected="$(printf '%s\n' build-resolution-cache-stale.sh contiguous-note-sections.sh shared-rpath.sh | sort)"
-  if [[ "$failed" != "$expected" ]]; then
-    cat tests/test-suite.log
-    exit 1
-  fi
+# Several test fixtures must start without an RPATH.
+# The build-tree binary has no RUNPATH; the tests find libc++ in the prefix.
+# Three tests assume the section layout of GNU ld or the leniency of GNU
+# objcopy and fail with lld and llvm-objcopy: contiguous-note-sections
+# (lld places the note sections apart, so patchelf cannot normalize the
+# PT_NOTE segment), build-resolution-cache-stale (llvm-objcopy refuses a
+# one-byte .note.nixos.ldcache section) and shared-rpath (its check for
+# leftover taint depends on the GNU layout). Everything else passes; the
+# run fails unless exactly those three fail.
+# clang.cfg pins LLD, so -fuse-ld probes would all test the same linker.
+PROPERTY_TEST_LINKERS= \
+  LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+  make check || true
+failed="$(grep -E '^FAIL: ' tests/test-suite.log | sed 's/^FAIL: //' | sort)"
+expected="$(printf '%s\n' build-resolution-cache-stale.sh contiguous-note-sections.sh shared-rpath.sh | sort)"
+if [[ "$failed" != "$expected" ]]; then
+  cat tests/test-suite.log
+  exit 1
 fi
 make install
 # Drop the completion tree installed outside the channel's private data directory.

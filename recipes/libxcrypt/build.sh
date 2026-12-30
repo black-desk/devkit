@@ -3,13 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
@@ -28,9 +21,7 @@ test -x "${PERL}"
   --disable-static --enable-hashes=strong,glibc \
   --enable-obsolete-api=no --disable-failure-tokens
 make -j"${CPU_COUNT}"
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  make check -j"${CPU_COUNT}"
-fi
+make check -j"${CPU_COUNT}"
 make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" -j"${CPU_COUNT}"
 rm -f "${PREFIX}/lib/devkit/lib/libcrypt.la"
 # Post-link exception: Libtool supplies install-directory paths rather than a separate relocatable install RUNPATH setting.

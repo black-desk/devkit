@@ -3,14 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
-
 : "${EXPAT_VERSION:?rattler-build must provide EXPAT_VERSION}"
 
 : "${BUILD_PREFIX:?}"
@@ -34,9 +26,7 @@ cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.sub" conftools/config.sub
   --without-docbook
 
 make -j"${CPU_COUNT}"
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  make check
-fi
+make check
 make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" \
   cmakedir="${PREFIX}/lib/devkit/lib/cmake/expat-${EXPAT_VERSION}"
 

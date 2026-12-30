@@ -350,7 +350,7 @@ from pathlib import Path
 import compression.zstd
 args=sys.argv[1:]
 with open(os.environ['PIPELINE_LOG'],'a') as stream:
- stream.write(json.dumps({'tool':'rattler-build','args':args,'tests':os.environ.get('DEVKIT_RUN_TESTS')})+'\\n')
+ stream.write(json.dumps({'tool':'rattler-build','args':args})+'\\n')
 if args[0]=='test':
  sys.exit(int(os.environ.get('FAIL_PACKAGE_TEST','0')))
 recipe=Path(args[args.index('--recipe')+1]).parent.name

@@ -3,26 +3,17 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 # Make expands $$ once; shell quotes preserve the literal loader token.
 NATIVE_LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN:\$\$ORIGIN/../lib/devkit/lib'"
 export CFLAGS="${CFLAGS} -Wall -Winline -D_FILE_OFFSET_BITS=64"
-# Upstream's default target runs the compression fixtures. Select the build
-# targets explicitly so DEVKIT_RUN_TESTS controls when those fixtures run.
+# Upstream's default target runs the compression fixtures. Build the binaries
+# explicitly, then run the fixtures after the parallel build completes.
 make -j"${CPU_COUNT}" CC="${CC}" AR="${AR}" RANLIB="${RANLIB}" \
   CFLAGS="${CFLAGS}" LDFLAGS="${NATIVE_LDFLAGS}" libbz2.a bzip2 bzip2recover
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  make test CC="${CC}" AR="${AR}" RANLIB="${RANLIB}" \
-    CFLAGS="${CFLAGS}" LDFLAGS="${NATIVE_LDFLAGS}"
-fi
+make test CC="${CC}" AR="${AR}" RANLIB="${RANLIB}" \
+  CFLAGS="${CFLAGS}" LDFLAGS="${NATIVE_LDFLAGS}"
 make install PREFIX="${PREFIX}" \
   BINDIR="${PREFIX}/bin" LIBDIR="${PREFIX}/lib/devkit/lib" \
   INCLUDEDIR="${PREFIX}/lib/devkit/include/bzip2-${LIBRARY_VERSION}" \

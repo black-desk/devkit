@@ -3,14 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
-
 : "${PERL_VERSION:?rattler-build must provide PERL_VERSION}"
 
 : "${BUILD_PREFIX:?}"
@@ -80,11 +72,9 @@ make -j"${CPU_COUNT}"
 # environment tests expect the traditional raw format. Prefer the runner's
 # /usr/bin/env for the selected tests while retaining channel compiler tools.
 TEST_PATH="${BUILD_PREFIX}/bin:/usr/bin:/bin"
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  PATH="${TEST_PATH}" make test_harness \
-    HARNESS_OPTIONS="j${CPU_COUNT}" \
-    TEST_ARGS='op/magic.t op/tie.t ../lib/perl5db.t'
-fi
+PATH="${TEST_PATH}" make test_harness \
+  HARNESS_OPTIONS="j${CPU_COUNT}" \
+  TEST_ARGS='op/magic.t op/tie.t ../lib/perl5db.t'
 
 # Install the original Config modules. The merged prefix lets rattler-build
 # record their tool paths for normal Conda prefix replacement on installation.

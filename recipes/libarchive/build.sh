@@ -4,13 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
-case "${DEVKIT_RUN_TESTS:-1}" in
-  0 | 1) ;;
-  *)
-    printf 'error: DEVKIT_RUN_TESTS must be 0 or 1\n' >&2
-    exit 1
-    ;;
-esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
@@ -41,7 +34,5 @@ for feature in HAVE_LIBLZO2 HAVE_LIBLZ4 HAVE_LIBLZMA HAVE_LIBZSTD HAVE_LIBZ HAVE
   grep -q "^#define ${feature} 1" build/config.h
 done
 cmake --build build --parallel "${CPU_COUNT}"
-if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
-  ctest --test-dir build --output-on-failure --parallel "${CPU_COUNT}"
-fi
+ctest --test-dir build --output-on-failure --parallel "${CPU_COUNT}"
 cmake --install build

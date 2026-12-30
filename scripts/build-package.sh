@@ -4,10 +4,10 @@ set -euo pipefail
 # Build one recipe into its own output directory.
 #
 # This is the only place that calls "rattler-build build"; the bootstrap
-# stage driver and the ordinary build use the same definition. Package tests
-# (tests: sections) are always skipped here and run later against a complete
-# channel with "rattler-build test". Source build-tree tests stay with the
-# build and honor DEVKIT_RUN_TESTS.
+# stage driver and the ordinary build use the same definition. Recipe build
+# scripts run their source-tree tests on every build. Rattler-build checks the
+# package contents here and runs installation tests later against a complete
+# channel with "rattler-build test".
 
 ROOT="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 

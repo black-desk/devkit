@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import os
 import subprocess
 import traceback
 from pathlib import Path
@@ -86,11 +85,8 @@ def build(recipe: str, channel: str, output_dir: Path, log_path: Path) -> int:
         command += ["--variant-config", str(variant)]
     command += ["--", "--channel", channel]
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    # Source-tree tests belong to the pull-request pipeline; the audit measures
-    # payload equality and uses the same test skipping as the closure builds.
-    env = dict(os.environ, DEVKIT_RUN_TESTS="0")
     with log_path.open("wb") as log:
-        process = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, env=env)
+        process = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
     return process.returncode
 
 
