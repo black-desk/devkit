@@ -1,15 +1,28 @@
 # Unresolved recipe review findings
 
-These findings came from the 2026-10-17 static review. They remain questions for
-investigation, not approved behavior changes or evidence of a fresh build.
-Resolved layout migrations, per-package inventories and successful CI histories
-are omitted. Recheck the current recipe before implementing a proposed fix.
+This document tracks open questions from the 2026-10-17 static review and the
+current packaging review. They remain questions for investigation, not approved
+behavior changes or evidence of a fresh build. Resolved layout migrations,
+per-package inventories and successful CI histories are omitted. Recheck the
+current recipe before implementing a proposed fix.
 
 Feature gaps and their comparison evidence live beside the affected recipes:
 [Git](../recipes/git/README.md), [B4](../recipes/b4/README.md),
 [Lazygit](../recipes/lazygit/README.md) and [Go](../recipes/go/README.md). The
 unresolved ICU environment experiment is recorded
 [with ICU](../recipes/icu/README.md#unresolved-merged-environment-experiment).
+
+## Installed ELF RUNPATH
+
+- [ ] Finish the [patchelf recipe review](../recipes/patchelf/recipe.yaml) after
+  deciding how to set its installed RUNPATH.
+- [ ] After the package review, evaluate using `devkit-finalize-elf` to set
+  install RUNPATH per file in the current layout. Use
+  `$ORIGIN/../lib/devkit/lib` for public executables and `$ORIGIN` for libraries
+  in the private libdir. Check deeper install paths and targets that load
+  libraries from their own directory before changing the helper. Check which
+  recipes could use it in place of patches that only set install RUNPATH.
+- [ ] Revisit the proposed private `bin` layout separately after the review.
 
 ## Stage test gating
 
