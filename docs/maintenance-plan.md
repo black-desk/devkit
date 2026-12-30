@@ -31,6 +31,23 @@ Current build, verification and publication behavior is documented in
   that covers the package under test, the installed test dependency closure, and
   the test definitions and files. A build fingerprint omits that environment.
 
+## Package build and test tools
+
+- Package Bash. Patch upstream Bash shebangs that hardcode the interpreter to
+  use `#!/usr/bin/env bash`, and review explicit interpreter calls separately.
+  Allow the host's `/usr/bin/env` and put the channel's Bash on the build and
+  test `PATH`.
+- Package coreutils, grep, sed, findutils, diffutils and an awk implementation
+  that provides `awk`. Omit `env` from the coreutils output. Declare the tools
+  where builds and installed-package tests use them.
+- Package Meson with the existing channel Python and use it to build pkgconf and
+  GLib.
+- Package `rattler-build` for running builds and tests with the channel's tool.
+  Treat a Pixi package as a separate task.
+
+Use the upstream standalone micromamba for first installs and the Pixi
+environment's mamba for the CI closure install check.
+
 ## Build CPython from source
 
 - Build CPython with the channel compiler and use the channel's libraries for
@@ -68,7 +85,6 @@ library.
 
 ## Deferred work
 
-- Package Meson with the channel's Python and use it to build GLib.
 - Add per-recipe resume support when a single build approaches the job budget.
   This also makes it possible to revisit Rust from source. Stage-two `rustc`
   needs a matching LLVM major version and has been estimated at four to six
