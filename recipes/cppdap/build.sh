@@ -14,7 +14,6 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export LDFLAGS="${LDFLAGS} -pthread -lgcc_s"
 # Build a test-only GTest prefix from source with the same compiler/runtime.
 cmake -S test-googletest -B gtest-build -G Ninja \

@@ -3,7 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
 export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"

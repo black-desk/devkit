@@ -4,7 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 
 # Use Clang's supported standalone build against the installed channel LLVM.
 # This is also how conda-forge attaches clang-tools-extra to standalone Clang.

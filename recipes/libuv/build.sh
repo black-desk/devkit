@@ -14,7 +14,6 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 devkit_cmake_configure_package -S . -B build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/libuv-${LIBRARY_VERSION}" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN' -DCMAKE_BUILD_RPATH="${PWD}/build;${PREFIX}/lib/devkit/lib" \

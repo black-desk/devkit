@@ -6,7 +6,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 # Match the seed's threaded shared/tool configuration; also retain static content.
 # The seed does not enable the GoogleTest-dependent upstream test executable.
 devkit_cmake_configure_package -S . -B build \

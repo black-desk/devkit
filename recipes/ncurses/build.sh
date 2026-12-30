@@ -5,7 +5,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 # TODO: Remove the recipe-local LLD workaround when the version maps match
 # every component/configuration. Keep split tinfo and versioned symbols enabled.

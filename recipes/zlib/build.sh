@@ -17,7 +17,6 @@ esac
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 
 # Upstream CMake installs CONFIG exports as well as pkg-config metadata.
 # Keep build/test RUNPATH on runtime directories; install relative RUNPATH.

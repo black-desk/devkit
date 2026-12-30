@@ -3,7 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export CPPFLAGS=""
 export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
 export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"

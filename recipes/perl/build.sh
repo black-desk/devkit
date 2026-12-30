@@ -18,7 +18,6 @@ esac
 : "${PREFIX:?}"
 # Keep compiler paths in the prefix tracked by Conda's text relocation.
 test "${BUILD_PREFIX}" = "${PREFIX}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 # clang.cfg already selects libc++ headers; adding them again breaks the
 # C wrapper headers' include_next search.
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"

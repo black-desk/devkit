@@ -3,7 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export DEVKIT_LUA_CC="${CC}"
 export DEVKIT_LUA_FLAGS="${CPPFLAGS}"
 # Luamake's bootstrap and generated Ninja rules otherwise hardcode GNU runtime

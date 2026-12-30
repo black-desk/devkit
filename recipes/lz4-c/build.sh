@@ -13,7 +13,6 @@ case "${DEVKIT_RUN_TESTS:-1}" in
 esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export PATH="${BUILD_PREFIX}/bin:${PATH}"
 # Make expands $$ once; shell quotes preserve the literal loader token.
 # Keep flags in the environment: command-line LDFLAGS suppress upstream
 # target-specific additions, including -pthread for the multithreaded CLI.
