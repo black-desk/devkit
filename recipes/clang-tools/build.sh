@@ -12,7 +12,7 @@ mv "${SRC_DIR}/clang-tools-extra" "${SRC_DIR}/clang/tools/extra"
 # LLVM adds -stdlib=libc++ too; with the config's -nostdinc++, its compile-only
 # warning would otherwise make CMake's -Werror capability checks fail.
 CXXFLAGS="${CXXFLAGS} -Wno-unused-command-line-argument" \
-LDFLAGS="${DEVKIT_HOST_LINK_FLAGS}" \
+LDFLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib" \
 devkit_cmake_configure -S "${SRC_DIR}/clang" -B build \
 	-DCMAKE_INSTALL_DATADIR=lib/devkit/share \
 	-DCMAKE_INSTALL_LIBDIR=lib/devkit/lib \

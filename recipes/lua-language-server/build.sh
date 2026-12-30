@@ -5,7 +5,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
 export DEVKIT_LUA_CC="${CC}"
-export DEVKIT_LUA_FLAGS="${DEVKIT_CLANG_FLAGS}"
+export DEVKIT_LUA_FLAGS="${CPPFLAGS}"
 # Luamake's bootstrap and generated Ninja rules otherwise hardcode GNU runtime
 # linkage. Patch only that toolchain integration, retaining all LuaLS features.
 python3 "${RECIPE_DIR}/prepare.py"

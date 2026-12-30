@@ -1,12 +1,28 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-DEVKIT_CLANG_USE_INSTALLED_LIBCXX=0 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 : "${LIBCXX_VERSION:?rattler-build must provide LIBCXX_VERSION}"
-CXXFLAGS="${CXXFLAGS} -nostdinc++ -nostdlib++" \
-LDFLAGS="${LDFLAGS} --unwindlib=none" \
+# Select the sysroot directly so include_next in the new libc++ wrappers
+# cannot find the old libc++ include tree from clang.cfg.
+toolchain_flags=(
+  --start-no-unused-arguments
+  --no-default-config
+  "--sysroot=${SYSROOT}"
+  "--gcc-toolchain=${BUILD_PREFIX}/lib/devkit/share/devkit/no-gcc"
+  "--ld-path=${LD}"
+  --rtlib=compiler-rt
+  "-Wl,-rpath-link,${SYSROOT}/lib64"
+  --end-no-unused-arguments
+)
+export CPPFLAGS="${toolchain_flags[*]}"
+export CFLAGS="${CPPFLAGS} -O2 -fPIC"
+export CXXFLAGS="${CFLAGS} -nostdinc++ -nostdlib++"
+export ASMFLAGS="${CFLAGS}"
+export LDFLAGS="${CPPFLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib --unwindlib=none"
+
 devkit_cmake_configure_package -S "${SRC_DIR}/runtimes" -B build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN' \
   -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" \

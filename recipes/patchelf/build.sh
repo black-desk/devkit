@@ -19,9 +19,9 @@ cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 
 # Test fixtures invoke CC or CXX directly, so include the selected sysroot
 # configuration and LLD in those commands.
-link_flags="--start-no-unused-arguments ${DEVKIT_HOST_LINK_FLAGS} --end-no-unused-arguments"
-export CC="${CC} ${DEVKIT_CLANG_FLAGS} ${link_flags}"
-export CXX="${CXX} ${DEVKIT_CLANG_FLAGS} ${link_flags}"
+link_flags="--start-no-unused-arguments -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib --end-no-unused-arguments"
+export CC="${CC} ${CPPFLAGS} ${link_flags}"
+export CXX="${CXX} ${CPPFLAGS} ${link_flags}"
 
 ./configure --prefix="${PREFIX}" --docdir="${PREFIX}/lib/devkit/share/doc/patchelf"
 # Only the C++ program needs the unwinder; the C test fixtures link with the
