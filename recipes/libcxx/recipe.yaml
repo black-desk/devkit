@@ -48,6 +48,8 @@ tests:
         - lib/devkit/lib/libc++abi.so.1
         - lib/devkit/include/libcxx-${{ version }}/c++/v1/iostream
   - script:
+      # Link the three channel runtime libraries explicitly and give the
+      # probe a RUNPATH into the installed test environment.
       - >-
         "${PREFIX}/bin/clang++" --no-default-config
         --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg"

@@ -55,13 +55,17 @@ int main(int argc, char **argv)
             !std::filesystem::exists(std::filesystem::current_path())) {
                 return 1;
         }
-        // Exercise glibc's indirect libgcc load after C++ has loaded its unwinder.
+        // glibc's backtrace() opens libgcc_s.so.1 by name. It should reuse the
+        // LLVM unwinder that handled the C++ exception above. With the old
+        // libunwind.so.1 SONAME, glibc could load a second unwinder from the
+        // system. See recipes/llvm-libgcc/README.md for the SONAME fix.
         void *addresses[32];
         if (backtrace(addresses, 32) == 0) {
                 return 1;
         }
         Libraries libraries{ argv[1] };
         dl_iterate_phdr(check_library, &libraries);
+        // Expect libc++, libc++abi and one unwinder from the test prefix.
         if (!libraries.valid || libraries.seen != 3) {
                 return 1;
         }
