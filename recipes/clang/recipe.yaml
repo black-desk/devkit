@@ -15,7 +15,7 @@ source:
       - patches/llvm-config-private-helper.patch
 
 build:
-  number: 22
+  number: 23
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false

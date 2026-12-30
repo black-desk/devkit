@@ -25,7 +25,7 @@ source:
 build:
   dynamic_linking:
     binary_relocation: false
-  number: 18
+  number: 19
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
