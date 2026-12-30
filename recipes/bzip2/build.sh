@@ -15,7 +15,8 @@ esac
 # Make expands $$ once; shell quotes preserve the literal loader token.
 NATIVE_LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN:\$\$ORIGIN/../lib/devkit/lib'"
 export CFLAGS="${CFLAGS} -Wall -Winline -D_FILE_OFFSET_BITS=64"
-# Build libraries/tools separately from the upstream fixture target.
+# Upstream's default target runs the compression fixtures. Select the build
+# targets explicitly so DEVKIT_RUN_TESTS controls when those fixtures run.
 make -j"${CPU_COUNT}" CC="${CC}" AR="${AR}" RANLIB="${RANLIB}" \
   CFLAGS="${CFLAGS}" LDFLAGS="${NATIVE_LDFLAGS}" libbz2.a bzip2 bzip2recover
 if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
@@ -28,6 +29,8 @@ make install PREFIX="${PREFIX}" \
   MANDIR="${PREFIX}/lib/devkit/share/man" \
   CC="${CC}" AR="${AR}" RANLIB="${RANLIB}" \
   CFLAGS="${CFLAGS}" LDFLAGS="${NATIVE_LDFLAGS}"
+# The main Makefile installs the static archive. The separate shared-library
+# Makefile has no install target, so install the ELF and its SONAME link here.
 make -f Makefile-libbz2_so -j"${CPU_COUNT}" CC="${CC}" \
   CFLAGS="${CFLAGS}" LDFLAGS="${NATIVE_LDFLAGS}"
 install -m 0755 libbz2.so.1.0.8 "${PREFIX}/lib/devkit/lib/"

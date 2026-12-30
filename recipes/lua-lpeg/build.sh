@@ -15,5 +15,6 @@ devkit_cmake_configure_package -S . -B build \
 	-DLUAJIT_LIBRARY="${PREFIX}/lib/devkit/lib/libluajit-5.1.so"
 cmake --build build --parallel "${CPU_COUNT}"
 cmake --install build
+# Lua's C module loader looks for lpeg.so in the 5.1 module directory.
 mkdir -p "${PREFIX}/lib/devkit/lib/lua/5.1"
 ln -sfn ../../liblpeg.so "${PREFIX}/lib/devkit/lib/lua/5.1/lpeg.so"

@@ -23,6 +23,8 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 # tools on private input libraries; native installation writes relative paths.
 # Use the previous-stage CMake, like the forge recipe. "System" libraries here
 # mean explicit channel host inputs, confined to PREFIX and the glibc sysroot.
+# Program searches use the build environment's PATH without re-rooting it.
+# Explicit include paths account for the channel's versioned header directories.
 devkit_cmake_configure -S . -B build \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=OFF \
   -DCMAKE_DATA_DIR=share/cmake-3.31 \

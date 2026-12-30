@@ -20,6 +20,8 @@ cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.sub" config.sub
 # writes zero timestamps without U.
 export ARFLAGS=-curv
 
+# Ship both libncurses and the wide-character libncursesw ABI. Reset the build
+# tree between configurations and install each variant's headers separately.
 for mode in narrow wide; do
   wide_option=--disable-widec
   [[ "$mode" == narrow ]] || wide_option=--enable-widec

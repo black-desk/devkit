@@ -22,5 +22,6 @@ devkit_cmake_configure_package -S . -B build \
 	-DSHAREDLIBS_INSTALL_INC_DIR="${PREFIX}/lib/devkit/include/luv-1.52.1/luv"
 cmake --build build --parallel "${CPU_COUNT}"
 cmake --install build
+# Expose the shared library to require('luv') through Lua's module directory.
 mkdir -p "${PREFIX}/lib/devkit/lib/lua/5.1"
 ln -sfn ../../libluv.so "${PREFIX}/lib/devkit/lib/lua/5.1/luv.so"

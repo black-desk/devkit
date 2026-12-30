@@ -6,7 +6,9 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 export CPPFLAGS=""
 export LDFLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 
-# Use a driver so LuaJIT's Makefile cannot discard the sysroot flags.
+# Both the host-side code generators and the target build need the channel
+# sysroot flags even when LuaJIT replaces CFLAGS. The define selects the LLVM
+# unwind conventions in the recipe's LuaJIT patch.
 cat >"${SRC_DIR}/devkit-cc" <<DRIVER
 #!/usr/bin/env bash
 exec "${CC}" ${CFLAGS} -D_GNU_SOURCE -DDEVKIT_LLVM_UNWIND "\$@"

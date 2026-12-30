@@ -5,8 +5,12 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 COMMON_FLAGS="--start-no-unused-arguments ${CFLAGS} --rtlib=compiler-rt --end-no-unused-arguments"
+# Link the compiler and its runtimes with the channel unwinder explicitly.
+# --unwindlib=none suppresses the driver's automatic unwinder selection.
 LINK_FLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib --unwindlib=none -lgcc_s"
 
+# CLANG_DEFAULT_* sets the installed driver's defaults for user projects.
+# Channel recipes opt in to libc++ and LLD through clang.cfg.
 CFLAGS="${COMMON_FLAGS}" CXXFLAGS="${COMMON_FLAGS}" \
 ASMFLAGS="${COMMON_FLAGS}" LDFLAGS="${LINK_FLAGS}" \
 devkit_cmake_configure_package -S "${SRC_DIR}/llvm" -B build \

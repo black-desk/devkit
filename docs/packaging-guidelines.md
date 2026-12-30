@@ -17,6 +17,8 @@
   Keep `scripts/` for repository and CI orchestration.
 - Keep build scripts focused on project-specific steps and overrides. Put shared
   build settings in packaged helpers.
+- Explain non-obvious overrides beside the setting. Name the upstream behavior,
+  dependency or failure that the override addresses.
 - Use `devkit-cmake-env` for CMake package configuration. Specify the installed
   RUNPATH in the recipe.
 - For build-time `.pc` lookup, declare `pkgconf` and source its

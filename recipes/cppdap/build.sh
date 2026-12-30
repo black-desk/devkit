@@ -14,7 +14,8 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -pthread -lgcc_s"
-# Build a test-only GTest prefix from source with the same compiler/runtime.
+# Upstream disables its tests when the GoogleTest submodule is missing. Build
+# the pinned GoogleTest source into a temporary prefix for find_package(GTest).
 cmake -S test-googletest -B gtest-build -G Ninja \
   -DCMAKE_PREFIX_PATH="${PREFIX}/lib/devkit" \
   -DCMAKE_INSTALL_PREFIX="${SRC_DIR}/gtest-install" \
@@ -34,10 +35,11 @@ if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
   ctest --test-dir build --output-on-failure
 fi
 cmake --install build
+# Upstream exports one CMake target for either linkage. Install the shared
+# target's metadata and copy only the archive from the second build.
 devkit_cmake_configure_package -S . -B static-build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/cppdap-${LIBRARY_VERSION}" \
   -DBUILD_SHARED_LIBS=OFF -DCPPDAP_USE_EXTERNAL_JSONCPP_PACKAGE=ON \
   -Djsoncpp_DIR="${PREFIX}/lib/devkit/lib/cmake/jsoncpp"
 cmake --build static-build --parallel "${CPU_COUNT}"
-# Preserve the installed shared target; expose static explicitly as an archive.
 install -m644 static-build/libcppdap.a "${PREFIX}/lib/devkit/lib/libcppdap.a"

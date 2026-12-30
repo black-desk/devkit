@@ -6,8 +6,9 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-# Match the seed's threaded shared/tool configuration; also retain static content.
-# The seed does not enable the GoogleTest-dependent upstream test executable.
+# Keep the threaded library and command-line tools. Build the static archive
+# with PIC so consumers can link it into a shared object. The installed probes
+# cover the library without adding GoogleTest to the bootstrap environment.
 devkit_cmake_configure_package -S . -B build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/c-ares-${LIBRARY_VERSION}" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
