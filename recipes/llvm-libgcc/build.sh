@@ -5,7 +5,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 # Building the unwinder must not pull in the previous unwinder by default.
-LDFLAGS="${DEVKIT_LINK_FLAGS} --unwindlib=none" \
+LDFLAGS="--unwindlib=none" \
 devkit_cmake_configure_package -S "${SRC_DIR}/llvm-libgcc" -B build \
   -DCMAKE_INSTALL_RPATH='$ORIGIN' \
   -DLLVM_LIBGCC_INSTALL_LIBRARY_DIR:STRING=lib/devkit/lib \

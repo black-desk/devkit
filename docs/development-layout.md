@@ -118,11 +118,11 @@ environments record which versions they use.
   exports default `CFLAGS`, `CXXFLAGS`, `CPPFLAGS`, `ASMFLAGS` and `LDFLAGS`.
   Recipes adjust the flags after sourcing the helper. The helper exports
   `SYSROOT_TRIPLET` and defaults it to `x86_64-pc-linux-gnu` when the recipe
-  supplies no variant value. `DEVKIT_CLANG_FLAGS` loads the channel driver
-  configuration. `DEVKIT_LINK_FLAGS` supplies defaults to build systems with
-  separate driver link flags. Recipes append package-specific overrides after
-  those defaults. The default `LDFLAGS` searches the host dependency prefix. The
-  helper has no package dependencies, so the closure can build it before its
+  supplies no variant value. The default flags load the channel Clang
+  configuration, and `LDFLAGS` adds the host dependency library paths. Set
+  `DEVKIT_CLANG_USE_INSTALLED_LIBCXX=0` when sourcing the helper to build libc++
+  against its own headers. The helper then configures the toolchain directly.
+  The helper has no package dependencies, so the closure can build it before its
   first consumer, `llvm-libgcc`.
 - `devkit-cmake-env` provides CMake configure functions. Source `cmake-env.sh`
   from the same directory after `clang-env.sh`. The configure function uses

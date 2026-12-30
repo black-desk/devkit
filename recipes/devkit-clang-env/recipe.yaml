@@ -36,7 +36,6 @@ tests:
       - install -m 0755 /dev/null "${BUILD_PREFIX}/bin/ld.lld"
       - source "${helper}"
       - test "${SYSROOT}" = "${BUILD_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
-      - test "${DEVKIT_LINK_FLAGS}" = "--ld-path=${LD} --rtlib=compiler-rt --unwindlib=libunwind -Wl,-rpath-link,${SYSROOT}/lib64"
       - >-
         bash --noprofile --norc -eu -c '
         test "${CFLAGS}" = "$1 -O2 -fPIC" &&
@@ -50,6 +49,15 @@ tests:
       - source "${helper}"
       - test "${SYSROOT_TRIPLET}" = x86_64-pc-linux-gnu
       - test "${SYSROOT}" = "${BUILD_PREFIX}/x86_64-pc-linux-gnu/sysroot"
+      - DEVKIT_CLANG_USE_INSTALLED_LIBCXX=0 source "${helper}"
+      - >-
+        test "${DEVKIT_CLANG_FLAGS}" =
+        "--start-no-unused-arguments --no-default-config --sysroot=${SYSROOT}
+        --gcc-toolchain=${BUILD_PREFIX}/lib/devkit/share/devkit/no-gcc
+        --ld-path=${LD} --rtlib=compiler-rt --unwindlib=libunwind
+        -Wl,-rpath-link,${SYSROOT}/lib64 --end-no-unused-arguments"
+      - test "${CXXFLAGS}" = "${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
+      - test "${LDFLAGS}" = "${DEVKIT_CLANG_FLAGS} ${DEVKIT_HOST_LINK_FLAGS}"
 
 about:
   homepage: https://github.com/black-desk/devkit

@@ -1,18 +1,12 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
-source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+DEVKIT_CLANG_USE_INSTALLED_LIBCXX=0 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 : "${LIBCXX_VERSION:?rattler-build must provide LIBCXX_VERSION}"
-# Building libc++ itself must not inherit clang.cfg's installed libc++
-# include path: C wrapper include_next would select the old wrappers.
-COMMON_FLAGS="--no-default-config --sysroot=${SYSROOT} --gcc-toolchain=${BUILD_PREFIX}/lib/devkit/share/devkit/no-gcc -O2 -fPIC --rtlib=compiler-rt"
-COMMON_FLAGS="--start-no-unused-arguments ${COMMON_FLAGS} --end-no-unused-arguments"
-LINK_FLAGS="${DEVKIT_LINK_FLAGS} --unwindlib=none -L${PREFIX}/lib/devkit/lib"
-
-CFLAGS="${COMMON_FLAGS}" CXXFLAGS="${COMMON_FLAGS} -nostdinc++ -nostdlib++" \
-CPPFLAGS="" ASMFLAGS="" LDFLAGS="${LINK_FLAGS}" \
+CXXFLAGS="${CXXFLAGS} -nostdinc++ -nostdlib++" \
+LDFLAGS="${LDFLAGS} --unwindlib=none" \
 devkit_cmake_configure_package -S "${SRC_DIR}/runtimes" -B build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN' \
   -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" \
