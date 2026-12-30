@@ -29,7 +29,6 @@ requirements:
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - make 4.4.*
-    - gnuconfig 2025.07.*
     - sysroot_linux-64 ==2.28
   host:
     - libcxx 23.1.*
