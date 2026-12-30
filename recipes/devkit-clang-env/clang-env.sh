@@ -3,15 +3,10 @@
 # and the other LLVM tool variables point into BUILD_PREFIX.
 #
 # CFLAGS, CXXFLAGS and ASMFLAGS select the channel toolchain with -O2 and -fPIC.
-# CPPFLAGS carries the driver configuration for standalone preprocessing.
+# CPPFLAGS selects the channel's clang.cfg for standalone preprocessing.
 # LDFLAGS carries that configuration plus the host library search paths.
-# Append recipe-specific options to these standard variables after sourcing.
-#
-# DEVKIT_CLANG_CONFIG locates the installed Clang config. DEVKIT_CLANG_FLAGS
-# holds the driver options for the selected configuration. Use it for direct
-# Clang calls that need just the toolchain settings. DEVKIT_HOST_LINK_FLAGS
-# holds only the search paths for libraries installed under PREFIX. Use it for
-# link steps whose compiler flags already load the channel configuration.
+# Override these variables after sourcing. Append options that take the last
+# value and replace the variable when the build needs a different Clang config.
 
 : "${BUILD_PREFIX:?rattler-build must provide BUILD_PREFIX}"
 : "${PREFIX:?rattler-build must provide PREFIX}"
@@ -28,24 +23,12 @@ export STRIP="${BUILD_PREFIX}/bin/llvm-strip"
 export OBJCOPY="${BUILD_PREFIX}/bin/llvm-objcopy"
 export OBJDUMP="${BUILD_PREFIX}/bin/llvm-objdump"
 export READELF="${BUILD_PREFIX}/bin/llvm-readelf"
-DEVKIT_CLANG_CONFIG="${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
-DEVKIT_CLANG_FLAGS="--no-default-config --config=${DEVKIT_CLANG_CONFIG}"
 
-# Set DEVKIT_CLANG_USE_INSTALLED_LIBCXX=0 when building libc++ itself.
-# Its include_next wrappers must resolve against the new headers and sysroot.
-if [[ "${DEVKIT_CLANG_USE_INSTALLED_LIBCXX:-1}" == 0 ]]; then
-  DEVKIT_CLANG_FLAGS="--start-no-unused-arguments --no-default-config --sysroot=${SYSROOT}"
-  DEVKIT_CLANG_FLAGS+=" --gcc-toolchain=${BUILD_PREFIX}/lib/devkit/share/devkit/no-gcc"
-  DEVKIT_CLANG_FLAGS+=" --ld-path=${LD} --rtlib=compiler-rt --unwindlib=libunwind"
-  DEVKIT_CLANG_FLAGS+=" -Wl,-rpath-link,${SYSROOT}/lib64 --end-no-unused-arguments"
-fi
-
-export CFLAGS="${DEVKIT_CLANG_FLAGS} -O2 -fPIC"
+export CPPFLAGS="--no-default-config --config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg"
+export CFLAGS="${CPPFLAGS} -O2 -fPIC"
 export CXXFLAGS="${CFLAGS}"
-export CPPFLAGS="${DEVKIT_CLANG_FLAGS}"
 export ASMFLAGS="${CFLAGS}"
-DEVKIT_HOST_LINK_FLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
-export LDFLAGS="${DEVKIT_CLANG_FLAGS} ${DEVKIT_HOST_LINK_FLAGS}"
+export LDFLAGS="${CPPFLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 
 if [[ ! -d "${SYSROOT}" ]]; then
   printf 'Missing sysroot directory: %s\n' "${SYSROOT}" >&2

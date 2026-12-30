@@ -5,7 +5,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 COMMON_FLAGS="--start-no-unused-arguments ${CFLAGS} --rtlib=compiler-rt --end-no-unused-arguments"
-LINK_FLAGS="${DEVKIT_HOST_LINK_FLAGS} --unwindlib=none -lgcc_s"
+LINK_FLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib --unwindlib=none -lgcc_s"
 
 CFLAGS="${COMMON_FLAGS}" CXXFLAGS="${COMMON_FLAGS}" \
 ASMFLAGS="${COMMON_FLAGS}" LDFLAGS="${LINK_FLAGS}" \

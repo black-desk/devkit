@@ -119,11 +119,10 @@ environments record which versions they use.
   Recipes adjust the flags after sourcing the helper. The helper exports
   `SYSROOT_TRIPLET` and defaults it to `x86_64-pc-linux-gnu` when the recipe
   supplies no variant value. The default flags load the channel Clang
-  configuration, and `LDFLAGS` adds the host dependency library paths. Set
-  `DEVKIT_CLANG_USE_INSTALLED_LIBCXX=0` when sourcing the helper to build libc++
-  against its own headers. The helper then configures the toolchain directly.
-  The helper has no package dependencies, so the closure can build it before its
-  first consumer, `llvm-libgcc`.
+  configuration, and `LDFLAGS` adds the host dependency library paths. Recipes
+  that need a different Clang configuration set their own flags after sourcing
+  the helper. The helper has no package dependencies, so the closure can build
+  it before its first consumer, `llvm-libgcc`.
 - `devkit-cmake-env` provides CMake configure functions. Source `cmake-env.sh`
   from the same directory after `clang-env.sh`. The configure function uses
   CMake's environment variables for the generator, build type and install
