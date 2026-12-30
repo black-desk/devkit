@@ -13,12 +13,6 @@ esac
 : "${PREFIX:?}"
 export PATH="${BUILD_PREFIX}/bin:${PATH}"
 
-# Test fixtures invoke CC or CXX directly, so include the selected sysroot
-# configuration and LLD in those commands.
-link_flags="--start-no-unused-arguments -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib --end-no-unused-arguments"
-export CC="${CC} ${CPPFLAGS} ${link_flags}"
-export CXX="${CXX} ${CPPFLAGS} ${link_flags}"
-
 ./configure --prefix="${PREFIX}" --docdir="${PREFIX}/lib/devkit/share/doc/patchelf"
 # Only the C++ program needs the unwinder; the C test fixtures link with the
 # plain LDFLAGS and several of them inspect their own DT_NEEDED lists.
@@ -34,7 +28,9 @@ if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
   # one-byte .note.nixos.ldcache section) and shared-rpath (its check for
   # leftover taint depends on the GNU layout). Everything else passes; the
   # run fails unless exactly those three fail.
-  LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+  # clang.cfg pins LLD, so -fuse-ld probes would all test the same linker.
+  PROPERTY_TEST_LINKERS= \
+    LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
     make check || true
   failed="$(grep -E '^FAIL: ' tests/test-suite.log | sed 's/^FAIL: //' | sort)"
   expected="$(printf '%s\n' build-resolution-cache-stale.sh contiguous-note-sections.sh shared-rpath.sh | sort)"

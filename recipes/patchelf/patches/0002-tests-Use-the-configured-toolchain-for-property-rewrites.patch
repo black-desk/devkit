@@ -1,0 +1,135 @@
+From d9012febb20b808cd78b8c68a3dae969fd468606 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Wed, 30 Dec 2026 11:24:51 +0800
+Subject: [PATCH 2/2] tests: Use the configured toolchain for property rewrites
+
+Pass the configured compiler commands and flags from make check to the
+property test. Accept arguments in compiler commands and keep the runtime
+library search path when running generated fixtures.
+
+Allow toolchains whose flags select a fixed linker to omit the
+alternate-linker probes.
+
+Assisted-by: LLM
+---
+ tests/Makefile.am         |  1 +
+ tests/Makefile.in         |  2 ++
+ tests/property-rewrite.sh | 34 +++++++++++++++++++++++-----------
+ 3 files changed, 26 insertions(+), 11 deletions(-)
+
+diff --git a/tests/Makefile.am b/tests/Makefile.am
+index 52e04473b529..23aee2d877ba 100644
+--- a/tests/Makefile.am
++++ b/tests/Makefile.am
+@@ -74,6 +74,7 @@ TESTS = $(src_TESTS) $(build_TESTS)
+ EXTRA_DIST = no-rpath-prebuild $(src_TESTS) no-rpath-prebuild.sh invalid-elf endianness empty-note \
+ 			 overlapping-segments-after-rounding short-first-segment.gz
+ 
++export CC CXX CPPFLAGS CFLAGS CXXFLAGS LDFLAGS
+ TESTS_ENVIRONMENT = PATCHELF_DEBUG=1 STRIP=$(STRIP) NM=$(NM) OBJDUMP=$(OBJDUMP) READELF=$(READELF) OBJCOPY=$(OBJCOPY) STRINGS=$(STRINGS)
+ 
+ $(no_rpath_arch_TESTS): no-rpath-prebuild.sh
+diff --git a/tests/Makefile.in b/tests/Makefile.in
+index 7eaff2fb0049..35a6cfb526b1 100644
+--- a/tests/Makefile.in
++++ b/tests/Makefile.in
+@@ -2068,6 +2068,8 @@ uninstall-am:
+ .PRECIOUS: Makefile
+ 
+ 
++export CC CXX CPPFLAGS CFLAGS CXXFLAGS LDFLAGS
++
+ $(no_rpath_arch_TESTS): no-rpath-prebuild.sh
+ 	@ln -s $< $@
+ clean-local:
+diff --git a/tests/property-rewrite.sh b/tests/property-rewrite.sh
+index 1974406a0dfc..b914f6010f25 100755
+--- a/tests/property-rewrite.sh
++++ b/tests/property-rewrite.sh
+@@ -14,6 +14,16 @@
+ PATCHELF=${PATCHELF:-../src/patchelf}
+ CC=${CC:-cc}
+ CXX=${CXX:-c++}
++
++# Make's compiler commands can include arguments, as can the flag variables.
++compile_c() {
++    # shellcheck disable=SC2086
++    $CC $CPPFLAGS $CFLAGS $LDFLAGS "$@"
++}
++compile_cxx() {
++    # shellcheck disable=SC2086
++    $CXX $CPPFLAGS $CXXFLAGS $LDFLAGS "$@"
++}
+ ITERS=${ITERS:-25}
+ SEED=${SEED:-$$}
+ 
+@@ -51,7 +61,7 @@ LONG=$(printf '%0200d' 0 | tr 0 r)
+ # The exact output is required.
+ run_app() { # $1=binary $2=libdir -> 0 iff it ran cleanly and printed 42
+     ( cd / || exit 1
+-      err=$(LD_LIBRARY_PATH="$2" LD_BIND_NOW=1 LD_WARN=1 \
++      err=$(LD_LIBRARY_PATH="$2${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" LD_BIND_NOW=1 LD_WARN=1 \
+             timeout 10 "$1" 2>"$WORK/run.err"); rc=$?
+       [ "$rc" -eq 0 ] && [ "$err" = 42 ] && [ ! -s "$WORK/run.err" ] )
+ }
+@@ -77,28 +87,30 @@ int main(void);
+ static void *const reltab[] = { (void *)dep_value, (void *)main, (void *)reltab };
+ int main(void) { if (!reltab[2]) return 1; printf("%d", dep_value()); return 0; }
+ EOF
+-# C++ variant: adds .eh_frame_hdr/PT_GNU_EH_FRAME, global ctors and versioned
+-# libstdc++ deps. Throwing then catching forces an unwind, so a corrupted
++# C++ variant: adds .eh_frame_hdr/PT_GNU_EH_FRAME, global ctors and C++
++# runtime dependencies. Throwing then catching forces an unwind, so a corrupted
+ # .eh_frame_hdr aborts instead of printing 42 -- something "runs OK" misses.
+ cat > "$WORK/main.cpp" <<'EOF'
+ #include <cstdio>
+ extern "C" int dep_value();
+ int main() { int r = 0; try { throw dep_value(); } catch (int v) { r = v; } printf("%d", r); return 0; }
+ EOF
+-have_cxx=""; if command -v "$CXX" >/dev/null; then have_cxx=1; fi
++have_cxx=""; if compile_cxx --version >/dev/null 2>&1; then have_cxx=1; fi
+ 
+ # Different linkers lay binaries out differently and have triggered distinct
+ # patchelf bugs (e.g. lld's .init/PHT placement). Use whichever exist;
+-# "default" means no -fuse-ld flag.
++# "default" means no -fuse-ld flag. A toolchain with a fixed linker can set
++# PROPERTY_TEST_LINKERS to an empty list to use only its configured linker.
+ linkers=default
+-for ld in bfd gold lld mold; do
++# shellcheck disable=SC2086  # word splitting of linker list is intended
++for ld in ${PROPERTY_TEST_LINKERS-bfd gold lld mold}; do
+     echo 'int main(void){return 0;}' \
+-        | "$CC" -fuse-ld="$ld" -xc - -o "$WORK/ldtest" 2>/dev/null \
++        | compile_c -fuse-ld="$ld" -xc - -o "$WORK/ldtest" 2>/dev/null \
+         && linkers="$linkers $ld"
+ done
+ 
+ # The dependency is fixed, so build it once; only the app varies per case.
+-"$CC" -O0 -shared -fPIC -Wl,-soname,libdep.so.0 \
++compile_c -O0 -shared -fPIC -Wl,-soname,libdep.so.0 \
+     -Wl,--version-script="$WORK/dep.map" \
+     -o "$WORK/libdep.so.0" "$WORK/dep.c" || { echo "cannot build dep"; exit 77; }
+ 
+@@ -115,8 +127,8 @@ while [ "$tested" -lt "$ITERS" ] && [ "$attempt" -lt "$((ITERS * 20))" ]; do
+     cp "$WORK/libdep.so.0" "$d/libdep.so.0"
+     ln -sf libdep.so.0 "$d/libdep.so"
+     cp "$WORK/libdep.so.0" "$d/libextra.so.0"   # resolvable target for add-needed
+-    comp=$CC src=$WORK/main.c
+-    rnd; [ -n "$have_cxx" ] && [ "$(( RND % 2 ))" -eq 0 ] && comp=$CXX src=$WORK/main.cpp
++    comp=compile_c src=$WORK/main.c
++    rnd; [ -n "$have_cxx" ] && [ "$(( RND % 2 ))" -eq 0 ] && comp=compile_cxx src=$WORK/main.cpp
+     # shellcheck disable=SC2086  # word splitting of linker list is intended
+     pick $linkers; ld=$PICK; ldf=""; [ "$ld" = default ] || ldf="-fuse-ld=$ld"
+     # shellcheck disable=SC2086  # word splitting of flag lists is intended
+@@ -126,7 +138,7 @@ while [ "$tested" -lt "$ITERS" ] && [ "$attempt" -lt "$((ITERS * 20))" ]; do
+     fi
+ 
+     # Run with the binary's own runpath added, so rpath edits exercise the
+-    # rewrite without making toolchain libs (libgcc_s, libstdc++) unfindable.
++    # rewrite without making toolchain libraries unfindable.
+     origrun=$($PATCHELF --print-rpath "$d/app" 2>/dev/null || true)
+     libpath="$d${origrun:+:$origrun}"
+ 
+-- 
+2.56.0
+

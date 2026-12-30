@@ -1,0 +1,44 @@
+From c684c3b063635ff1d4e3d7973aaa15572569fcb2 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Wed, 30 Dec 2026 11:24:51 +0800
+Subject: [PATCH 1/2] tests: Honor compiler flags for libbig-dynstr.so
+
+Keep the bespoke build rule that reproduces the regression, but pass
+the standard compiler and linker flags. This lets toolchains that select
+a sysroot or linker through flags build the fixture correctly.
+
+Assisted-by: LLM
+---
+ tests/Makefile.am | 2 +-
+ tests/Makefile.in | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/tests/Makefile.am b/tests/Makefile.am
+index 8e11d451e396..52e04473b529 100644
+--- a/tests/Makefile.am
++++ b/tests/Makefile.am
+@@ -151,7 +151,7 @@ big_dynstr_LDFLAGS = $(LDFLAGS_local)
+ # normal autotools rules to build the program:
+ # https://github.com/NixOS/patchelf/pull/303
+ libbig-dynstr.so: big-dynstr.c
+-	$(CC) -fPIC -shared -o $@ $<
++	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -fPIC -shared -o $@ $<
+ libbig-dynstr.debug: libbig-dynstr.so
+ 	$(STRIP) --only-keep-debug libbig-dynstr.so -o libbig-dynstr.debug
+ check_DATA = libbig-dynstr.debug
+diff --git a/tests/Makefile.in b/tests/Makefile.in
+index beda28ea000b..7eaff2fb0049 100644
+--- a/tests/Makefile.in
++++ b/tests/Makefile.in
+@@ -2083,7 +2083,7 @@ big-dynstr.c: main.c
+ # normal autotools rules to build the program:
+ # https://github.com/NixOS/patchelf/pull/303
+ libbig-dynstr.so: big-dynstr.c
+-	$(CC) -fPIC -shared -o $@ $<
++	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -fPIC -shared -o $@ $<
+ libbig-dynstr.debug: libbig-dynstr.so
+ 	$(STRIP) --only-keep-debug libbig-dynstr.so -o libbig-dynstr.debug
+ 
+-- 
+2.56.0
+
