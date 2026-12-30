@@ -3,7 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-# The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
   0 | 1) ;;
   *)
@@ -31,7 +30,8 @@ make install PREFIX="${PREFIX}" \
   CFLAGS="${CFLAGS}" LDFLAGS="${NATIVE_LDFLAGS}"
 make -f Makefile-libbz2_so -j"${CPU_COUNT}" CC="${CC}" \
   CFLAGS="${CFLAGS}" LDFLAGS="${NATIVE_LDFLAGS}"
-cp -a libbz2.so.1.0.8 libbz2.so.1.0 "${PREFIX}/lib/devkit/lib/"
+install -m 0755 libbz2.so.1.0.8 "${PREFIX}/lib/devkit/lib/"
+ln -s libbz2.so.1.0.8 "${PREFIX}/lib/devkit/lib/libbz2.so.1.0"
 ln -s libbz2.so.1.0 "${PREFIX}/lib/devkit/lib/libbz2.so"
 # Exercise the shared-library executable before package relocation.
 ./bzip2-shared -dc sample1.bz2 >shared-result

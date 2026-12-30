@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 0.6.13
 package:
   name: cmake-format
-  version: ${{ version }}
+  version: 0.6.13
 source: []
 build:
   number: 14

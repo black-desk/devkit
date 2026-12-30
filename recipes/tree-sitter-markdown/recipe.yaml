@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 0.5.3
 package:
   name: tree-sitter-markdown
-  version: ${{ version }}
+  version: 0.5.3
 source:
   - url: https://github.com/tree-sitter-grammars/tree-sitter-markdown/archive/v0.5.3.tar.gz
     sha256: df845b1ab7c7c163ec57d7fa17170c92b04be199bddab02523636efec5224ab6

@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "2.5.0"
-
 package:
   name: talloc
-  version: ${{ version }}
+  version: "2.5.0"
 
 source:
   - url: https://www.samba.org/ftp/talloc/talloc-2.5.0.tar.gz

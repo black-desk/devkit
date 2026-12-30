@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "2.84.4"
-
 package:
   name: glib
-  version: ${{ version }}
+  version: "2.84.4"
 
 source:
   - url: https://download.gnome.org/sources/glib/2.84/glib-2.84.4.tar.xz

@@ -8,8 +8,8 @@ source:
   - url: https://dist.libuv.org/dist/v${{ version }}/libuv-v${{ version }}.tar.gz
     sha256: 66d511b9e6e334c0e62279eb234fbfb2b3110b1479c09b95b44c7afca8cff9e7
     patches:
-      - patches/accept-einval-for-unmapped-uid.patch
-      - patches/increase-tcp-reuseport-test-clients.patch
+      - patches/0001-tests-Accept-EINVAL-for-unmapped-uid-and-gid-0.patch
+      - patches/0002-tests-Increase-tcp_reuseport-client-count.patch
 
 build:
   number: 20
@@ -61,7 +61,8 @@ tests:
       - ./uv-probe "${{ version }}"
       - readelf -d "${PREFIX}/lib/devkit/lib/libuv.so.1" | grep -F '(RUNPATH)'
       - test ! -e "${PREFIX}/include/uv.h"
-      - export PKG_CONFIG_PATH="${PREFIX}/lib/devkit/lib/pkgconfig"
+      - export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
+      - unset PKG_CONFIG_PATH
       - pkg-config --cflags libuv | grep -F '/include/libuv-${{ version }}'
       - pkg-config --libs libuv | grep -F -- '-luv'
       - static_libs="$(pkg-config --libs libuv-static)"

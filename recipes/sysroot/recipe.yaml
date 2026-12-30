@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "2.28"
-
 package:
   name: sysroot_linux-64
-  version: ${{ version }}
+  version: "2.28"
 
 source:
   - url: https://dl.rockylinux.org/pub/rocky/8.10/BaseOS/x86_64/os/Packages/g/glibc-2.28-251.el8_10.40.x86_64.rpm

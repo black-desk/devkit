@@ -2,7 +2,7 @@
 set -euxo pipefail
 
 export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
+unset PKG_CONFIG_PATH
 # Intentional splitting of pkg-config compiler and linker flags.
 # shellcheck disable=SC2046
 "${PREFIX}/bin/clang" --no-default-config \

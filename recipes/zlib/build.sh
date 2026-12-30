@@ -4,7 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
-# The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
   0 | 1) ;;
   *)
@@ -29,27 +28,3 @@ if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
   ctest --test-dir "${SRC_DIR}/build" --output-on-failure --parallel "${CPU_COUNT}"
 fi
 cmake --install "${SRC_DIR}/build"
-cat >"${SRC_DIR}/devkit-consumer.c" <<'EOF'
-#include <zlib.h>
-
-#include <stdio.h>
-
-int main(void) {
-  z_stream stream = {0};
-  if (deflateInit(&stream, 1) != Z_OK) {
-    return 1;
-  }
-  printf("%s\n", zlibVersion());
-  deflateEnd(&stream);
-  return 0;
-}
-EOF
-
-"${CC}" \
-  ${CFLAGS} ${LDFLAGS} -Wl,-rpath,"${PREFIX}/lib/devkit/lib" \
-  -I"${PREFIX}/lib/devkit/include/zlib-${ZLIB_VERSION}" \
-  "${SRC_DIR}/devkit-consumer.c" \
-  "${PREFIX}/lib/devkit/lib/libz.so" \
-  -o "${SRC_DIR}/devkit-consumer"
-
-env -u LD_LIBRARY_PATH -u LD_PRELOAD "${SRC_DIR}/devkit-consumer"

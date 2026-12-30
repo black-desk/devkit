@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 0.15.2
 package:
   name: typstyle
-  version: ${{ version }}
+  version: 0.15.2
 source:
   - url: https://codeload.github.com/Enter-tainer/typstyle/tar.gz/refs/tags/v0.15.2
     sha256: 155bf8156a1e8f8c08b0730332a5c77f282e9ff672e0953e1eff1996eff56de3

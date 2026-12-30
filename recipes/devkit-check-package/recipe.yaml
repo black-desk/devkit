@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "1.0.0"
-
 package:
   name: devkit-check-package
-  version: ${{ version }}
+  version: "1.0.0"
 
 source:
   - path: check-package.pl
@@ -18,9 +15,8 @@ build:
   number: 2
   string: h${{ hash }}_${{ build_number }}
   script:
-    - mkdir -p "${PREFIX}/bin"
-    - cp "${SRC_DIR}/check-package.pl" "${PREFIX}/bin/devkit-check-package"
-    - chmod +x "${PREFIX}/bin/devkit-check-package"
+    - install -d -m 0755 "${PREFIX}/bin"
+    - install -m 0755 "${SRC_DIR}/check-package.pl" "${PREFIX}/bin/devkit-check-package"
 
 # The audit uses the closure's Perl and reads the ELF dynamic section itself.
 # This keeps Python and binutils out of the common package test dependencies.

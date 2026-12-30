@@ -3,7 +3,6 @@ set -euxo pipefail
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
-# The closure builds skip the upstream suites; standalone builds run them by default.
 case "${DEVKIT_RUN_TESTS:-1}" in
   0 | 1) ;;
   *)
@@ -14,7 +13,6 @@ esac
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
-cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 ./configure --prefix="${PREFIX}" \
   --datarootdir="${PREFIX}/lib/devkit/share" \
   --libexecdir="${PREFIX}/lib/devkit/libexec" \

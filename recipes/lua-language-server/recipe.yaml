@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 3.19.2
 package:
   name: lua-language-server
-  version: ${{ version }}
+  version: 3.19.2
 source:
   - url: https://github.com/LuaLS/lua-language-server/releases/download/3.19.2/lua-language-server-3.19.2-submodules.zip
     sha256: 819ecf3bba08c1e6ea182c78d0236990004d47651cc5165aaafc879cb0d71444

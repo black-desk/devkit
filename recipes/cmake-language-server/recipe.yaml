@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 0.1.11
 package:
   name: cmake-language-server
-  version: ${{ version }}
+  version: 0.1.11
 source:
   - url: https://files.pythonhosted.org/packages/source/c/cmake-language-server/cmake_language_server-0.1.11.tar.gz
     sha256: 005f48367ec569457a7229a58f6762044fddacac647858b39d725ae2b3cd695b

@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 0.2.6.2
 package:
   name: ghcup
-  version: ${{ version }}
+  version: 0.2.6.2
 source:
   - url: https://github.com/haskell/ghcup-hs/releases/download/v0.2.6.2/x86_64-linux-ghcup-0.2.6.2
     sha256: 9ed5da5449b48043a0d17e767c05d2ef585e25a639bb934329496c6d2fad9cf8

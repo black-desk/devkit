@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "3.2.7"
-
 package:
   name: gmime
-  version: ${{ version }}
+  version: "3.2.7"
 
 source:
   - url: https://download.gnome.org/sources/gmime/3.2/gmime-3.2.7.tar.xz

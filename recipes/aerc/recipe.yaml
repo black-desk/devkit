@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "0.22.0"
-
 package:
   name: aerc
-  version: ${{ version }}
+  version: "0.22.0"
 
 source:
   - url: https://git.sr.ht/~rjarry/aerc/archive/0.22.0.tar.gz

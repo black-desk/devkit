@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 3.14.1
 package:
   name: shfmt
-  version: ${{ version }}
+  version: 3.14.1
 source:
   - url: https://codeload.github.com/mvdan/sh/tar.gz/refs/tags/v3.14.1
     sha256: ec4bdb88ab6c95686be3a4eeb4ad77d2b49d33d2ed7b0a65035cd52d2d87c443

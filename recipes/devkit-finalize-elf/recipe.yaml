@@ -1,11 +1,8 @@
 schema_version: 1
 
-context:
-  version: "1.0.0"
-
 package:
   name: devkit-finalize-elf
-  version: ${{ version }}
+  version: "1.0.0"
 
 source:
   - path: finalize-elf.c

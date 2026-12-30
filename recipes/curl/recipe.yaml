@@ -3,7 +3,6 @@ schema_version: 1
 context:
   version: "8.22.0"
   openssl_version: "3.5.9"
-  zlib_version: "1.3.2"
 
 recipe:
   name: curl
@@ -29,7 +28,7 @@ outputs:
         env:
           CURL_VERSION: ${{ version }}
           OPENSSL_VERSION: ${{ openssl_version }}
-          ZLIB_VERSION: ${{ zlib_version }}
+          ZLIB_VERSION: "1.3.2"
           SYSROOT_TRIPLET: ${{ sysroot_triplet }}
 
       dynamic_linking:
@@ -184,7 +183,8 @@ outputs:
           - >-
             if "${curl_config}" --not-an-option >/dev/null 2>&1;
             then exit 1; fi
-          - export PKG_CONFIG_PATH="${PREFIX}/lib/devkit/lib/pkgconfig"
+          - export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
+          - unset PKG_CONFIG_PATH
           - pc_path="$("${PREFIX}/bin/pkg-config" --path libcurl)"
           - test "${pc_path}" = "${PREFIX}/lib/devkit/lib/pkgconfig/libcurl.pc"
           - cflags="$("${PREFIX}/bin/pkg-config" --cflags libcurl)"

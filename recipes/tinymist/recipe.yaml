@@ -1,9 +1,7 @@
 schema_version: 1
-context:
-  version: 0.15.10
 package:
   name: tinymist
-  version: ${{ version }}
+  version: 0.15.10
 source:
   - url: https://codeload.github.com/Myriad-Dreamin/tinymist/tar.gz/refs/tags/v0.15.10
     sha256: c6ecb0b8a772148fc4864c87b46f9d9d07ad6e6e19ab2ac0f84f2a873c775f1b
