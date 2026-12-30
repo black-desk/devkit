@@ -68,6 +68,7 @@ library.
 
 ## Deferred work
 
+- Package Meson with the channel's Python and use it to build GLib.
 - Add per-recipe resume support when a single build approaches the job budget.
   This also makes it possible to revisit Rust from source. Stage-two `rustc`
   needs a matching LLVM major version and has been estimated at four to six
