@@ -6,7 +6,7 @@ source:
   - url: https://github.com/luvit/luv/archive/1.52.1-0.tar.gz
     sha256: e8b8774b31d24be4fcf2b021b90599ecccc8e476c61efcc59c3c10cab813a885
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -34,14 +34,17 @@ requirements:
     strong:
       - luv ==1.52.1
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package luv
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
-  - script:
-      - unset LD_LIBRARY_PATH LD_PRELOAD LUA_PATH LUA_CPATH
-      - luajit -e "local uv=require('luv'); local done=false; local t=uv.new_timer(); t:start(1,0,function() done=true; t:close() end); uv.run(); assert(done)"
+  - script: bash test.sh smoke
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - luajit ==2.1.1774638290

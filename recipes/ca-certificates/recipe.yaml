@@ -16,7 +16,7 @@ build:
   dynamic_linking:
     binary_relocation: false
   noarch: generic
-  number: 16
+  number: 17
   string: h${{ hash }}_${{ build_number }}
   script:
     - mkdir -p "${PREFIX}/lib/devkit/etc/ssl/certs"
@@ -29,9 +29,10 @@ tests:
       files:
         - lib/devkit/etc/ssl/certs/ca-certificates.crt
 
-  - script:
-      - test "$(grep -c '^-----BEGIN CERTIFICATE-----$' "${PREFIX}/lib/devkit/etc/ssl/certs/ca-certificates.crt")" = 121
-      - test "$(sha256sum "${PREFIX}/lib/devkit/etc/ssl/certs/ca-certificates.crt" | cut -d' ' -f1)" = a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
 
 about:
   homepage: https://curl.se/docs/caextract.html

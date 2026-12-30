@@ -14,7 +14,7 @@ source:
     sha256: c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34
 
 build:
-  number: 14
+  number: 15
   skip: not linux or not x86_64
   dynamic_linking:
     binary_relocation: false
@@ -53,18 +53,20 @@ outputs:
         - clang ==${{ version }}
         - __glibc >=2.28
     tests:
-      - script:
-          - devkit-check-package "${PREFIX}" --package clangd
+      - script: bash test.sh audit
+        files:
+          recipe:
+            - test.sh
         requirements:
           run:
             - devkit-check-package 1.0.*
       - package_contents:
           bin:
             - clangd
-      - script:
-          - python3 tests/clangd.py
+      - script: bash test.sh smoke
         files:
           recipe:
+            - test.sh
             - tests/clangd.py
     about:
       homepage: https://clangd.llvm.org/
@@ -89,8 +91,10 @@ outputs:
         - python ==3.14.8
         - __glibc >=2.28
     tests:
-      - script:
-          - devkit-check-package "${PREFIX}" --package clang-tidy
+      - script: bash clang-tidy-test.sh audit
+        files:
+          recipe:
+            - clang-tidy-test.sh
         requirements:
           run:
             - devkit-check-package 1.0.*
@@ -101,10 +105,10 @@ outputs:
             - run-clang-tidy
           files:
             - lib/devkit/share/clang/clang-tidy-diff.py
-      - script:
-          - bash tests/tidy.sh
+      - script: bash clang-tidy-test.sh smoke
         files:
           recipe:
+            - clang-tidy-test.sh
             - tests/tidy.sh
     about:
       homepage: https://clang.llvm.org/extra/clang-tidy/

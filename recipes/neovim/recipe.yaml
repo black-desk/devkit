@@ -11,7 +11,7 @@ source:
       - patches/private-runtime.patch
       - patches/reproducible-generators.patch
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -65,15 +65,17 @@ tests:
         - lib/devkit/share/nvim/runtime/doc/help.txt
         - lib/devkit/share/man/man1/nvim.1
         - lib/devkit/share/locale/fr/LC_MESSAGES/nvim.mo
-  - script:
-      - devkit-check-package "${PREFIX}" --package neovim
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
-  - script:
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/
 about:
   homepage: https://neovim.io/

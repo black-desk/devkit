@@ -11,7 +11,7 @@ source:
       - patches/native-development-install.patch
 
 build:
-  number: 19
+  number: 20
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -55,8 +55,10 @@ requirements:
     - lz4-c >=1.10.0,<2
     - lzo >=2.10,<3
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package libarchive
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -74,35 +76,10 @@ tests:
         - lib/devkit/lib/pkgconfig/libarchive.pc
         - lib/devkit/share/man/man1/bsdtar.1
         - lib/devkit/share/man/man3/archive_read.3
-  - script:
-      - unset LD_LIBRARY_PATH LD_PRELOAD
-      - >-
-        "${PREFIX}/bin/clang" --no-default-config
-        --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2 -fPIC
-        -I"${PREFIX}/lib/devkit/include/libarchive-${{ version }}"
-        tests/probe.c "${PREFIX}/lib/devkit/lib/libarchive.so"
-        "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
-      - ./library-probe
-      - export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-      - unset PKG_CONFIG_PATH
-      - static_libs="$(pkgconf --static --libs libarchive)"
-      - static_libs="${static_libs/-larchive/${PREFIX}/lib/devkit/lib/libarchive.a}"
-      - >-
-        "${PREFIX}/bin/clang" --no-default-config
-        --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2
-        $(pkgconf --cflags libarchive) tests/probe.c ${static_libs}
-        "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o static-probe
-      - ./static-probe
-      - >-
-        if readelf -d static-probe | grep -F 'Shared library: [libarchive.so';
-        then exit 1; fi
-      - bsdtar --version | grep -F libarchive
-      - bsdcpio --version
-      - bsdcat --version
-      - bsdunzip --version
-      - readelf -d "${PREFIX}/lib/devkit/lib/libarchive.so" | grep -F '(RUNPATH)'
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/probe.c
     requirements:
       run:

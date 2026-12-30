@@ -7,7 +7,7 @@ source:
     sha256: c2b23b9a54cffcc999ded4a5d3949daf338bebb7945dece229f832332e6e6a7d
   - path: CMakeLists.txt
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -26,16 +26,20 @@ requirements:
     - __glibc >=2.28
     - libtree-sitter ==0.26.13
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package tree-sitter-query
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
   - package_contents:
       files:
         - lib/devkit/lib/nvim/parser/query.so
-  - script:
-      - python3 -c "import ctypes as c, os; root=os.environ['PREFIX']+'/lib/devkit/lib/'; runtime=c.CDLL(root+'libtree-sitter.so'); runtime.ts_parser_new.restype=c.c_void_p; parser=runtime.ts_parser_new(); assert(parser); grammar=c.CDLL(root+'nvim/parser/query.so'); grammar.tree_sitter_query.restype=c.c_void_p; runtime.ts_parser_set_language.argtypes=[c.c_void_p,c.c_void_p]; assert(runtime.ts_parser_set_language(parser,grammar.tree_sitter_query())); runtime.ts_parser_delete.argtypes=[c.c_void_p]; runtime.ts_parser_delete(parser)"
+  - script: bash test.sh smoke
+    files:
+      recipe:
+        - test.sh
 about:
   homepage: https://github.com/tree-sitter-grammars/tree-sitter-query
   license: MIT

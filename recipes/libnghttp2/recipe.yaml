@@ -11,7 +11,7 @@ source:
       - patches/clang-driver-link-policy.patch
 
 build:
-  number: 19
+  number: 20
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -49,8 +49,10 @@ requirements:
     - libcxx ==23.1.3
     - llvm-libgcc ==23.1.3
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package libnghttp2
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -65,22 +67,10 @@ tests:
         - lib/devkit/lib/libnghttp2.so
         - lib/devkit/lib/libnghttp2.so.*
         - lib/devkit/lib/pkgconfig/libnghttp2.pc
-  - script:
-      - unset LD_LIBRARY_PATH LD_PRELOAD
-      - >-
-        "${PREFIX}/bin/clang" --no-default-config
-        --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2 -fPIC
-        -I"${PREFIX}/lib/devkit/include/libnghttp2-${{ version }}"
-        tests/probe.c "${PREFIX}/lib/devkit/lib/libnghttp2.so"
-        "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
-      - ./library-probe
-      - nghttp --version
-      - nghttpd --version
-      - nghttpx --version
-      - h2load --version
-      - readelf -d "${PREFIX}/lib/devkit/lib/libnghttp2.so" | grep -F '(RUNPATH)'
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/probe.c
     requirements:
       run:

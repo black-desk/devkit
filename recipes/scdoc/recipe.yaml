@@ -9,7 +9,7 @@ source:
     sha256: 4c5c6136540384e5455b250f768e7ca11b03fdba1a8efc2341ee0f1111e57612
 
 build:
-  number: 15
+  number: 16
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -28,15 +28,17 @@ requirements:
     - __glibc >=2.28
 
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package scdoc
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
-  - script:
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/smoke.sh
 
 about:

@@ -16,7 +16,7 @@ source:
     target_directory: rustup-source
 
 build:
-  number: 18
+  number: 19
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -35,8 +35,10 @@ requirements:
 
 tests:
   # Imported upstream binaries retain their own runtime search-path policy.
-  - script:
-      - devkit-check-package "${PREFIX}" --package rustup --skip-runpath-check
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -48,19 +50,10 @@ tests:
         - lib/devkit/share/rustup/LICENSE-APACHE
         - lib/devkit/share/rustup/LICENSE-MIT
 
-  - script:
-      - unset LD_LIBRARY_PATH LD_PRELOAD
-      - export RUSTUP_HOME="${PWD}/.rustup"
-      - export CARGO_HOME="${PWD}/.cargo"
-      - export RUSTUP_TOOLCHAIN=""
-      - test "$(readlink "${PREFIX}/bin/rustup")" = "../lib/rustup/${{ version }}/rustup-init"
-      - readelf -d "${PREFIX}/lib/rustup/${{ version }}/rustup-init" | grep -F '(RUNPATH)'
-      - ldd "${PREFIX}/lib/rustup/${{ version }}/rustup-init" | grep -F 'libgcc_s.so.1 =>' | grep -F "${PREFIX}/"
-      - rustup --version > rustup-version.txt
-      - grep -Fx "rustup ${{ version }} (d95a37b6a 2026-08-13)" rustup-version.txt
-      - test "$(rustup toolchain list)" = "no installed toolchains"
-      - rustup show > rustup-show.txt
-      - grep -Fx "no active toolchain" rustup-show.txt
+  - script: bash test.sh smoke
+    files:
+      recipe:
+        - test.sh
 
 about:
   homepage: https://rustup.rs/

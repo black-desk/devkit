@@ -14,7 +14,7 @@ build:
   dynamic_linking:
     binary_relocation: false
   noarch: generic
-  number: 15
+  number: 16
   string: h${{ hash }}_${{ build_number }}
   script:
     - install -d -m 0755 "${PREFIX}/lib/devkit/share/rust-toolchain"
@@ -27,8 +27,10 @@ tests:
       files:
         - lib/devkit/share/rust-toolchain/version
 
-  - script:
-      - test "$(cat "${PREFIX}/lib/devkit/share/rust-toolchain/version")" = "${{ version }}"
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
 
 about:
   homepage: https://rust-lang.org/

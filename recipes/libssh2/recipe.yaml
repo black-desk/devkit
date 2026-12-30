@@ -9,7 +9,7 @@ source:
     sha256: d9ec76cbe34db98eec3539fe2c899d26b0c837cb3eb466a56b0f109cabf658f7
 
 build:
-  number: 18
+  number: 19
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -38,8 +38,10 @@ requirements:
     - openssl >=3.5.9,<4
     - zlib >=1.3.2,<2
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package libssh2
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -48,18 +50,10 @@ tests:
         - lib/devkit/include/libssh2-${{ version }}/*.h
         - lib/devkit/lib/libssh2.so
         - lib/devkit/lib/libssh2.so.*
-  - script:
-      - unset LD_LIBRARY_PATH LD_PRELOAD
-      - >-
-        "${PREFIX}/bin/clang" --no-default-config
-        --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2 -fPIC
-        -I"${PREFIX}/lib/devkit/include/libssh2-${{ version }}"
-        tests/probe.c "${PREFIX}/lib/devkit/lib/libssh2.so"
-        "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
-      - ./library-probe
-      - readelf -d "${PREFIX}/lib/devkit/lib/libssh2.so" | grep -F '(RUNPATH)'
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/probe.c
     requirements:
       run:

@@ -25,7 +25,7 @@ source:
 build:
   dynamic_linking:
     binary_relocation: false
-  number: 19
+  number: 20
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -34,19 +34,12 @@ build:
 
 tests:
   - script:
-      - test -d "${PREFIX}/${{ sysroot_triplet }}/sysroot/lib64"
-      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/include/stdio.h"
-      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/include/gnu/stubs-64.h"
-      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/include/linux/version.h"
-      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/lib64/ld-linux-x86-64.so.2"
-      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/lib64/libc.so.6"
-      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/crt1.o"
-      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/libc.so"
-      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/libc_nonshared.a"
-      - test -f "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64/libmvec_nonshared.a"
-      - test -z "$(find "${PREFIX}/${{ sysroot_triplet }}/sysroot" -xtype l -print)"
-      - test "$(readlink "${PREFIX}/${{ sysroot_triplet }}/sysroot/lib64")" = usr/lib64
-      - test ! -L "${PREFIX}/${{ sysroot_triplet }}/sysroot/usr/lib64"
+      content: bash test.sh
+      env:
+        SYSROOT_TRIPLET: ${{ sysroot_triplet }}
+    files:
+      recipe:
+        - test.sh
 
 about:
   homepage: https://www.rockylinux.org/

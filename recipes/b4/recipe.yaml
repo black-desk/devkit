@@ -71,7 +71,7 @@ source:
     target_directory: artifacts
 
 build:
-  number: 19
+  number: 20
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     # Preserve auditwheel's relative RPATHs and bundled native libraries.
@@ -91,8 +91,10 @@ requirements:
 
 tests:
   # Imported manylinux wheels retain auditwheel's bundled-library RPATHs.
-  - script:
-      - devkit-check-package "${PREFIX}" --package b4 --skip-runpath-check
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -102,13 +104,13 @@ tests:
       files:
         - lib/devkit/share/devkit/python-tools/b4/uv-receipt.toml
         - lib/devkit/share/devkit/python-tools/b4/pyvenv.cfg
-  - script:
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     requirements:
       run:
         - uv ==0.12.22
     files:
       recipe:
+        - test.sh
         - tests/smoke.sh
         - tests/runtime.py
         - requirements.lock

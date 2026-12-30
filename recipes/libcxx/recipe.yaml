@@ -12,7 +12,7 @@ source:
     sha256: c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34
 
 build:
-  number: 23
+  number: 24
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -37,8 +37,10 @@ requirements:
     - __glibc >=2.28
 
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package libcxx
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -47,25 +49,14 @@ tests:
         - lib/devkit/lib/libc++.so.1
         - lib/devkit/lib/libc++abi.so.1
         - lib/devkit/include/libcxx-${{ version }}/c++/v1/iostream
-  - script:
-      # Link the three channel runtime libraries explicitly and give the
-      # probe a RUNPATH into the installed test environment.
-      - >-
-        "${PREFIX}/bin/clang++" --no-default-config
-        --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg"
-        --unwindlib=none -O2 -std=c++20 -nostdlib++
-        tests/runtime.cpp -lc++ -lc++abi -lgcc_s -ldl -pthread
-        "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
-        -o libcxx-probe
-      - readelf -d "${PREFIX}/lib/devkit/lib/libc++.so.1" | grep -F '(RUNPATH)'
-      - readelf -d "${PREFIX}/lib/devkit/lib/libc++abi.so.1" | grep -F '(RUNPATH)'
-      - ./libcxx-probe "${PREFIX}"
+  - script: bash test.sh smoke
     requirements:
       run:
         - clang ==23.1.3
         - sysroot_linux-64 ==2.28
     files:
       recipe:
+        - test.sh
         - tests/runtime.cpp
 
 about:

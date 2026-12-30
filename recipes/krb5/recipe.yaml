@@ -11,7 +11,7 @@ source:
       - patches/native-development-install.patch
 
 build:
-  number: 20
+  number: 21
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -46,8 +46,10 @@ requirements:
     - libedit >=3.1.20260512,<3.2
     - llvm-libgcc ==23.1.3
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package krb5
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -61,19 +63,10 @@ tests:
         - lib/devkit/lib/libgssapi_krb5.so
         - lib/devkit/share/locale/de/LC_MESSAGES/mit-krb5.mo
         - lib/devkit/share/locale/ka/LC_MESSAGES/mit-krb5.mo
-  - script:
-      - unset LD_LIBRARY_PATH LD_PRELOAD
-      - >-
-        "${PREFIX}/bin/clang" --no-default-config
-        --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2 -fPIC
-        -I"${PREFIX}/lib/devkit/include/krb5-${{ version }}"
-        tests/probe.c "${PREFIX}/lib/devkit/lib/libkrb5.so"
-        "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
-      - ./library-probe
-      - '"${PREFIX}/lib/devkit/libexec/krb5/bin/krb5-config" --version | grep -F "1.22.2"'
-      - readelf -d "${PREFIX}/lib/devkit/lib/libkrb5.so" | grep -F '(RUNPATH)'
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/probe.c
     requirements:
       run:

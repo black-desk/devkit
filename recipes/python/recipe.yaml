@@ -20,7 +20,7 @@ source:
   - path: normalize-python-install.py
 
 build:
-  number: 18
+  number: 19
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -38,8 +38,10 @@ requirements:
 
 tests:
   # Imported upstream binaries retain their own runtime search-path policy.
-  - script:
-      - devkit-check-package "${PREFIX}" --package python --skip-runpath-check
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -57,24 +59,21 @@ tests:
         - lib/uv-python/${{ install_key }}/lib/python${{ python_minor }}/EXTERNALLY-MANAGED
 
   - script:
-      - test "$(python --version)" = "Python ${{ version }}"
-      - test "$(python3 --version)" = "Python ${{ version }}"
-      - test "$(python${{ python_minor }} --version)" = "Python ${{ version }}"
-      - python -I tests/runtime.py
-      - python -I -m venv venv
-      - venv/bin/python -I -c 'import sys; assert sys.prefix != sys.base_prefix'
-      - venv/bin/python -I -m pip --version
+      content: bash test.sh runtime
+      env:
+        PYTHON_MINOR: ${{ python_minor }}
     files:
       recipe:
+        - test.sh
         - tests/runtime.py
 
-  - script:
-      - bash tests/uv-tools.sh
+  - script: bash test.sh uv-tools
     requirements:
       run:
         - uv ==0.12.22
     files:
       recipe:
+        - test.sh
         - tests/uv-tools.sh
         - tests/make-wheel.py
 

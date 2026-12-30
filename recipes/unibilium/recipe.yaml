@@ -8,7 +8,7 @@ source:
     patches:
       - patches/unibilium-soname.patch
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -30,13 +30,17 @@ requirements:
     strong:
       - unibilium ==2.1.2
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package unibilium
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
-  - script:
-      - python3 -c "import ctypes, os; lib=ctypes.CDLL(os.environ['PREFIX']+'/lib/devkit/lib/libunibilium.so'); lib.unibi_dummy.restype=ctypes.c_void_p; p=lib.unibi_dummy(); assert(p); lib.unibi_destroy.argtypes=[ctypes.c_void_p]; lib.unibi_destroy(p)"
+  - script: bash test.sh smoke
+    files:
+      recipe:
+        - test.sh
 about:
   homepage: https://github.com/neovim/unibilium
   license: LGPL-3.0-or-later

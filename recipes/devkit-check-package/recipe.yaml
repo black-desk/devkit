@@ -12,7 +12,7 @@ build:
   dynamic_linking:
     binary_relocation: false
   noarch: generic
-  number: 2
+  number: 3
   string: h${{ hash }}_${{ build_number }}
   script:
     - install -d -m 0755 "${PREFIX}/bin"
@@ -25,9 +25,10 @@ requirements:
     - perl
 
 tests:
-  - script:
-      # Audit the files owned by this package.
-      - devkit-check-package "${PREFIX}" --package devkit-check-package
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
 
 about:
   homepage: https://github.com/black-desk/devkit

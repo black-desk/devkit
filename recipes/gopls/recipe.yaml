@@ -14,7 +14,7 @@ source:
 build:
   dynamic_linking:
     binary_relocation: false
-  number: 15
+  number: 16
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -26,18 +26,20 @@ requirements:
     - go >=1.27.1,<1.28
 
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package gopls
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - gopls
-  - script:
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/
 
 about:

@@ -12,7 +12,7 @@ source:
     sha256: c8a36e6e9397f2fdfcb0cc246fcdb790b52a784f3c8cabc0d8baeb031852a148
 
 build:
-  number: 17
+  number: 18
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -32,8 +32,10 @@ requirements:
   host:
     - llvm-libgcc 23.1.*
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package just
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -45,17 +47,16 @@ tests:
         - lib/devkit/share/fish/vendor_completions.d/just.fish
         - lib/devkit/share/zsh/site-functions/_just
         - lib/devkit/share/man/man1/just.1
-  - script:
-      - test "$(just --version)" = "just ${{ version }}"
-      - bash tests/smoke.sh
+  - script: bash test.sh recipes
     files:
       recipe:
+        - test.sh
         - tests/
 
-  - script:
-      - unset LD_LIBRARY_PATH LD_PRELOAD
-      - readelf -d "${PREFIX}/bin/just" | grep -F "(RUNPATH)"
-      - ldd "${PREFIX}/bin/just" | grep -F "libgcc_s.so.1 =>" | grep -F "${PREFIX}/"
+  - script: bash test.sh runtime
+    files:
+      recipe:
+        - test.sh
 about:
   homepage: https://github.com/casey/just
   license: CC0-1.0
