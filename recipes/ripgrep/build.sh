@@ -59,6 +59,8 @@ devkit_rustup toolchain install "${RUST_TOOLCHAIN}" \
 export RUSTC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustc)"
 export RUSTDOC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustdoc)"
 
+# Use upstream's optimized release profile and keep the optional PCRE2
+# search engine. The probe above checks for the channel's PCRE2 library.
 devkit_rustup run "${RUST_TOOLCHAIN}" cargo build \
   --locked \
   --profile release-lto \

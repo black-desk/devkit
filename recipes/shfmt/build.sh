@@ -21,6 +21,8 @@ sed -i "s/version := \"(unknown)\"/version := \"v${PKG_VERSION}\"/" cmd/shfmt/ma
 sed -i 's/version = mod.Version/if mod.Version != "(devel)" { version = mod.Version }/' cmd/shfmt/main.go
 "${BUILD_PREFIX}/bin/go" mod download
 "${BUILD_PREFIX}/bin/go" mod verify
+# Build both release commands with a two-job cap to bound compiler
+# concurrency on high-core runners.
 "${BUILD_PREFIX}/bin/go" build -p 2 -trimpath -buildvcs=false \
 	-ldflags "-s -w" \
 	-o "${PREFIX}/bin/shfmt" ./cmd/shfmt

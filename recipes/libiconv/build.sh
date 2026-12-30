@@ -14,6 +14,8 @@ esac
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 export LDFLAGS="${LDFLAGS} -lgcc_s"
+# libcharset has its own configure. Refresh both copies of GNU config so
+# the top-level build and its subconfigure classify the host the same way.
 for directory in build-aux libcharset/build-aux; do
   cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.guess" "${directory}/config.guess"
   cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.sub" "${directory}/config.sub"

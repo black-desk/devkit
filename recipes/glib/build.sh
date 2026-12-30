@@ -8,6 +8,9 @@ export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/li
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 # Meson is an orchestration tool supplied by the pinned Pixi environment.
+# Use the declared channel libraries and disable Meson downloads and
+# optional host integrations such as SELinux, libmount and profilers.
+# The recipe tests the installed libraries and tools with a consumer probe.
 meson setup build --prefix="${PREFIX}" --libdir=lib/devkit/lib \
   --includedir="lib/devkit/include/glib-${PKG_VERSION}" \
   --datadir=lib/devkit/share --libexecdir=lib/devkit/libexec \

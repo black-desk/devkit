@@ -12,6 +12,8 @@ uv venv --python "${PREFIX}/bin/python" "${SRC_DIR}/build-venv"
 uv pip install --python "${SRC_DIR}/build-venv/bin/python" \
 	--no-index --find-links "${SRC_DIR}/artifacts" \
 	--constraints "${RECIPE_DIR}/requirements.lock" setuptools
+# Build the pinned greenlet and msgpack native extensions for the channel
+# interpreter before uv installs the tool from the local wheel directory.
 for source in greenlet-3.5.6 msgpack-1.2.3; do
 	uv build --wheel --no-build-isolation \
 		--python "${SRC_DIR}/build-venv/bin/python" \

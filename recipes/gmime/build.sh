@@ -7,6 +7,8 @@ export CPPFLAGS=""
 export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
+# GMime's configure still uses the legacy GPGME helper for crypto support.
+# Select the channel copy explicitly because it is installed off PATH.
 export GPGME_CONFIG="${PREFIX}/lib/devkit/libexec/gpgme/bin/gpgme-config"
 ./configure --prefix="${PREFIX}" --libdir="${PREFIX}/lib/devkit/lib" \
   --includedir="${PREFIX}/lib/devkit/include/gmime-3.2.7" --datarootdir="${PREFIX}/lib/devkit/share" --disable-static --disable-gtk-doc --disable-introspection --disable-vala --enable-crypto

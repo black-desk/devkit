@@ -8,6 +8,8 @@ export UV_CACHE_DIR="${SRC_DIR}/.uv-cache"
 export UV_TOOL_DIR="${PREFIX}/lib/devkit/share/devkit/python-tools"
 export UV_TOOL_BIN_DIR="${PREFIX}/bin"
 
+# Select wheels compatible with the channel glibc baseline even when the
+# build host can install wheels targeting a newer glibc.
 "${BUILD_PREFIX}/bin/uv" tool install \
   --python "${PREFIX}/bin/python" \
   --python-platform x86_64-manylinux_2_28 \

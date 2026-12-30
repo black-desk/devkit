@@ -18,9 +18,10 @@ devkit_cmake_configure_package -S . -B build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/libuv-${LIBRARY_VERSION}" \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN' -DCMAKE_BUILD_RPATH="${PWD}/build;${PREFIX}/lib/devkit/lib" \
   -DLIBUV_BUILD_SHARED=ON -DLIBUV_BUILD_TESTS=ON -DBUILD_TESTING=ON
+# The default build also compiles a static test runner and benchmarks. Build
+# both packaged libraries and only the test runner selected by CTest below.
 cmake --build build --target uv uv_a uv_run_tests --parallel "${CPU_COUNT}"
-# CTest's uv_test uses the shared library. The installed-package probe also
-# compiles and runs a consumer of the static archive.
+# The installed-package probe covers external consumers of the static archive.
 if [[ "${DEVKIT_RUN_TESTS:-1}" == 1 ]]; then
   ctest --test-dir build -R '^uv_test$' --output-on-failure
 fi

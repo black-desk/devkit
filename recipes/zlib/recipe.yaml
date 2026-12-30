@@ -73,6 +73,8 @@ outputs:
             - sysroot_linux-64 ==2.28
 
   - package:
+      # The zlib output owns the native files. This name selects that
+      # exact build as a compatibility dependency.
       name: libzlib
     build:
       number: 23

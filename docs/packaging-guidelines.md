@@ -15,10 +15,11 @@
   including noarch outputs. This preserves the package's ELF RUNPATH.
 - Package shared build and test helpers and declare them in recipe requirements.
   Keep `scripts/` for repository and CI orchestration.
-- Keep build scripts focused on project-specific steps and overrides. Put shared
-  build settings in packaged helpers.
-- Explain non-obvious overrides beside the setting. Name the upstream behavior,
-  dependency or failure that the override addresses.
+- Put channel-wide build policy in packaged helpers and explain it there. A
+  recipe that uses the helper defaults can rely on that explanation.
+- Keep recipes and build scripts focused on package-specific steps. Explain each
+  non-obvious departure from the upstream build, test or install flow beside the
+  setting. Name the upstream behavior, dependency or failure that calls for it.
 - Use `devkit-cmake-env` for CMake package configuration. Specify the installed
   RUNPATH in the recipe.
 - For build-time `.pc` lookup, declare `pkgconf` and source its

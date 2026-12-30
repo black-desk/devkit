@@ -18,6 +18,8 @@ test -x "${BUILD_PREFIX}/bin/go"
 cd gopls
 "${BUILD_PREFIX}/bin/go" mod download
 "${BUILD_PREFIX}/bin/go" mod verify
+# Cap Go's compiler concurrency on high-core runners. Go otherwise
+# derives the package build parallelism from the available CPUs.
 "${BUILD_PREFIX}/bin/go" build \
   -p 2 \
   -trimpath \

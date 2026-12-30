@@ -22,6 +22,7 @@ export GIT_CEILING_DIRECTORIES
 # rattler-build exports the current build time there. Pin it to the epoch the
 # archive normalization uses, so the embedded build date is reproducible.
 export SOURCE_DATE_EPOCH=315532800
+# Use ThinLTO and cap Cargo concurrency to bound build memory use.
 export CARGO_PROFILE_RELEASE_LTO=thin
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 mkdir -p "${RUSTUP_HOME}" "${CARGO_HOME}" "${CARGO_TARGET_DIR}" "${PREFIX}/bin"

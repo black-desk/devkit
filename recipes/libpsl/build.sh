@@ -16,6 +16,7 @@ export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 unset PYTHON
+# The ICU backend needs the channel's versioned ICU include directory.
 export CPPFLAGS="${CPPFLAGS} $(${PKG_CONFIG} --cflags icu-uc)"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${SRC_DIR}/src/.libs"
 # The release contains these generated files. Upstream configure explicitly

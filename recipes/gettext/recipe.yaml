@@ -74,6 +74,8 @@ outputs:
             - test.sh
             - tests/
   - package:
+      # The gettext output owns the native files. This name selects that
+      # exact build as a compatibility dependency.
       name: gettext-tools
     build:
       number: 19

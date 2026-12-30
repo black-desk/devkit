@@ -10,6 +10,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 # Waf lists GNU linker sentinel symbols in its local version-map section.
 # LLD need not synthesize these unused symbols in a shared library.
 export LDFLAGS="${LDFLAGS} -Wl,--undefined-version"
+# Keep Python hash iteration deterministic across Waf invocations.
 export PYTHONHASHSEED=1
 python buildtools/bin/waf configure --prefix="${PREFIX}" \
   --libdir="${PREFIX}/lib/devkit/lib" \

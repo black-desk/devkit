@@ -10,6 +10,8 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 ./configure --prefix="${PREFIX}" --libdir="${PREFIX}/lib/devkit/lib" \
   --includedir="${PREFIX}/lib/devkit/include/libgpg-error-1.51" --datarootdir="${PREFIX}/lib/devkit/share" --disable-static --disable-nls --disable-doc
 make -j"${CPU_COUNT}"
+# Consumers such as libassuan and GPGME locate gpgrt-config explicitly
+# through their configure setup. Keep it off the user's PATH.
 make install bindir="${PREFIX}/lib/devkit/libexec/libgpg-error/bin"
 
 # Post-link exception: upstream Libtool/Waf embeds its configured installation

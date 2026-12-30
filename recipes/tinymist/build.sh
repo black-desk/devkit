@@ -4,6 +4,8 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
+# Use the channel OpenSSL for openssl-sys. Pin both the versioned headers
+# and library directory to the same installation.
 export OPENSSL_NO_VENDOR=1
 export OPENSSL_INCLUDE_DIR="${PREFIX}/lib/devkit/include/openssl-3.5.9"
 export OPENSSL_LIB_DIR="${PREFIX}/lib/devkit/lib"
@@ -27,6 +29,7 @@ export GIT_CEILING_DIRECTORIES
 # rattler-build exports the current build time there. Pin it to the epoch the
 # archive normalization uses, so the embedded build date is reproducible.
 export SOURCE_DATE_EPOCH=315532800
+# Use ThinLTO and cap Cargo concurrency to bound build memory use.
 export CARGO_PROFILE_RELEASE_LTO=thin
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 mkdir -p "${RUSTUP_HOME}" "${CARGO_HOME}" "${CARGO_TARGET_DIR}" "${PREFIX}/bin"

@@ -14,6 +14,7 @@ esac
 : "${PREFIX:?}"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* build-aux/m4-autogen/
+# Use the channel Perl for upstream's generators instead of a host Perl.
 export PERL="${BUILD_PREFIX}/bin/perl"
 test -x "${PERL}"
 # Match conda-forge's main libxcrypt output; libcrypt.so.1 is a separate ABI.

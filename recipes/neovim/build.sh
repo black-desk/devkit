@@ -8,6 +8,8 @@ export CPPFLAGS=""
 export LDFLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
+# Point DEPS_PREFIX at an empty location so dependency discovery uses the
+# individual channel libraries selected below. LUA_PRG runs on the build host.
 # COMPILE_LUA=OFF embeds the Lua sources instead of string.dump() bytecode:
 # the order of bytecode constants follows LuaJIT's per-process string hash, so
 # precompiled modules differ from build to build.
