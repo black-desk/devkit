@@ -6,7 +6,7 @@ source:
   - url: https://codeload.github.com/mvdan/sh/tar.gz/refs/tags/v3.14.1
     sha256: ec4bdb88ab6c95686be3a4eeb4ad77d2b49d33d2ed7b0a65035cd52d2d87c443
 build:
-  number: 15
+  number: 16
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -18,8 +18,10 @@ requirements:
     - go 1.27.*
     - scdoc 1.11.*
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package shfmt
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -27,10 +29,10 @@ tests:
       bin:
         - shfmt
         - gosh
-  - script:
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/
 about:
   homepage: https://github.com/mvdan/sh

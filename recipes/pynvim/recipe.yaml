@@ -23,7 +23,7 @@ source:
     target_directory: artifacts
 
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -48,8 +48,10 @@ requirements:
     - __glibc >=2.28
 
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package pynvim
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -59,13 +61,13 @@ tests:
       files:
         - lib/devkit/share/devkit/python-tools/pynvim/uv-receipt.toml
         - lib/devkit/share/devkit/python-tools/pynvim/lib/python3.14/site-packages/pynvim/__init__.py
-  - script:
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     requirements:
       run:
         - neovim >=0.12.6,<0.13
     files:
       recipe:
+        - test.sh
         - tests/
 
 about:

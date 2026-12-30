@@ -12,7 +12,7 @@ source:
       - patches/0002-tests-Increase-tcp_reuseport-client-count.patch
 
 build:
-  number: 20
+  number: 21
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -36,8 +36,10 @@ requirements:
   run:
     - __glibc >=2.28
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package libuv
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -51,35 +53,7 @@ tests:
         - lib/devkit/lib/pkgconfig/libuv.pc
         - lib/devkit/lib/pkgconfig/libuv-static.pc
         - lib/devkit/lib/cmake/libuv/libuvConfig.cmake
-  - script:
-      - >-
-        "${PREFIX}/bin/clang" --no-default-config
-        --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2
-        -I"${PREFIX}/lib/devkit/include/libuv-${{ version }}"
-        tests/probe.c "${PREFIX}/lib/devkit/lib/libuv.so"
-        "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o uv-probe
-      - ./uv-probe "${{ version }}"
-      - readelf -d "${PREFIX}/lib/devkit/lib/libuv.so.1" | grep -F '(RUNPATH)'
-      - test ! -e "${PREFIX}/include/uv.h"
-      - export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-      - unset PKG_CONFIG_PATH
-      - pkg-config --cflags libuv | grep -F '/include/libuv-${{ version }}'
-      - pkg-config --libs libuv | grep -F -- '-luv'
-      - static_libs="$(pkg-config --libs libuv-static)"
-      - >-
-        for library in pthread dl rt m; do
-        printf '%s\n' "$static_libs" | grep -F -- "-l${library}";
-        done
-      - >-
-        "${PREFIX}/bin/clang" --no-default-config
-        --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2
-        $(pkg-config --cflags libuv-static) tests/probe.c
-        ${static_libs}
-        "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o uv-static-probe
-      - ./uv-static-probe "${{ version }}"
-      - >-
-        if readelf -d uv-static-probe | grep -F 'Shared library: [libuv.so';
-        then exit 1; fi
+  - script: bash test.sh smoke
     requirements:
       run:
         - pkgconf ==3.0.7
@@ -87,6 +61,7 @@ tests:
         - sysroot_linux-64 ==2.28
     files:
       recipe:
+        - test.sh
         - tests/probe.c
 about:
   homepage: https://libuv.org/

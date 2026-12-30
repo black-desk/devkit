@@ -19,7 +19,7 @@ outputs:
   - package:
       name: zlib
     build:
-      number: 22
+      number: 23
       string: h${{ hash }}_${{ build_number }}
       script:
         file: build.sh
@@ -43,8 +43,10 @@ outputs:
           - zlib >=1.3.2,<1.4
 
     tests:
-      - script:
-          - devkit-check-package "${PREFIX}" --package zlib
+      - script: bash test.sh audit
+        files:
+          recipe:
+            - test.sh
         requirements:
           run:
             - devkit-check-package 1.0.*
@@ -60,44 +62,10 @@ outputs:
             - lib/devkit/lib/cmake/zlib/ZLIBConfig.cmake
             - lib/devkit/lib/cmake/zlib/ZLIBConfigVersion.cmake
 
-      - script:
-          - export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
-          - unset PKG_CONFIG_PATH
-          - test "$(command -v pkgconf)" = "${PREFIX}/bin/pkgconf"
-          - pc_path="$("${PREFIX}/bin/pkgconf" --path zlib)"
-          - test "$pc_path" = "${PKG_CONFIG_LIBDIR}/zlib.pc"
-          - cflags="$("${PREFIX}/bin/pkgconf" --cflags zlib)"
-          - cflags="${cflags% }"
-          - test "$cflags" = "-I${PREFIX}/lib/devkit/include/zlib-${{ version }}"
-          - libs="$("${PREFIX}/bin/pkgconf" --libs zlib)"
-          - libs="${libs% }"
-          - test "$libs" = "-L${PREFIX}/lib/devkit/lib -lz"
-          - >-
-            test "$("${PREFIX}/bin/pkgconf" --modversion zlib)" = "${{ version
-            }}"
-          - test ! -e "${PREFIX}/include/zlib.h"
-          - test ! -e "${PREFIX}/lib/libz.so"
-          - test ! -e "${PREFIX}/lib/libz.a"
-          - |
-            "${PREFIX}/bin/clang" --no-default-config \
-            --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" \
-            ${cflags} -x c - ${libs} \
-            "-Wl,-rpath,${PREFIX}/lib/devkit/lib" -o zlib-probe <<'C'
-            #include <zlib.h>
-
-            #include <stdio.h>
-
-            int main(void) {
-              z_stream stream = {0};
-              if (deflateInit(&stream, 1) != Z_OK) {
-                return 1;
-              }
-              printf("%s\n", zlibVersion());
-              deflateEnd(&stream);
-              return 0;
-            }
-            C
-          - test "$(./zlib-probe)" = "${{ version }}"
+      - script: bash test.sh smoke
+        files:
+          recipe:
+            - test.sh
         requirements:
           run:
             - pkgconf ==3.0.7
@@ -107,7 +75,7 @@ outputs:
   - package:
       name: libzlib
     build:
-      number: 22
+      number: 23
       string: meta_h${{ hash }}_${{ build_number }}
       noarch: generic
       dynamic_linking:
@@ -117,8 +85,10 @@ outputs:
       run:
         - ${{ pin_subpackage("zlib", exact=True) }}
     tests:
-      - script:
-          - test -f "${PREFIX}/lib/devkit/lib/libz.so.1"
+      - script: bash libzlib-test.sh
+        files:
+          recipe:
+            - libzlib-test.sh
 
 about:
   homepage: https://zlib.net/

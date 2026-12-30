@@ -7,7 +7,7 @@ source:
     sha256: df845b1ab7c7c163ec57d7fa17170c92b04be199bddab02523636efec5224ab6
   - path: CMakeLists.txt
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -26,8 +26,10 @@ requirements:
     - __glibc >=2.28
     - libtree-sitter ==0.26.13
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package tree-sitter-markdown
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -35,9 +37,10 @@ tests:
       files:
         - lib/devkit/lib/nvim/parser/markdown.so
         - lib/devkit/lib/nvim/parser/markdown_inline.so
-  - script:
-      - python3 -c "import ctypes as c, os; root=os.environ['PREFIX']+'/lib/devkit/lib/'; runtime=c.CDLL(root+'libtree-sitter.so'); runtime.ts_parser_new.restype=c.c_void_p; parser=runtime.ts_parser_new(); assert(parser); grammar=c.CDLL(root+'nvim/parser/markdown.so'); grammar.tree_sitter_markdown.restype=c.c_void_p; runtime.ts_parser_set_language.argtypes=[c.c_void_p,c.c_void_p]; assert(runtime.ts_parser_set_language(parser,grammar.tree_sitter_markdown())); runtime.ts_parser_delete.argtypes=[c.c_void_p]; runtime.ts_parser_delete(parser)"
-      - python3 -c "import ctypes as c, os; root=os.environ['PREFIX']+'/lib/devkit/lib/'; runtime=c.CDLL(root+'libtree-sitter.so'); runtime.ts_parser_new.restype=c.c_void_p; parser=runtime.ts_parser_new(); assert(parser); grammar=c.CDLL(root+'nvim/parser/markdown_inline.so'); grammar.tree_sitter_markdown_inline.restype=c.c_void_p; runtime.ts_parser_set_language.argtypes=[c.c_void_p,c.c_void_p]; assert(runtime.ts_parser_set_language(parser,grammar.tree_sitter_markdown_inline())); runtime.ts_parser_delete.argtypes=[c.c_void_p]; runtime.ts_parser_delete(parser)"
+  - script: bash test.sh smoke
+    files:
+      recipe:
+        - test.sh
 about:
   homepage: https://github.com/tree-sitter-grammars/tree-sitter-markdown
   license: MIT

@@ -11,7 +11,7 @@ source:
       - patches/clang-driver-link-policy.patch
 
 build:
-  number: 18
+  number: 19
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -39,8 +39,10 @@ requirements:
     - __glibc >=2.28
     - icu ==78.3
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package libpsl
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -50,18 +52,10 @@ tests:
         - lib/devkit/lib/libpsl.so
         - lib/devkit/lib/libpsl.so.*
         - lib/devkit/lib/pkgconfig/libpsl.pc
-  - script:
-      - unset LD_LIBRARY_PATH LD_PRELOAD
-      - >-
-        "${PREFIX}/bin/clang" --no-default-config
-        --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2 -fPIC
-        -I"${PREFIX}/lib/devkit/include/libpsl-${{ version }}"
-        tests/probe.c "${PREFIX}/lib/devkit/lib/libpsl.so"
-        "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
-      - ./library-probe
-      - readelf -d "${PREFIX}/lib/devkit/lib/libpsl.so" | grep -F '(RUNPATH)'
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/probe.c
     requirements:
       run:

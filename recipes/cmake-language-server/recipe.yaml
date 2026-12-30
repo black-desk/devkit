@@ -7,7 +7,7 @@ source:
     sha256: 005f48367ec569457a7229a58f6762044fddacac647858b39d725ae2b3cd695b
     target_directory: tool-source
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -28,8 +28,10 @@ requirements:
     - cmake ==3.31.8
     - cmake-format ==0.6.13
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package cmake-language-server
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -38,8 +40,10 @@ tests:
         - cmake-language-server
       files:
         - lib/devkit/share/devkit/python-tools/cmake-language-server/uv-receipt.toml
-  - script:
-      - cmake-language-server --help
+  - script: bash test.sh smoke
+    files:
+      recipe:
+        - test.sh
 about:
   homepage: https://github.com/regen100/cmake-language-server
   license: MIT

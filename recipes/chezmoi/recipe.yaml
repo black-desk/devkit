@@ -12,7 +12,7 @@ source:
     sha256: 5bee6b243331b9c02a7f25ca1696bbde30cb3909c8bccb91108f2718931e4fc7
 
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -26,8 +26,10 @@ requirements:
     - git >=2.56.0,<3
 
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package chezmoi
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -38,11 +40,10 @@ tests:
         - lib/devkit/share/bash-completion/completions/chezmoi
         - lib/devkit/share/fish/vendor_completions.d/chezmoi.fish
         - lib/devkit/share/zsh/site-functions/_chezmoi
-  - script:
-      - chezmoi --version | grep -F 'chezmoi version v${{ version }}'
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/smoke.sh
 
 about:

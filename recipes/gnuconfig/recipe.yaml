@@ -16,7 +16,7 @@ build:
   dynamic_linking:
     binary_relocation: false
   noarch: generic
-  number: 16
+  number: 17
   string: h${{ hash }}_${{ build_number }}
   script:
     - install -d -m 0755 "${PREFIX}/lib/devkit/share/gnuconfig"
@@ -30,10 +30,10 @@ tests:
         - lib/devkit/share/gnuconfig/config.guess
         - lib/devkit/share/gnuconfig/config.sub
 
-  - script:
-      - "${PREFIX}/lib/devkit/share/gnuconfig/config.guess > guessed-triplet"
-      - test -s guessed-triplet
-      - test "$("${PREFIX}/lib/devkit/share/gnuconfig/config.sub" x86_64-pc-linux-gnu)" = x86_64-pc-linux-gnu
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
 
 about:
   homepage: https://savannah.gnu.org/projects/config/

@@ -10,7 +10,7 @@ source:
     sha256: f3834b4a6b6e7c112207c84a11e87d4255bee0310b90338b5aaccd849fab1afb
     file_name: LICENSE.upstream
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -22,18 +22,20 @@ requirements:
     - curl >=8.22.0
     - ca-certificates
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package ghcup
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - ghcup
-  - script:
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/
 about:
   homepage: https://github.com/haskell/ghcup-hs

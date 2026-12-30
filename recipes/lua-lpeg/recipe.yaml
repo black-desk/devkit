@@ -7,7 +7,7 @@ source:
     sha256: 4b155d67d2246c1ffa7ad7bc466c1ea899bbc40fef0257cc9c03cecbaed4352a
   - path: CMakeLists.txt
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -32,14 +32,17 @@ requirements:
     strong:
       - lua-lpeg ==1.1.0
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package lua-lpeg
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
-  - script:
-      - unset LD_LIBRARY_PATH LD_PRELOAD LUA_PATH LUA_CPATH
-      - luajit -e "local p=require('lpeg'); assert(p.match(p.P('hello'), 'hello')==6)"
+  - script: bash test.sh smoke
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - luajit ==2.1.1774638290

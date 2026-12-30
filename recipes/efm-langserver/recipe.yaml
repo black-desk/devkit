@@ -6,7 +6,7 @@ source:
   - url: https://codeload.github.com/mattn/efm-langserver/tar.gz/refs/tags/v0.0.57
     sha256: 5a00742ab59c146514f652cc1d8cd34df1b0b1c692706261e4a97131f9cbe935
 build:
-  number: 12
+  number: 13
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -17,16 +17,20 @@ requirements:
   build:
     - go 1.27.*
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package efm-langserver
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - efm-langserver
-  - script:
-      - efm-langserver -v | grep -F 0.0.57
+  - script: bash test.sh smoke
+    files:
+      recipe:
+        - test.sh
 about:
   homepage: https://github.com/mattn/efm-langserver
   repository: https://github.com/mattn/efm-langserver

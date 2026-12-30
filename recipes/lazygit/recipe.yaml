@@ -16,7 +16,7 @@ source:
 build:
   dynamic_linking:
     binary_relocation: false
-  number: 17
+  number: 18
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -32,8 +32,10 @@ requirements:
     - git >=2.56.0,<3
 
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package lazygit
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -42,17 +44,13 @@ tests:
         - lazygit
 
   - script:
-      - test "$(command -v git)" = "${PREFIX}/bin/git"
-      - git --version
-      - git init --quiet --initial-branch=main test-repo
-      - test "$(git -C test-repo symbolic-ref --short HEAD)" = main
-      - lazygit --version > version.txt
-      - grep -F "commit=${{ commit }}" version.txt
-      - grep -F "build date=${{ build_date }}" version.txt
-      - grep -F "build source=devkit" version.txt
-      - grep -F "version=${{ version }}" version.txt
-      - grep -F "os=linux" version.txt
-      - grep -F "arch=amd64" version.txt
+      content: bash test.sh smoke
+      env:
+        LAZYGIT_COMMIT: ${{ commit }}
+        LAZYGIT_BUILD_DATE: ${{ build_date }}
+    files:
+      recipe:
+        - test.sh
 
 about:
   homepage: https://github.com/jesseduffield/lazygit

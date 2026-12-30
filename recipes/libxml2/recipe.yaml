@@ -15,7 +15,7 @@ outputs:
   - package:
       name: libxml2
     build:
-      number: 21
+      number: 22
       string: h${{ hash }}_${{ build_number }}
       dynamic_linking:
         binary_relocation: false
@@ -45,33 +45,17 @@ outputs:
         - zlib >=1.3.2,<1.4
         - llvm-libgcc ==23.1.3
     tests:
-      - script:
-          - devkit-check-package "${PREFIX}" --package libxml2
+      - script: bash test.sh audit
+        files:
+          recipe:
+            - test.sh
         requirements:
           run:
             - devkit-check-package 1.0.*
-      - script:
-          - unset LD_LIBRARY_PATH LD_PRELOAD
-          - xmllint --version 2>&1 | tee features.txt
-          - grep -F ICU features.txt
-          - grep -F Zlib features.txt
-          - grep -F Schematron features.txt
-          - printf '<root>bootstrap</root>\n' > input.xml
-          - test "$(xmllint --xpath 'string(/root)' input.xml)" = bootstrap
-          - test -f "${PREFIX}/lib/devkit/include/libxml2-${{ version }}/libxml2/libxml/parser.h"
-          - readelf -d "${PREFIX}/lib/devkit/lib/libxml2.so" | grep -F '(RUNPATH)'
-          - >-
-            readelf -d "${PREFIX}/lib/devkit/lib/libxml2.so.16" |
-            grep -F 'Shared library: [libz.so.1]'
-          - >-
-            "${PREFIX}/bin/clang" --no-default-config
-            --config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2 -fPIC
-            -I"${PREFIX}/lib/devkit/include/libxml2-${{ version }}/libxml2"
-            tests/probe.c "${PREFIX}/lib/devkit/lib/libxml2.so"
-            "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
-          - ./library-probe
+      - script: bash test.sh smoke
         files:
           recipe:
+            - test.sh
             - tests/probe.c
 
         requirements:
@@ -81,7 +65,7 @@ outputs:
   - package:
       name: libxml2-16
     build:
-      number: 21
+      number: 22
       string: meta_h${{ hash }}_${{ build_number }}
       noarch: generic
       dynamic_linking:
@@ -91,8 +75,10 @@ outputs:
       run:
         - ${{ pin_subpackage('libxml2', exact=True) }}
     tests:
-      - script:
-          - test -f "${PREFIX}/lib/devkit/lib/libxml2.so.16"
+      - script: bash libxml2-16-test.sh
+        files:
+          recipe:
+            - libxml2-16-test.sh
 
 about:
   homepage: https://gitlab.gnome.org/GNOME/libxml2

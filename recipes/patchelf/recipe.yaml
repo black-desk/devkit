@@ -15,7 +15,7 @@ source:
       - patches/0002-tests-Use-the-configured-toolchain-for-property-rewrites.patch
 
 build:
-  number: 1
+  number: 2
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -42,10 +42,10 @@ requirements:
     - llvm-libgcc ==23.1.3
 
 tests:
-  - script:
-      - patchelf --version
-      # The binary's own RUNPATH is the relocatable one the audit requires.
-      - test "$(patchelf --print-rpath "${PREFIX}/bin/patchelf")" = '$ORIGIN:$ORIGIN/../lib/devkit/lib'
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
 
 about:
   homepage: https://github.com/NixOS/patchelf

@@ -4,7 +4,7 @@ package:
   version: 0.6.13
 source: []
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -23,8 +23,10 @@ requirements:
     - python ==3.14.8
     - __glibc >=2.28
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package cmake-format
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -37,10 +39,10 @@ tests:
         - ctest-to
       files:
         - lib/devkit/share/devkit/python-tools/cmakelang/uv-receipt.toml
-  - script:
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/
         - requirements.lock
 about:

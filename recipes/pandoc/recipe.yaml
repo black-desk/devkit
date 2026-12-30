@@ -9,7 +9,7 @@ source:
     sha256: 3ebfbf9235b049d384cdba5a66a1a3434bb544391e720b76faa8e1b3ee61a4e5
     file_name: LICENSE.upstream
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -18,18 +18,20 @@ build:
     file: build.sh
 requirements: {}
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package pandoc
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
   - package_contents:
       bin:
         - pandoc
-  - script:
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/
     requirements:
       run:

@@ -7,7 +7,7 @@ source:
     sha256: 93cafb9a0269420362454ace725a118ff1c3e08dcdfdc228aa86334b54d53c2a
   - path: CMakeLists.txt
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -26,16 +26,20 @@ requirements:
     - __glibc >=2.28
     - libtree-sitter ==0.26.13
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package tree-sitter-vim
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
   - package_contents:
       files:
         - lib/devkit/lib/nvim/parser/vim.so
-  - script:
-      - python3 -c "import ctypes as c, os; root=os.environ['PREFIX']+'/lib/devkit/lib/'; runtime=c.CDLL(root+'libtree-sitter.so'); runtime.ts_parser_new.restype=c.c_void_p; parser=runtime.ts_parser_new(); assert(parser); grammar=c.CDLL(root+'nvim/parser/vim.so'); grammar.tree_sitter_vim.restype=c.c_void_p; runtime.ts_parser_set_language.argtypes=[c.c_void_p,c.c_void_p]; assert(runtime.ts_parser_set_language(parser,grammar.tree_sitter_vim())); runtime.ts_parser_delete.argtypes=[c.c_void_p]; runtime.ts_parser_delete(parser)"
+  - script: bash test.sh smoke
+    files:
+      recipe:
+        - test.sh
 about:
   homepage: https://github.com/tree-sitter-grammars/tree-sitter-vim
   license: MIT

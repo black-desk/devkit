@@ -25,8 +25,11 @@
   `lib/devkit/share/devkit/pkg-config-env.sh` from the build prefix.
 - When testing a channel package's `.pc` files, set `PKG_CONFIG_LIBDIR` to the
   test prefix's metadata directory and clear `PKG_CONFIG_PATH`.
-- Run consumer probes from `tests` against the installed package. Keep upstream
-  build-tree tests in the build script. For a short C probe, pass the source to
-  the compiler on standard input to avoid installing a fixture.
-- Count changes to test fixtures installed under `etc/conda/test-files/` as
-  payload changes when assigning a build number.
+- Put installed-package test commands in `test.sh` beside the recipe. For
+  recipes with multiple package outputs, give each output its own script. Keep
+  test dependencies and `package_contents` checks in the recipe.
+- List the test script and its fixtures under `tests[].files.recipe` and invoke
+  it with `bash test.sh`. Pass a test name when groups need separate dependency
+  environments. Keep upstream build-tree tests in the build script.
+- Test scripts and fixtures installed under `etc/conda/test-files/` are package
+  payload. Increase the build number of a published version when they change.

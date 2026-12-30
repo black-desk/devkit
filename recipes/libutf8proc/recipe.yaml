@@ -6,7 +6,7 @@ source:
   - url: https://github.com/juliastrings/utf8proc/archive/v2.11.3.tar.gz
     sha256: abfed50b6d4da51345713661370290f4f4747263ee73dc90356299dfc7990c78
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -28,13 +28,17 @@ requirements:
     strong:
       - libutf8proc ==2.11.3
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package libutf8proc
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
-  - script:
-      - python3 -c "import ctypes, os; lib=ctypes.CDLL(os.environ['PREFIX']+'/lib/devkit/lib/libutf8proc.so'); lib.utf8proc_version.restype=ctypes.c_char_p; assert(lib.utf8proc_version()==b'2.11.3')"
+  - script: bash test.sh smoke
+    files:
+      recipe:
+        - test.sh
 about:
   homepage: https://github.com/juliastrings/utf8proc
   license: MIT AND Unicode-DFS-2016

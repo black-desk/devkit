@@ -12,7 +12,7 @@ source:
     sha256: 6a6959d4da3302d95812d8ba1a96ffb3e21874badb0dc25f2819184c372157fd
 
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -26,8 +26,10 @@ requirements:
     - git >=2.56.0,<3
 
 tests:
-  - script:
-      - devkit-check-package "${PREFIX}" --package gh
+  - script: bash test.sh audit
+    files:
+      recipe:
+        - test.sh
     requirements:
       run:
         - devkit-check-package 1.0.*
@@ -40,11 +42,10 @@ tests:
         - lib/devkit/share/zsh/site-functions/_gh
         - lib/devkit/share/man/man1/gh.1
         - lib/devkit/share/man/man1/gh-pr-create.1
-  - script:
-      - gh --version | head -n 1 | grep -F 'gh version ${{ version }}'
-      - bash tests/smoke.sh
+  - script: bash test.sh smoke
     files:
       recipe:
+        - test.sh
         - tests/smoke.sh
 
 about:
