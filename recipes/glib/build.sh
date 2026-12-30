@@ -9,8 +9,6 @@ export PKG_CONFIG="${BUILD_PREFIX}/bin/pkg-config"
 export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 export PKG_CONFIG_PATH="${PKG_CONFIG_LIBDIR}"
 
-# Python helper shebangs must select the host/runtime interpreter.
-export PATH="${PREFIX}/bin:${PATH}"
 # Meson is an orchestration tool supplied by the pinned Pixi environment.
 meson setup build --prefix="${PREFIX}" --libdir=lib/devkit/lib \
   --includedir="lib/devkit/include/glib-${PKG_VERSION}" \
