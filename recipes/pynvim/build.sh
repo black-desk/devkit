@@ -25,8 +25,8 @@ uv tool install --python "${PREFIX}/bin/python" --link-mode copy \
 ln -sfn ../lib/devkit/share/devkit/python-tools/pynvim/bin/pynvim-python "${PREFIX}/bin/pynvim-python"
 rm -f "${UV_TOOL_DIR}/.lock" "${UV_TOOL_DIR}/.gitignore"
 
-# Setuptools wheels contain extensions at different depths (including greenlet's
-# test modules). Finalize their installed RUNPATH after uv lays out the wheels.
+# Setuptools wheels contain extensions at different depths. Set their relative
+# RUNPATH after uv lays out the wheels.
 "${BUILD_PREFIX}/bin/python" - <<'PYTHON'
 import os
 from pathlib import Path
@@ -37,11 +37,9 @@ tool = prefix / 'lib/devkit/share/devkit/python-tools/pynvim'
 for extension in tool.rglob('*.so'):
     if extension.parent.name == 'msgpack' or extension.name.startswith('_test_extension.'):
         # These C extensions use only the host runtime.
-        args = ['--remove-rpath']
-    else:
-        relative = os.path.relpath(prefix / 'lib/devkit/lib', extension.parent)
-        args = ['--set-rpath', '$ORIGIN/' + relative]
-    subprocess.run(['patchelf', *args, str(extension)], check=True)
+        continue
+    relative = os.path.relpath(prefix / 'lib/devkit/lib', extension.parent)
+    subprocess.run(['patchelf', '--set-rpath', '$ORIGIN/' + relative, str(extension)], check=True)
 PYTHON
 
 mkdir -p "${SRC_DIR}/licenses"

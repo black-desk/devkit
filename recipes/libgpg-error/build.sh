@@ -13,6 +13,5 @@ make -j"${CPU_COUNT}"
 # through their configure setup. Keep it off the user's PATH.
 make install bindir="${PREFIX}/lib/devkit/libexec/libgpg-error/bin"
 
-# The library itself uses only glibc. The private CLI links libgpg-error.
-patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/libgpg-error.so.0")"
+# The private CLI links libgpg-error.
 patchelf --set-rpath '$ORIGIN/../../../lib' "${PREFIX}/lib/devkit/libexec/libgpg-error/bin/gpg-error"

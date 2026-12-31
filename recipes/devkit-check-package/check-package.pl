@@ -230,12 +230,11 @@ sub runtime_errors {
         }
     }
     if ($check_redundant) {
-        my $public_bin = dirname($path) eq "$prefix/bin";
         for my $search_path (@search_paths) {
             my ($entry, $target) = @$search_path;
             next if $used_dirs{$target} || $allowed_unused->{$entry};
-            # The finalizer can use the default bin path without inspecting NEEDED.
-            next if $public_bin && $entry eq '$ORIGIN/../' . $PRIVATE_LIB;
+            # Allow the channel library directory for any installed ELF.
+            next if $target eq "$prefix/$PRIVATE_LIB";
             push @errors, "unused runtime search directory in $path: $entry";
         }
     }

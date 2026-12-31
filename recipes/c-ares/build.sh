@@ -15,6 +15,3 @@ devkit_cmake_configure_package -S . -B build \
 cmake --build build --parallel "${CPU_COUNT}"
 cmake --install build
 devkit-finalize-elf "${PREFIX}"
-
-# The shared library uses only glibc. The installed command needs RUNPATH.
-patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/libcares.so.2")"

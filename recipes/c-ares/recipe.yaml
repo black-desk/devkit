@@ -22,7 +22,6 @@ requirements:
   build:
     - clang 23.1.*
     - devkit-clang-env 1.0.*
-    - patchelf 0.19.*
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - devkit-cmake-env 1.0.*
     - cmake 3.31.*
