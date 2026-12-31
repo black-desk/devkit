@@ -27,6 +27,4 @@ make check
 make install-lib libdir="${PREFIX}/lib/devkit/lib" includedir="${PREFIX}/lib/devkit/include/libiconv-1.18"
 make -C libcharset install-lib libdir="${PREFIX}/lib/devkit/lib" \
   includedir="${PREFIX}/lib/devkit/include/libiconv-1.18"
-# Post-link exception: Libtool installs both libiconv and libcharset; shared dependencies require install-time path rewriting.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"

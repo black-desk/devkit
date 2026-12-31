@@ -25,6 +25,7 @@ export LDFLAGS="${CPPFLAGS} -L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}
 
 # libc++abi uses the externally packaged unwinder through the libgcc_s
 # interface. That interface is provided by the channel's llvm-libgcc.
+# libc++ precedes patchelf and the ELF finalizer in the bootstrap order.
 devkit_cmake_configure_package -S "${SRC_DIR}/runtimes" -B build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN' \
   -DLLVM_ENABLE_RUNTIMES="libcxx;libcxxabi" \

@@ -25,7 +25,9 @@ make install bindir="${PREFIX}/lib/devkit/libexec/gpgme/bin"
 make -C src install-binSCRIPTS bin_SCRIPTS=gpgme-config \
   bindir="${PREFIX}/lib/devkit/libexec/gpgme/bin"
 
-# Post-link exception: upstream Libtool/Waf embeds its configured installation
-# directory and offers no per-target relative install RUNPATH interface.
-# TODO: upstream separate build/install RUNPATH support.
 devkit-finalize-elf "${PREFIX}"
+
+# The private tools use libgpgme and its channel dependencies.
+for helper in gpgme-json gpgme-tool; do
+  patchelf --set-rpath '$ORIGIN/../../../lib' "${PREFIX}/lib/devkit/libexec/gpgme/bin/${helper}"
+done

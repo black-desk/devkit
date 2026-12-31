@@ -30,6 +30,9 @@ devkit_cmake_configure -S "${SRC_DIR}/compiler-rt" -B runtime-build \
   -DCOMPILER_RT_INSTALL_BINARY_DIR="${PREFIX}/lib/devkit/libexec/compiler-rt/bin"
 cmake --build runtime-build --parallel "${JOBS}"
 cmake --install runtime-build
+# The minimal UBSan DSO needs only glibc. The other sanitizer DSOs use
+# the native install path above to find channel libraries one level up.
+patchelf --remove-rpath "${PREFIX}/lib/devkit/lib/linux/libclang_rt.ubsan_minimal-x86_64.so"
 # llvm-libgcc owns builtins and CRT; do not duplicate those files here.
 for runtime in asan ubsan_standalone tsan profile fuzzer xray; do
   test -f "${PREFIX}/lib/devkit/lib/linux/libclang_rt.${runtime}-x86_64.a"

@@ -11,7 +11,6 @@ export LDFLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/
 # lookup, including the /lib and /usr/lib layouts.
 devkit_cmake_configure_package -S . -B build \
 	-DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/unibilium-2.1.2" \
-	"-DCMAKE_INSTALL_RPATH=\$ORIGIN" \
 	-DBUILD_SHARED_LIBS=ON \
 	'-DTERMINFO_DIRS=/etc/terminfo:/lib/terminfo:/usr/share/terminfo:/usr/lib/terminfo'
 cmake --build build --parallel "${CPU_COUNT}"

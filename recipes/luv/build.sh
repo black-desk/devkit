@@ -7,6 +7,8 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 export CPPFLAGS=""
 export LDFLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib"
 
+# Lua can open the library via lib/lua/5.1/luv.so. The loader uses that
+# directory as ORIGIN, so the second entry reaches its libuv dependency.
 devkit_cmake_configure_package -S . -B build \
 	-DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/luv-1.52.1" \
 	"-DCMAKE_INSTALL_RPATH=\$ORIGIN;\$ORIGIN/../.." \

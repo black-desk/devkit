@@ -3,7 +3,7 @@ set -ex
 
 case "${1-}" in
 audit)
-	devkit-check-package "${PREFIX}" --package "${PKG_NAME}"
+	devkit-check-package "${PREFIX}" --package "${PKG_NAME}" --check-redundant-runpath
 	;;
 smoke)
 	unset LD_LIBRARY_PATH LD_PRELOAD
@@ -14,7 +14,6 @@ smoke)
 	cmp original restored
 	bunzip2 -c original.bz2 >restored-again
 	cmp original restored-again
-	readelf -d "${PREFIX}/lib/devkit/lib/libbz2.so.1.0" | grep -F '(RUNPATH)'
 	test ! -e "${PREFIX}/include/bzlib.h"
 	;;
 *)

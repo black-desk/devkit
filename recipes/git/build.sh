@@ -9,7 +9,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="${CC}"
 export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath,${PREFIX}/lib/devkit/lib"
 # Only upstream rustup/toolchain subprocesses receive this preload.
-# Installed channel applications use their linked RUNPATH instead.
+# Installed channel applications use their own RUNPATH.
 devkit_rustup() {
   env -u LD_LIBRARY_PATH LD_PRELOAD="${BUILD_PREFIX}/lib/devkit/lib/libgcc_s.so.1" \
     "${BUILD_PREFIX}/bin/rustup" "$@"
@@ -106,11 +106,7 @@ CC = ${CC}
 AR = ${AR}
 STRIP = ${STRIP}
 CFLAGS = ${CFLAGS}
-# Git installs bin programs as symlink targets for their git-core aliases.
-# Select RUNPATH at link time using upstream's list of bin programs.
-DEVKIT_RUNPATH = \$(if \$(filter \$@,\$(addsuffix \$X,\$(BINDIR_PROGRAMS_NEED_X))),../lib/devkit/lib,../../lib)
 LDFLAGS = ${LDFLAGS}
-LDFLAGS_APPEND = -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN/\$(DEVKIT_RUNPATH)'
 PERL_PATH = ${PREFIX}/bin/perl
 SHELL_PATH = /bin/sh
 CURL_CONFIG = ${CURL_CONFIG}
@@ -143,3 +139,11 @@ rustup_run_make install INSTALL_STRIP=-s \
 # in the same private exec path Git searches for its other helpers.
 make -C contrib/subtree -j"${CPU_COUNT}" install \
   gitexecdir="${PREFIX}/lib/devkit/libexec/git-core"
+devkit-finalize-elf "${PREFIX}"
+
+# These compiled helpers live two directories below lib/devkit. Public Git
+# aliases and the Perl and shell scripts in git-core need no separate RUNPATH.
+for helper in git-daemon git-http-backend git-http-fetch git-http-push \
+  git-imap-send git-remote-http git-sh-i18n--envsubst; do
+  patchelf --set-rpath '$ORIGIN/../../lib' "${PREFIX}/lib/devkit/libexec/git-core/${helper}"
+done

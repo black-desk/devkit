@@ -19,7 +19,4 @@ export GPGRT_CONFIG="${gpgrt_prefix}/bin/gpgrt-config"
 make -j"${CPU_COUNT}"
 make install bindir="${PREFIX}/lib/devkit/libexec/libassuan/bin"
 
-# Post-link exception: upstream Libtool/Waf embeds its configured installation
-# directory and offers no per-target relative install RUNPATH interface.
-# TODO: upstream separate build/install RUNPATH support.
 devkit-finalize-elf "${PREFIX}"

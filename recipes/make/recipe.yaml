@@ -12,7 +12,7 @@ source:
     sha256: dd16fb1d67bfab79a72f5e8390735c49e3e8e70b4945a15ab1f81ddb78658fb3
 
 build:
-  number: 19
+  number: 20
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -34,7 +34,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - make

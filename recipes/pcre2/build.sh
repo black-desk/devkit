@@ -13,7 +13,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 # libedit supplies pcre2test's readline interface without another readline library.
 CFLAGS="${CFLAGS} -O3" \
 devkit_cmake_configure_package -S . -B build \
-  '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DPCRE2_CONFIG_INSTALL_DIR=lib/devkit/libexec/pcre2/bin \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/pcre2-${PCRE2_VERSION}" \
   -DCMAKE_FIND_ROOT_PATH="${PREFIX};${SYSROOT}" \
@@ -66,3 +65,10 @@ EOF
   -o "${SRC_DIR}/devkit-consumer"
 
 env -u LD_LIBRARY_PATH -u LD_PRELOAD "${SRC_DIR}/devkit-consumer"
+devkit-finalize-elf "${PREFIX}"
+
+# The three code-unit libraries use only glibc. The POSIX wrapper and tools
+# use channel libraries and keep the paths installed by the finalizer.
+for width in 8 16 32; do
+  patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/libpcre2-${width}.so.0")"
+done

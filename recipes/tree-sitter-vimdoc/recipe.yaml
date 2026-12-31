@@ -7,7 +7,7 @@ source:
     sha256: 020e8f117f648c8697fca967995c342e92dbd81dab137a115cc7555207fbc84f
   - path: CMakeLists.txt
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -32,7 +32,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       files:
         - lib/devkit/lib/nvim/parser/vimdoc.so

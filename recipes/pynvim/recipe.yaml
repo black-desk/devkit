@@ -23,7 +23,7 @@ source:
     target_directory: artifacts
 
 build:
-  number: 15
+  number: 16
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -54,7 +54,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - pynvim-python

@@ -3,7 +3,7 @@ set -ex
 
 case "${1-}" in
 audit)
-	devkit-check-package "${PREFIX}" --package "${PKG_NAME}"
+	devkit-check-package "${PREFIX}" --package "${PKG_NAME}" --check-redundant-runpath
 	;;
 smoke)
 	unset LD_LIBRARY_PATH LD_PRELOAD
@@ -13,7 +13,7 @@ smoke)
 		tests/probe.c "${PREFIX}/lib/devkit/lib/libkeyutils.so" \
 		"-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
 	./library-probe
-	readelf -d "${PREFIX}/lib/devkit/lib/libkeyutils.so" | grep -F '(RUNPATH)'
+	readelf -d "${PREFIX}/bin/keyctl" | grep -F '(RUNPATH)'
 	keyctl --version | grep -F 1.6.3
 	;;
 *)

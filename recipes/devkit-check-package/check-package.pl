@@ -173,11 +173,15 @@ sub package_files {
     return @files;
 }
 
-sub runpath_errors {
-    my ($path, $prefix, $dyn) = @_;
+# Search RUNPATH in order for each direct dependency, then check the sysroot.
+# dlopen paths cannot be inferred from NEEDED and may be allowed per file.
+sub runtime_errors {
+    my ($path, $prefix, $dyn, $check_redundant, $allowed_unused) = @_;
     my @errors;
     push @errors, "DT_RPATH is forbidden; use DT_RUNPATH: $path" if @{$dyn->{rpath}};
     my @entries = (@{$dyn->{runpath}}, @{$dyn->{rpath}});
+    my @search_paths;
+    my %seen_dirs;
     for my $entry (@entries) {
         my $suffix;
         if ($entry eq '$ORIGIN' || $entry eq '${ORIGIN}') {
@@ -205,41 +209,35 @@ sub runpath_errors {
             )
         ) {
             push @errors, "metadata runtime search path in $path: $entry";
-        }
-    }
-    return @errors;
-}
-
-# Require every NEEDED entry to resolve like the dynamic loader would. The
-# search covers the ELF's $ORIGIN-relative RUNPATH and the sysroot library
-# directories. runpath_errors reports non-runtime or escaping RUNPATH entries,
-# so they are skipped here rather than reported twice.
-sub needed_errors {
-    my ($path, $prefix, $dyn) = @_;
-    my @needed = @{$dyn->{needed}};
-    return () unless @needed;
-    my @search_dirs;
-    for my $entry (@{$dyn->{runpath}}, @{$dyn->{rpath}}) {
-        my $suffix;
-        if ($entry eq '$ORIGIN' || $entry eq '${ORIGIN}') {
-            $suffix = "";
-        } elsif ($entry =~ /^\$ORIGIN\/(.*)$/s || $entry =~ /^\$\{ORIGIN\}\/(.*)$/s) {
-            $suffix = $1;
+        } elsif ($check_redundant && $seen_dirs{$target}++) {
+            push @errors, "duplicate runtime search directory in $path: $entry";
         } else {
-            next;
+            push @search_paths, [$entry, $target];
         }
-        next if index($suffix, '$') >= 0;
-        push @search_dirs, resolve_path(dirname($path) . "/" . ($suffix eq "" ? "." : $suffix));
     }
-    for my $triplet ("x86_64-pc-linux-gnu", "x86_64-conda-linux-gnu") {
-        my $root = "$prefix/$triplet/sysroot";
-        push @search_dirs, map {"$root/$_"} ("lib", "lib64", "usr/lib", "usr/lib64");
-    }
-    my @errors;
-    for my $name (@needed) {
+    my %used_dirs;
+    my @sysroot_dirs = map {
+        my $root = "$prefix/$_";
+        map {"$root/$_"} ("lib", "lib64", "usr/lib", "usr/lib64");
+    } @SYSROOTS;
+    for my $name (@{$dyn->{needed}}) {
         next if $HOST_LIBRARIES{$name};
-        next if grep {-e "$_/$name"} @search_dirs;
-        push @errors, "unresolved NEEDED entry in $path: $name";
+        my ($match) = grep {-e "$_->[1]/$name"} @search_paths;
+        if (defined $match) {
+            $used_dirs{$match->[1]} = 1;
+        } elsif (!grep {-e "$_/$name"} @sysroot_dirs) {
+            push @errors, "unresolved NEEDED entry in $path: $name";
+        }
+    }
+    if ($check_redundant) {
+        my $public_bin = dirname($path) eq "$prefix/bin";
+        for my $search_path (@search_paths) {
+            my ($entry, $target) = @$search_path;
+            next if $used_dirs{$target} || $allowed_unused->{$entry};
+            # The finalizer can use the default bin path without inspecting NEEDED.
+            next if $public_bin && $entry eq '$ORIGIN/../' . $PRIVATE_LIB;
+            push @errors, "unused runtime search directory in $path: $entry";
+        }
     }
     return @errors;
 }
@@ -315,8 +313,10 @@ sub check_prefix {
         next unless $magic eq "\x7fELF";
         my $dyn = elf_dynamic($path);
         if ($check_runpath) {
-            push @errors, runpath_errors($path, $prefix, $dyn);
-            push @errors, needed_errors($path, $prefix, $dyn);
+            push @errors, runtime_errors(
+                $path, $prefix, $dyn, $options{check_redundant_runpath},
+                $options{allowed_unused_runpaths}{$relative},
+            );
         }
         if (
             is_relative_to($relative, $DEVELOPMENT)
@@ -331,12 +331,24 @@ sub check_prefix {
 }
 
 sub main {
-    my ($package, $skip_runpath, $allow_aliases);
+    my ($package, $skip_runpath, $allow_aliases, $check_redundant);
+    my @unused_runpaths;
     GetOptions(
         "package=s" => \$package,
         "skip-runpath-check" => \$skip_runpath,
         "allow-seed-runtime-aliases" => \$allow_aliases,
+        "check-redundant-runpath" => \$check_redundant,
+        "allow-unused-runpath=s@" => \@unused_runpaths,
     ) or exit 2;
+    my %allowed_unused_runpaths;
+    for my $spec (@unused_runpaths) {
+        my ($file, $entry) = split /=/, $spec, 2;
+        unless (length($file // "") && length($entry // "") && $check_redundant) {
+            print STDERR "--allow-unused-runpath expects FILE=ENTRY and --check-redundant-runpath\n";
+            exit 2;
+        }
+        $allowed_unused_runpaths{$file}{$entry} = 1;
+    }
     my ($prefix) = @ARGV;
     exit 2 unless defined $prefix;
     $prefix = realpath($prefix) // $prefix;
@@ -346,6 +358,8 @@ sub main {
             $prefix, $files,
             check_runpath => !$skip_runpath,
             allow_seed_runtime_aliases => $allow_aliases,
+            check_redundant_runpath => $check_redundant,
+            allowed_unused_runpaths => \%allowed_unused_runpaths,
         );
         if (@errors) {
             print STDERR join("\n", @errors), "\n";

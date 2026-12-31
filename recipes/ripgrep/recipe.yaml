@@ -12,7 +12,7 @@ source:
     sha256: 7605249d3eb0d5f170e3414498e3344e26b1e7a147aec518b57090b80036a562
 
 build:
-  number: 19
+  number: 20
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -23,6 +23,7 @@ requirements:
   build:
     - clang 23.1.*
     - devkit-clang-env 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - pkgconf[version="3.0.*",build_number=">=18"]
     - rustup 1.29.*
     - rust-toolchain-lock 1.98.*
@@ -40,7 +41,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - rg

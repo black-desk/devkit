@@ -35,8 +35,9 @@ ICU_CONFIG_CC=clang ICU_CONFIG_CXX=clang++ ICU_CONFIG_CPP='clang -E' \
 make -j"${CPU_COUNT}"
 make install ICU_CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/icu/bin" \
   pkglibdir="${PREFIX}/lib/devkit/lib/icu/${LIBRARY_VERSION}"
-# Post-link exception: ICU has no per-tool relative installed RUNPATH setting.
-# Build-time tools use upstream loader wrappers; installed tools must load
-# channel dependencies without those wrappers.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
+
+# ICU's administration executables are installed beside the private libdir.
+for tool in escapesrc genccode gencmn gennorm2 gensprep icupkg; do
+  patchelf --set-rpath '$ORIGIN/../lib' "${PREFIX}/lib/devkit/sbin/${tool}"
+done

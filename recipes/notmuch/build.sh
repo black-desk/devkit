@@ -21,7 +21,4 @@ make -j"${CPU_COUNT}" notmuch-shared
 make install-lib
 install -Dm755 notmuch-shared "${PREFIX}/bin/notmuch"
 
-# Post-link exception: upstream Libtool/Waf embeds its configured installation
-# directory and offers no per-target relative install RUNPATH interface.
-# TODO: upstream separate build/install RUNPATH support.
 devkit-finalize-elf "${PREFIX}"

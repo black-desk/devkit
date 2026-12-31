@@ -9,7 +9,7 @@ source:
   - path: ../../LICENSES/MIT.txt
 
 build:
-  number: 1
+  number: 2
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -45,8 +45,7 @@ about:
   license_file: MIT.txt
   summary: Set the relocatable RUNPATH of newly installed ELF files
   description: >-
-    Gives every ELF file the recipe installed that has a dynamic section a
-    RUNPATH of $ORIGIN and the private library directory relative to the
-    file, leaving the files that installed dependencies own alone. Recipes
-    call it at the end of build.sh with the prefix.
+    Sets the RUNPATH on newly installed executables in bin and shared
+    objects in lib/devkit/lib. Recipes call it after installation with
+    the prefix.
   repository: https://github.com/black-desk/devkit

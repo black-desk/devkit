@@ -3,7 +3,7 @@ set -ex
 
 case "${1-}" in
 audit)
-	devkit-check-package "${PREFIX}" --package "${PKG_NAME}"
+	devkit-check-package "${PREFIX}" --package "${PKG_NAME}" --check-redundant-runpath
 	;;
 smoke)
 	unset LD_LIBRARY_PATH LD_PRELOAD
@@ -14,7 +14,6 @@ smoke)
 		"-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
 	./library-probe
 	test ! -e "${PREFIX}/lib/libcrypt.so.1"
-	readelf -d "${PREFIX}/lib/devkit/lib/libcrypt.so.2" | grep -F '(RUNPATH)'
 	;;
 *)
 	printf 'Unknown test: %s\n' "${1-}" >&2

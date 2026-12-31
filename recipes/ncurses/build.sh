@@ -42,7 +42,4 @@ for mode in narrow wide; do
   make install CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/ncurses/bin"
   make distclean
 done
-# Post-link exception: narrow/wide builds install utilities and libraries with
-# shared link flags; retain per-file paths until native install relinking is set.
-# TODO: configure upstream target-specific install RUNPATH.
 devkit-finalize-elf "${PREFIX}"

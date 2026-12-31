@@ -22,6 +22,4 @@ make check
 # only the library/development files in the channel package.
 make -C src/liblzma install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
 rm -f "${PREFIX}/lib/devkit/lib/liblzma.la"
-# Post-link exception: Autotools/Libtool does not expose separate build and install relative RUNPATH settings.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"

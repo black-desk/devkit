@@ -10,10 +10,10 @@ export LDFLAGS="${LDFLAGS} -pthread -lgcc_s"
 # Use the release-generated lexer instead of requiring re2c to regenerate it.
 # GoogleTest comes from the pinned recipe source; FetchContent stays offline.
 devkit_cmake_configure_package -S . -B build \
-  '-DCMAKE_INSTALL_RPATH=$ORIGIN/../lib/devkit/lib' \
   -DRE2C=RE2C-NOTFOUND -DBUILD_TESTING=ON \
   -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST="${SRC_DIR}/test-googletest" \
   -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DINSTALL_GTEST=OFF -DBUILD_GMOCK=OFF
 cmake --build build --parallel "${CPU_COUNT}"
 ctest --test-dir build --output-on-failure
 cmake --install build
+devkit-finalize-elf "${PREFIX}"

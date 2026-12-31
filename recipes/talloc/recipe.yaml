@@ -9,7 +9,7 @@ source:
     sha256: 912afa237510ae542a7733998eb18a12bcda35ab6729c8e2ddb43e8d0ebab007
 
 build:
-  number: 16
+  number: 17
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -24,7 +24,6 @@ requirements:
     - make 4.4.*
     - pkgconf[version="3.0.*",build_number=">=18"]
     - python 3.14.*
-    - devkit-finalize-elf 1.0.*
   run:
     - __glibc >=2.28
 
@@ -35,7 +34,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - script: bash test.sh smoke
     files:
       recipe:

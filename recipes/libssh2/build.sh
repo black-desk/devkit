@@ -8,7 +8,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 : "${PREFIX:?}"
 devkit_cmake_configure_package -S . -B build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/libssh2-${LIBRARY_VERSION}" \
-  '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib'  \
   -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF -DCRYPTO_BACKEND=OpenSSL \
   -DOPENSSL_INCLUDE_DIR="${PREFIX}/lib/devkit/include/openssl-3.5.9" \
   -DOPENSSL_CRYPTO_LIBRARY="${PREFIX}/lib/devkit/lib/libcrypto.so" \
@@ -21,3 +20,4 @@ devkit_cmake_configure_package -S . -B build \
 cmake --build build --parallel "${CPU_COUNT}"
 ctest --test-dir build --output-on-failure
 cmake --install build
+devkit-finalize-elf "${PREFIX}"

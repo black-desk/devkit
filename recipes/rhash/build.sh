@@ -19,6 +19,7 @@ make test-libs test-full
 # The default install target omits the generated library pkg-config file.
 make install install-pkg-config
 make -C librhash install-lib-headers install-so-link
-# Post-link exception: Upstream configuration uses common link flags for build-tree librhash and installed library/tool.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
+
+# The shared library uses only glibc. The installed command needs RUNPATH.
+patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/librhash.so.1")"

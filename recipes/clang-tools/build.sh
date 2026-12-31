@@ -16,7 +16,6 @@ devkit_cmake_configure -S "${SRC_DIR}/clang" -B build \
 	-DCMAKE_INSTALL_DATADIR=lib/devkit/share \
 	-DCMAKE_INSTALL_LIBDIR=lib/devkit/lib \
 	-DCMAKE_INSTALL_INCLUDEDIR=lib/devkit/include \
-	"-DCMAKE_INSTALL_RPATH=\$ORIGIN/../lib/devkit/lib" \
 	-DLLVM_DIR="${PREFIX}/lib/devkit/lib/cmake/llvm" \
 	-DLLVM_LIBDIR_SUFFIX=/devkit/lib \
 	-DLLVM_LINK_LLVM_DYLIB=ON \
@@ -48,3 +47,4 @@ cmake --build build --parallel "${CPU_COUNT}" \
 for component in clangd clang-tidy clang-apply-replacements; do
 	cmake --install build --component "${component}"
 done
+devkit-finalize-elf "${PREFIX}"

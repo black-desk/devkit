@@ -15,7 +15,7 @@ source:
       - patches/llvm-config-private-helper.patch
 
 build:
-  number: 24
+  number: 25
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -28,11 +28,12 @@ requirements:
   build:
     - clang 23.1.*
     - devkit-clang-env 1.0.*
+    - patchelf 0.19.*
     - devkit-cmake-env 1.0.*
     - cmake 3.31.*
     - ninja 1.13.*
     - sysroot_linux-64 ==2.28
-    - devkit-finalize-elf 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
   host:
     - zlib 1.3.*
     - zstd 1.5.*
@@ -54,7 +55,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - clang

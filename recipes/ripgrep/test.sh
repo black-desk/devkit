@@ -3,7 +3,7 @@ set -ex
 
 case "${1-}" in
 audit)
-	devkit-check-package "${PREFIX}" --package "${PKG_NAME}"
+	devkit-check-package "${PREFIX}" --package "${PKG_NAME}" --check-redundant-runpath
 	;;
 search)
 	test "$(rg --version | head -n 1)" = "ripgrep ${PKG_VERSION}"

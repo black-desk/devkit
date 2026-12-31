@@ -5,7 +5,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* build-aux/m4-autogen/
 # Use the channel Perl for upstream's generators instead of a host Perl.
 export PERL="${BUILD_PREFIX}/bin/perl"
@@ -24,6 +23,3 @@ make -j"${CPU_COUNT}"
 make check -j"${CPU_COUNT}"
 make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" -j"${CPU_COUNT}"
 rm -f "${PREFIX}/lib/devkit/lib/libcrypt.la"
-# Post-link exception: Libtool supplies install-directory paths rather than a separate relocatable install RUNPATH setting.
-# TODO: replace with target-specific upstream install/relink support.
-devkit-finalize-elf "${PREFIX}"

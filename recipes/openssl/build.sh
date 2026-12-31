@@ -39,7 +39,11 @@ rm -rf "${PREFIX}/lib/devkit/etc/ssl/misc"
 # The ca-certificates package owns the actual pinned bundle.
 ln -s certs/ca-certificates.crt "${PREFIX}/lib/devkit/etc/ssl/cert.pem"
 
-# Preserve relocatable DT_RUNPATH; package tests run without loader overrides.
-# Post-link exception: OpenSSL uses common link flags for the CLI, libraries and provider modules at different installation depths.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
+
+# Providers and engines link libcrypto from one directory up. libcrypto
+# itself uses only the host runtime and locates modules via OpenSSL's paths.
+patchelf --remove-rpath "${PREFIX}/lib/devkit/lib/libcrypto.so.3"
+for module in "${PREFIX}/lib/devkit/lib/"{engines-3,ossl-modules}/*.so; do
+  patchelf --set-rpath '$ORIGIN/..' "${module}"
+done

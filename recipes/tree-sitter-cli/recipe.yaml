@@ -12,7 +12,7 @@ source:
     sha256: ece24c3c5e2a76384075e830c7139b59fce8fb01e4ef8436fab08bbe10444c89
 
 build:
-  number: 13
+  number: 14
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -24,6 +24,7 @@ requirements:
   build:
     - clang 23.1.*
     - devkit-clang-env 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - sysroot_linux-64 ==2.28
     - rustup 1.29.*
     - rust-toolchain-lock 1.98.*
@@ -40,7 +41,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - tree-sitter

@@ -8,7 +8,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="${CC}"
-export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,--enable-new-dtags,-rpath,\$ORIGIN/../lib/devkit/lib"
+export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath,${PREFIX}/lib/devkit/lib"
 # Only upstream rustup/toolchain subprocesses receive this preload.
 # Installed channel applications use their linked RUNPATH instead.
 devkit_rustup() {
@@ -71,3 +71,4 @@ for binary in uv uvx; do
   "${PREFIX}/bin/${binary}" --generate-shell-completion fish >"${PREFIX}/lib/devkit/share/fish/vendor_completions.d/${binary}.fish"
   "${PREFIX}/bin/${binary}" --generate-shell-completion zsh >"${PREFIX}/lib/devkit/share/zsh/site-functions/_${binary}"
 done
+devkit-finalize-elf "${PREFIX}"

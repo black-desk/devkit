@@ -34,4 +34,4 @@ rm -rf "${PREFIX}/share/zsh"
 # The build-tree copy still needs the prefix on the loader path, and it is a
 # different file from the one it rewrites, which a running binary cannot be.
 LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" ./src/patchelf \
-  --set-rpath '$ORIGIN:$ORIGIN/../lib/devkit/lib' "${PREFIX}/bin/patchelf"
+  --set-rpath '$ORIGIN/../lib/devkit/lib' "${PREFIX}/bin/patchelf"

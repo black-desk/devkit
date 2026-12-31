@@ -20,8 +20,16 @@
 - Keep recipes and build scripts focused on package-specific steps. Explain each
   non-obvious departure from the upstream build, test or install flow beside the
   setting. Name the upstream behavior, dependency or failure that calls for it.
-- Use `devkit-cmake-env` for CMake package configuration. Specify the installed
-  RUNPATH in the recipe.
+- Use `devkit-cmake-env` for CMake package configuration.
+- Use `devkit-finalize-elf` after installation for executables in `bin` and
+  shared objects in `lib/devkit/lib` that need the private library directory.
+  Set RUNPATH for private helpers and plugins in the recipe. Configure
+  build-tree library paths separately if needed.
+- Omit installed RUNPATH on libraries that use only the host runtime.
+- Use `devkit-check-package --check-redundant-runpath` to reject duplicate and
+  unused RUNPATH entries. Executables in `bin` may keep the standard RUNPATH
+  even when unused. Document paths used to load plugins at runtime and exempt
+  individual entries with `--allow-unused-runpath`.
 - For build-time `.pc` lookup, declare `pkgconf` and source its
   `lib/devkit/share/devkit/pkg-config-env.sh` from the build prefix.
 - When testing a channel package's `.pc` files, set `PKG_CONFIG_LIBDIR` to the

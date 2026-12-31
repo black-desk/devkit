@@ -23,6 +23,4 @@ make check AM_LDFLAGS=-no-install
 make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" AM_LDFLAGS=-no-install
 # The seed also avoids the manual-page name shared with readline.
 rm -f "${PREFIX}/lib/devkit/share/man/man3/history.3" "${PREFIX}/lib/devkit/lib/libedit.la"
-# Post-link exception: Libtool -no-install avoids loader wrappers for tests but does not provide separate build and install RUNPATH settings.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"

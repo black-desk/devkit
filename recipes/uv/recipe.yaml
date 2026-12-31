@@ -12,7 +12,7 @@ source:
     sha256: 056ef9a33d6812a51153799ce5b35b08f02f4f37b32a26d22e99245a1f16b77c
 
 build:
-  number: 18
+  number: 19
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -23,6 +23,7 @@ requirements:
   build:
     - clang 23.1.*
     - devkit-clang-env 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - make 4.4.*
     - sysroot_linux-64 ==2.28
     - rustup 1.29.*
@@ -38,7 +39,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - uv

@@ -17,12 +17,8 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 # GNU Make's source tree can bootstrap itself without an existing make.
 bash build.sh
+# The installed make needs only glibc, so the bootstrap binary is usable as-is.
 ./make check
-# Use the bootstrap binary to rebuild make with the final relative
-# RUNPATH. Move it aside so make's target is rebuilt with these flags.
-# Make expands $$ once, and shell quotes preserve the literal loader token.
-mv make bootstrap-make
-./bootstrap-make -j"${CPU_COUNT}" LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN/../lib/devkit/lib'"
 ./make install
 
 # The supported includedir option already installs this package's only development

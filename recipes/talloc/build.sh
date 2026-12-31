@@ -4,7 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
-export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 # Waf lists GNU linker sentinel symbols in its local version-map section.
@@ -18,8 +17,3 @@ python buildtools/bin/waf configure --prefix="${PREFIX}" \
   --disable-python --without-gettext
 python buildtools/bin/waf build -j"${CPU_COUNT}"
 python buildtools/bin/waf install
-
-# Post-link exception: upstream Libtool/Waf embeds its configured installation
-# directory and offers no per-target relative install RUNPATH interface.
-# TODO: upstream separate build/install RUNPATH support.
-devkit-finalize-elf "${PREFIX}"

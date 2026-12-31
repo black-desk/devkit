@@ -35,11 +35,13 @@ import subprocess
 prefix = Path(os.environ['PREFIX'])
 tool = prefix / 'lib/devkit/share/devkit/python-tools/pynvim'
 for extension in tool.rglob('*.so'):
-    relative = os.path.relpath(prefix / 'lib/devkit/lib', extension.parent)
-    subprocess.run(
-        ['patchelf', '--set-rpath', '$ORIGIN/' + relative, str(extension)],
-        check=True,
-    )
+    if extension.parent.name == 'msgpack' or extension.name.startswith('_test_extension.'):
+        # These C extensions use only the host runtime.
+        args = ['--remove-rpath']
+    else:
+        relative = os.path.relpath(prefix / 'lib/devkit/lib', extension.parent)
+        args = ['--set-rpath', '$ORIGIN/' + relative]
+    subprocess.run(['patchelf', *args, str(extension)], check=True)
 PYTHON
 
 mkdir -p "${SRC_DIR}/licenses"

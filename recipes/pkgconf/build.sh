@@ -7,7 +7,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,\$ORIGIN/../lib/devkit/lib"
 
 # Default metadata lookup is host-only; recipes opt in with PKG_CONFIG_LIBDIR.
 # Upstream defaults to {prefix}/{libdir}/pkgconfig:{prefix}/{datadir}/pkgconfig;
@@ -41,5 +40,4 @@ install -m 0755 build/pkgconf "${PREFIX}/bin/pkgconf"
 ln -s pkgconf "${PREFIX}/bin/pkg-config"
 install -d -m 0755 "${PREFIX}/lib/devkit/share/devkit"
 install -m 0644 "${SRC_DIR}/pkg-config-env.sh" "${PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
-
-# Preserve relocatable DT_RUNPATH; package tests run without loader overrides.
+devkit-finalize-elf "${PREFIX}"

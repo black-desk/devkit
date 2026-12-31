@@ -37,10 +37,12 @@ make -j"${CPU_COUNT}" "${make_args[@]}"
 go test ./...
 make install "${make_args[@]}"
 
-# Post-link exception: Go/cgo and filter Make rules use build-time linker flags.
-# Normalize newly installed ELF to relative channel RUNPATH.
-# TODO: upstream separate build/install RUNPATH support.
 devkit-finalize-elf "${PREFIX}"
+
+# Go's colorize and wrap filters use only the host runtime.
+for tool in colorize wrap; do
+  patchelf --remove-rpath "${PREFIX}/lib/devkit/libexec/aerc/filters/${tool}"
+done
 
 # rattler-build compiles unpackaged .py files on a temporary copy with the
 # current time and a random path in the bytecode. Compile the tree here with

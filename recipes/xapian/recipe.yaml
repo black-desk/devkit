@@ -11,7 +11,7 @@ source:
       - patches/clang-driver-link-policy.patch
 
 build:
-  number: 16
+  number: 17
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -26,7 +26,7 @@ requirements:
     - make 4.4.*
     - perl 5.44.*
     - pkgconf[version="3.0.*",build_number=">=18"]
-    - devkit-finalize-elf 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
   host:
     - libcxx 23.1.*
     - llvm-libgcc 23.1.*
@@ -44,7 +44,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - script: bash test.sh smoke
     files:
       recipe:

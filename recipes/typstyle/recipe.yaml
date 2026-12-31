@@ -6,7 +6,7 @@ source:
   - url: https://codeload.github.com/Enter-tainer/typstyle/tar.gz/refs/tags/v0.15.2
     sha256: 155bf8156a1e8f8c08b0730332a5c77f282e9ff672e0953e1eff1996eff56de3
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -17,6 +17,7 @@ requirements:
   build:
     - clang 23.1.*
     - devkit-clang-env 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - sysroot_linux-64 ==2.28
     - rustup 1.29.*
     - rust-toolchain-lock 1.98.*
@@ -32,7 +33,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - typstyle

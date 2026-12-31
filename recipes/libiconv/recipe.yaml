@@ -12,7 +12,7 @@ source:
       - patches/glibc-gets.patch
 
 build:
-  number: 19
+  number: 20
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -27,7 +27,7 @@ requirements:
     - make 4.4.*
     - gnuconfig 2025.07.*
     - sysroot_linux-64 ==2.28
-    - devkit-finalize-elf 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
   host:
     - llvm-libgcc 23.1.*
   run:
@@ -39,7 +39,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - script: bash test.sh smoke
     files:
       recipe:

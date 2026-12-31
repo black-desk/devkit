@@ -18,7 +18,7 @@ outputs:
   - package:
       name: llvm-libgcc
     build:
-      number: 27
+      number: 28
       string: h${{ hash }}_${{ build_number }}
       dynamic_linking:
         binary_relocation: false
@@ -45,7 +45,7 @@ outputs:
             - test.sh
         requirements:
           run:
-            - devkit-check-package 1.0.*
+            - devkit-check-package[version="1.0.*",build_number=">=4"]
       - package_contents:
           files:
             - lib/devkit/lib/linux/libclang_rt.builtins-x86_64.a

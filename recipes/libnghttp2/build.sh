@@ -34,6 +34,4 @@ make -j"${CPU_COUNT}" AM_LDFLAGS=-no-install
 make check AM_LDFLAGS=-no-install
 make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" AM_LDFLAGS=-no-install
 find "${PREFIX}" -name '*.la' -delete
-# Post-link exception: Libtool -no-install preserves build-tree RUNPATH in installed native applications.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
