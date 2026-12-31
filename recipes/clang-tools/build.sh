@@ -10,9 +10,12 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 mv "${SRC_DIR}/clang-tools-extra" "${SRC_DIR}/clang/tools/extra"
 # LLVM adds -stdlib=libc++ too; with the config's -nostdinc++, its compile-only
 # warning would otherwise make CMake's -Werror capability checks fail.
+# The standalone build runs its own clang-tblgen, which needs the channel's
+# libc++, zlib and zstd while still in the build tree.
 CXXFLAGS="${CXXFLAGS} -Wno-unused-command-line-argument" \
 LDFLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib" \
 devkit_cmake_configure -S "${SRC_DIR}/clang" -B build \
+	-DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
 	-DCMAKE_INSTALL_DATADIR=lib/devkit/share \
 	-DCMAKE_INSTALL_LIBDIR=lib/devkit/lib \
 	-DCMAKE_INSTALL_INCLUDEDIR=lib/devkit/include \
