@@ -6,7 +6,9 @@ audit)
 	devkit-check-package "${PREFIX}" --package "${PKG_NAME}" --check-redundant-runpath
 	;;
 smoke)
-	bash tests/smoke.sh
+	set -o pipefail
+	gdbus-codegen --help >/dev/null
+	gio version | grep -F 2.84.4
 	;;
 *)
 	printf 'Unknown test: %s\n' "${1-}" >&2

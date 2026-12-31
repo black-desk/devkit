@@ -87,7 +87,10 @@ only normalizes timestamps.
 
 ## Runtime paths
 
-Use build-system support for distinct build/install paths where available.
+Rely on the build system's automatic library lookup for build-tree programs.
+CMake derives a build-tree RUNPATH from linked shared library targets and
+their known locations. Add extra directories only when a build-tree program
+needs them.
 Installed ELF uses DT_RUNPATH with paths relative to `$ORIGIN`; automatic
 rattler-build binary relocation remains disabled so it cannot convert RUNPATH to
 DT_RPATH. That setting controls relinking only: prefix substitution from

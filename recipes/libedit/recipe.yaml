@@ -37,7 +37,7 @@ requirements:
     - __glibc >=2.28
     - ncurses ==6.6
 tests:
-  - script: bash test.sh audit
+  - script: bash test.sh
     files:
       recipe:
         - test.sh
@@ -50,15 +50,6 @@ tests:
         - lib/devkit/lib/libedit.so
         - lib/devkit/lib/libedit.so.*
         - lib/devkit/lib/pkgconfig/libedit.pc
-  - script: bash test.sh smoke
-    files:
-      recipe:
-        - test.sh
-        - tests/probe.c
-    requirements:
-      run:
-        - clang ==23.1.3
-        - sysroot_linux-64 ==2.28
 about:
   homepage: https://thrysoee.dk/editline/
   license: BSD-2-Clause

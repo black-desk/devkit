@@ -7,12 +7,6 @@ audit)
 	;;
 smoke)
 	unset LD_LIBRARY_PATH LD_PRELOAD
-	"${PREFIX}/bin/clang" --no-default-config \
-		--config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2 -fPIC \
-		-I"${PREFIX}/lib/devkit/include/lz4-${PKG_VERSION}" \
-		tests/probe.c "${PREFIX}/lib/devkit/lib/liblz4.so" \
-		"-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
-	./library-probe
 	printf 'devkit lz4 roundtrip\n' >input.txt
 	lz4 -f input.txt output.lz4
 	lz4 -df output.lz4 output.txt

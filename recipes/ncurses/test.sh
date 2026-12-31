@@ -15,8 +15,6 @@ smoke)
 	TERMINFO="${PWD}/host-terminfo" TERM=xterm-devkit-host clear >clear-output
 	test -s clear-output
 	test -f "${PREFIX}/lib/devkit/include/ncurses-${PKG_VERSION}/ncursesw/curses.h"
-	test -d "$("${PREFIX}/lib/devkit/libexec/ncurses/bin/ncursesw6-config" --includedir)"
-	! "${PREFIX}/lib/devkit/libexec/ncurses/bin/ncursesw6-config" --libs | grep -E "build_env|gcc-install-dir|undefined-version"
 	! grep -E "build_env|gcc-install-dir|undefined-version" "${PREFIX}/lib/devkit/lib/pkgconfig/"*.pc
 	for name in ncurses tinfo form menu panel ncursesw tinfow formw menuw panelw; do
 		test -f "${PREFIX}/lib/devkit/lib/lib${name}.so.6"

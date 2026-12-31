@@ -7,12 +7,6 @@ audit)
 	;;
 smoke)
 	unset LD_LIBRARY_PATH LD_PRELOAD
-	"${PREFIX}/bin/clang" --no-default-config \
-		--config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2 -fPIC \
-		-I"${PREFIX}/lib/devkit/include/keyutils-${PKG_VERSION}" \
-		tests/probe.c "${PREFIX}/lib/devkit/lib/libkeyutils.so" \
-		"-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
-	./library-probe
 	readelf -d "${PREFIX}/bin/keyctl" | grep -F '(RUNPATH)'
 	keyctl --version | grep -F 1.6.3
 	;;

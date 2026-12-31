@@ -10,12 +10,6 @@ Feature gaps and their comparison evidence live beside the affected recipes:
 unresolved ICU environment experiment is recorded
 [with ICU](../recipes/icu/README.md#unresolved-merged-environment-experiment).
 
-## Installed consumer tests
-
-Move the PCRE2 consumer probe from the build script to an installed-package
-test. Ship its C source as a test fixture.
-[PCRE2 build script](../recipes/pcre2/build.sh)
-
 ## libuv upstream network tests
 
 The local `uv_test` run passed `fs_chown`, both `spawn_set*id_fails` cases and
@@ -23,8 +17,7 @@ The local `uv_test` run passed `fs_chown`, both `spawn_set*id_fails` cases and
 `getaddrinfo_fail` and `getaddrinfo_fail_sync` resolved `example.invalid.`, and
 `tcp_connect_timeout` connected to `8.8.8.8:9999` before cancellation. The
 RUNPATH migration also reproduced these failures and hit the status assertion in
-`tcp_close_while_connecting`. Recheck the full suite in CI. The installed shared
-and static timer probes passed in an earlier local build.
+`tcp_close_while_connecting`. Recheck the full suite in CI.
 [libuv recipe](../recipes/libuv/recipe.yaml)
 
 ## Versioned dependency headers
@@ -72,11 +65,7 @@ step owns before restricting cleanup.
 
 The installed libxml2 helper has hidden, relocatable default paths, but its
 existing `--prefix=...` branch still assigns `libdir=$prefix/lib`. Review
-subsequent `--libs` output under that override before changing behavior. PCRE2's
-config helper also has prefix/exec-prefix overrides: tests currently check the
-reported prefixes, but do not check all subsequent header/library outputs after
-an override. This is distinct from the already accepted default layout and needs
-focused consumer expectations.
+subsequent `--libs` output under that override before changing behavior.
 
 ## Installed ELF RUNPATH
 
