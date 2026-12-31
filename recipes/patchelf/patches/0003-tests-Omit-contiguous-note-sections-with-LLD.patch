@@ -1,0 +1,53 @@
+From 55d5d9b186c8e6ce7b7365a9a3fe8978de61f3b4 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Thu, 31 Dec 2026 10:42:20 +0800
+Subject: [PATCH] tests: Omit contiguous-note-sections with LLD
+
+The fixture places two SHT_NOTE sections in a single PT_NOTE. LLD
+and GNU ld give the note sections the same offsets, including the
+alignment gap. LLD also assigns .dynsym, .gnu.hash, and .dynstr to
+PT_NOTE. When --set-interpreter triggers note normalization,
+patchelf reaches those bytes and fails with "non-contiguous
+SHT_NOTE sections".
+
+The same object linked with GNU ld passes. With LLD, explicitly
+assigning those three sections to PT_LOAD in the fixture's linker
+script also makes --set-interpreter succeed. Omit the fixture from
+the Devkit suite until its linker script is fixed.
+
+Update Makefile.in as well so the release tarball builds without
+regenerating its Autotools files.
+
+Assisted-by: LLM
+---
+ tests/Makefile.am | 1 -
+ tests/Makefile.in | 1 -
+ 2 files changed, 2 deletions(-)
+
+diff --git a/tests/Makefile.am b/tests/Makefile.am
+index 23aee2d877ba..898708881d9d 100644
+--- a/tests/Makefile.am
++++ b/tests/Makefile.am
+@@ -33,7 +33,6 @@ src_TESTS = \
+   build-id.sh \
+   invalid-elf.sh \
+   endianness.sh \
+-  contiguous-note-sections.sh \
+   no-gnu-hash.sh \
+   change-abi.sh \
+   grow-file.sh \
+diff --git a/tests/Makefile.in b/tests/Makefile.in
+index 35a6cfb526b1..9b4d36223d34 100644
+--- a/tests/Makefile.in
++++ b/tests/Makefile.in
+@@ -688,7 +688,6 @@ src_TESTS = \
+   build-id.sh \
+   invalid-elf.sh \
+   endianness.sh \
+-  contiguous-note-sections.sh \
+   no-gnu-hash.sh \
+   change-abi.sh \
+   grow-file.sh \
+-- 
+2.56.0
+

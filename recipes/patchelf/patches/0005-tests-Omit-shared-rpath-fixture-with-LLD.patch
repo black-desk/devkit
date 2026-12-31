@@ -1,0 +1,51 @@
+From 003ed535d4db4429b279d541020cedb6aa5fec26 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Thu, 31 Dec 2026 10:42:20 +0800
+Subject: [PATCH] tests: Omit shared-rpath fixture with LLD
+
+The fixture gives an exported symbol and DT_RPATH the same text,
+a_symbol_name. GNU ld stores both references at the same .dynstr
+offset. LLD stores two copies. Patchelf sees a single reference to
+the old RPATH, correctly overwrites that copy with Xs and installs
+the new path while preserving the exported symbol.
+
+The test's no-X assertion fails on the unshared LLD output. The
+same object linked with GNU ld exercises the shared-string case
+and passes. Omit the test from the Devkit suite until its fixture
+guarantees that the two references share the same offset.
+
+Update Makefile.in as well for release tarball builds.
+
+Assisted-by: LLM
+---
+ tests/Makefile.am | 1 -
+ tests/Makefile.in | 1 -
+ 2 files changed, 2 deletions(-)
+
+diff --git a/tests/Makefile.am b/tests/Makefile.am
+index a34b5bb8b51d..72f107fdbfb3 100644
+--- a/tests/Makefile.am
++++ b/tests/Makefile.am
+@@ -57,7 +57,6 @@ src_TESTS = \
+   modify-execstack.sh \
+   rename-dynamic-symbols.sh \
+   overlapping-segments-after-rounding.sh \
+-  shared-rpath.sh \
+   short-first-segment.sh \
+   empty-note.sh \
+   set-interpreter-same.sh \
+diff --git a/tests/Makefile.in b/tests/Makefile.in
+index d65cfeddefed..6ff3650b92b7 100644
+--- a/tests/Makefile.in
++++ b/tests/Makefile.in
+@@ -712,7 +712,6 @@ src_TESTS = \
+   modify-execstack.sh \
+   rename-dynamic-symbols.sh \
+   overlapping-segments-after-rounding.sh \
+-  shared-rpath.sh \
+   short-first-segment.sh \
+   empty-note.sh \
+   set-interpreter-same.sh \
+-- 
+2.56.0
+
