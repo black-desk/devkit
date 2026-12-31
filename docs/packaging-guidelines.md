@@ -23,10 +23,10 @@
 - Keep recipes and build scripts focused on package-specific steps. Explain each
   non-obvious departure from the upstream build, test or install flow beside the
   setting. Name the upstream behavior, dependency or failure that calls for it.
-- Use `devkit-cmake-env` for CMake package configuration. Leave
-  `CMAKE_BUILD_RPATH` unset unless a build-tree program needs a search directory
-  that CMake cannot infer from its link dependencies. CMake normally generates
-  the build-tree RUNPATH from the shared libraries a target links against.
+- Use `devkit-cmake-env` for CMake package configuration. CMake generates
+  build-tree RUNPATH from known shared library locations. The helper adds the
+  channel library directory because CMake's ABI probe classifies it as implicit
+  and omits it. Override `CMAKE_BUILD_RPATH` only for a documented package need.
 - Use `devkit-finalize-elf` after installation to set the standard RUNPATH on
   newly installed dynamic executables directly in `bin` and shared objects
   directly in `lib/devkit/lib`. Set any RUNPATH needed by private helpers and
