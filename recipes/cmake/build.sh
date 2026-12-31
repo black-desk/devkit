@@ -12,14 +12,16 @@ export CFLAGS="${CFLAGS} -isystem ${PREFIX}/lib/devkit/include/ncurses-6.6"
 export CXXFLAGS="${CXXFLAGS} -isystem ${PREFIX}/lib/devkit/include/ncurses-6.6"
 export LDFLAGS="${LDFLAGS} -pthread -lgcc_s"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
-# CMake itself defaults BUILD_WITH_INSTALL_RPATH to ON. Keep the build-tree
-# tools on private input libraries for the upstream tests.
+# CMake itself defaults BUILD_WITH_INSTALL_RPATH to ON. Use a separate
+# build-tree RUNPATH for upstream tests. CMake treats the channel libdir as
+# an implicit link directory and omits it from its automatic RUNPATH.
 # Use the previous-stage CMake, like the forge recipe. "System" libraries here
 # mean explicit channel host inputs, confined to PREFIX and the glibc sysroot.
 # Program searches use the build environment's PATH without re-rooting it.
 # Explicit include paths account for the channel's versioned header directories.
 devkit_cmake_configure -S . -B build \
   -DCMAKE_BUILD_WITH_INSTALL_RPATH=OFF \
+  -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
   -DCMAKE_DATA_DIR=share/cmake-3.31 \
   -DCMAKE_DOC_DIR=lib/devkit/share/doc/cmake-3.31 \
   -DCMAKE_MAN_DIR=lib/devkit/share/man \

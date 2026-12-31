@@ -14,7 +14,10 @@ missing dependencies from silently dropping the curses frontend, debugger or
 archive backends. Dependency discovery stays within the selected host prefix and
 sysroot rather than falling back to the build machine.
 
-CMake's own build defaults to using install RPATH in the build tree. That caused
-newly linked cmake/ctest to miss their input libraries before installation.
-`CMAKE_BUILD_WITH_INSTALL_RPATH=OFF` keeps build and installation paths
-separate. `devkit-finalize-elf` sets the relative RUNPATH after installation.
+CMake's own build defaults to using install RPATH in the build tree.
+`CMAKE_BUILD_WITH_INSTALL_RPATH=OFF` lets the build use its own RUNPATH. CMake
+detects the channel library directory as an implicit compiler search path and
+omits it from the generated RUNPATH. `CMAKE_BUILD_RPATH` adds that directory so
+the upstream tests can run the newly built `cmake` and `ctest` with their
+channel libraries. `devkit-finalize-elf` sets the relative RUNPATH after
+installation.
