@@ -18,11 +18,3 @@ CMake's own build defaults to using install RPATH in the build tree. That caused
 newly linked cmake/ctest to miss their input libraries before installation.
 `CMAKE_BUILD_WITH_INSTALL_RPATH=OFF` keeps build and installation paths
 separate. `devkit-finalize-elf` sets the relative RUNPATH after installation.
-
-## Historical bootstrap patch
-
-The retained `bootstrap-exclude-ghs-generator.patch` only affects
-`CMAKE_BOOTSTRAP`, while this recipe configures with previous-stage CMake. It
-guards a generator include during that alternate bootstrap path and does not
-affect the normal recipe build. Whether to remove it or explicitly support the
-alternate path remains unresolved.
