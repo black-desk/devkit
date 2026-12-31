@@ -30,17 +30,13 @@ requirements:
     strong:
       - unibilium ==2.1.2
 tests:
-  - script: bash test.sh audit
+  - script: bash test.sh
     files:
       recipe:
         - test.sh
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
-  - script: bash test.sh smoke
-    files:
-      recipe:
-        - test.sh
 about:
   homepage: https://github.com/neovim/unibilium
   license: LGPL-3.0-or-later

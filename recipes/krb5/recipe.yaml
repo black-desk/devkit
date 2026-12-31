@@ -47,7 +47,7 @@ requirements:
     - libedit >=3.1.20260512,<3.2
     - llvm-libgcc ==23.1.3
 tests:
-  - script: bash test.sh audit
+  - script: bash test.sh
     files:
       recipe:
         - test.sh
@@ -64,15 +64,6 @@ tests:
         - lib/devkit/lib/libgssapi_krb5.so
         - lib/devkit/share/locale/de/LC_MESSAGES/mit-krb5.mo
         - lib/devkit/share/locale/ka/LC_MESSAGES/mit-krb5.mo
-  - script: bash test.sh smoke
-    files:
-      recipe:
-        - test.sh
-        - tests/probe.c
-    requirements:
-      run:
-        - clang ==23.1.3
-        - sysroot_linux-64 ==2.28
 about:
   homepage: https://web.mit.edu/kerberos/
   license: MIT

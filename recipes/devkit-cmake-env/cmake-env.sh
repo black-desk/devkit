@@ -20,7 +20,6 @@ devkit_cmake_configure() {
       -DCMAKE_AR="${AR}" \
       -DCMAKE_RANLIB="${RANLIB}" \
       -DCMAKE_NM="${NM}" \
-      -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
       -DCMAKE_INSTALL_RPATH_USE_LINK_PATH=OFF \
       -DCMAKE_C_COMPILER_TARGET="${SYSROOT_TRIPLET}" \
       -DCMAKE_CXX_COMPILER_TARGET="${SYSROOT_TRIPLET}" \

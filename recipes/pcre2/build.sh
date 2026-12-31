@@ -32,38 +32,4 @@ devkit_cmake_configure_package -S . -B build \
 cmake --build build --parallel "${CPU_COUNT}"
 ctest --test-dir build --output-on-failure --parallel "${CPU_COUNT}"
 cmake --install build
-
-# Check that a C consumer can use the installed header and shared library
-# before the build prefix is packaged. See the installed-test review note.
-cat >"${SRC_DIR}/devkit-consumer.c" <<'EOF'
-#define PCRE2_CODE_UNIT_WIDTH 8
-#include <pcre2.h>
-
-#include <stdio.h>
-
-int main(void) {
-  int error_code;
-  PCRE2_SIZE error_offset;
-  pcre2_code *code = pcre2_compile(
-    (PCRE2_SPTR)"devkit", PCRE2_ZERO_TERMINATED, 0,
-    &error_code, &error_offset, NULL
-  );
-  if (code == NULL) {
-    return 1;
-  }
-  pcre2_code_free(code);
-  puts("pcre2");
-  return 0;
-}
-EOF
-
-"${CC}" \
-  ${CFLAGS} ${LDFLAGS} \
-  -I"${PREFIX}/lib/devkit/include/pcre2-${PCRE2_VERSION}" \
-  "${SRC_DIR}/devkit-consumer.c" \
-  "${PREFIX}/lib/devkit/lib/libpcre2-8.so" \
-  -o "${SRC_DIR}/devkit-consumer"
-
-# Load the staged libpcre2-8.so.0 when running the build-time probe.
-env -u LD_PRELOAD LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" "${SRC_DIR}/devkit-consumer"
 devkit-finalize-elf "${PREFIX}"

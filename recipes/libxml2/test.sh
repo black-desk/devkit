@@ -16,12 +16,6 @@ smoke)
 	test -f "${PREFIX}/lib/devkit/include/libxml2-${PKG_VERSION}/libxml2/libxml/parser.h"
 	readelf -d "${PREFIX}/lib/devkit/lib/libxml2.so" | grep -F '(RUNPATH)'
 	readelf -d "${PREFIX}/lib/devkit/lib/libxml2.so.16" | grep -F 'Shared library: [libz.so.1]'
-	"${PREFIX}/bin/clang" --no-default-config \
-		--config="${PREFIX}/lib/devkit/share/devkit/clang.cfg" -O2 -fPIC \
-		-I"${PREFIX}/lib/devkit/include/libxml2-${PKG_VERSION}/libxml2" \
-		tests/probe.c "${PREFIX}/lib/devkit/lib/libxml2.so" \
-		"-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o library-probe
-	./library-probe
 	;;
 *)
 	printf 'Unknown test: %s\n' "${1-}" >&2

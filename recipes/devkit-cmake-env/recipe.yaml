@@ -9,7 +9,7 @@ source:
   - path: ../../LICENSES/MIT.txt
 
 build:
-  number: 0
+  number: 1
   string: h${{ hash }}_${{ build_number }}
   noarch: generic
   dynamic_linking:
