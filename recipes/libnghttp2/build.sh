@@ -5,7 +5,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 unset PYTHON
@@ -19,7 +18,7 @@ export CXX="${CXX} ${CXXFLAGS}"
 export CXXFLAGS="-O2 -fPIC"
 export LIBEV_CFLAGS="-I${PREFIX}/lib/devkit/include/libev-4.33"
 export LIBEV_LIBS="${PREFIX}/lib/devkit/lib/libev.so"
-export LDFLAGS="${LDFLAGS} -lgcc_s -Wl,-rpath,${SRC_DIR}/lib/.libs"
+export LDFLAGS="${LDFLAGS} -lgcc_s"
 # Preserve the seed's native applications and dependencies. Release scripts
 # are pre-generated; Python bindings are absent from this upstream version.
 ./configure --prefix="${PREFIX}" \
@@ -30,8 +29,8 @@ export LDFLAGS="${LDFLAGS} -lgcc_s -Wl,-rpath,${SRC_DIR}/lib/.libs"
   --sbindir="${PREFIX}/lib/devkit/sbin" --libdir="${PREFIX}/lib/devkit/lib" \
   --includedir="${PREFIX}/lib/devkit/include/libnghttp2-${LIBRARY_VERSION}" \
   --disable-static --enable-app --with-zlib --with-openssl --with-libev --with-libcares
-make -j"${CPU_COUNT}" AM_LDFLAGS=-no-install
-make check AM_LDFLAGS=-no-install
-make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" AM_LDFLAGS=-no-install
+make -j"${CPU_COUNT}"
+make check
+make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
 find "${PREFIX}" -name '*.la' -delete
 devkit-finalize-elf "${PREFIX}"

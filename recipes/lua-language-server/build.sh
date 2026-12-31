@@ -15,8 +15,9 @@ python3 "${RECIPE_DIR}/prepare.py"
 )
 # Use Luamake's notest targets for the packaged binaries. The recipe smoke
 # test invokes the installed language server separately.
-# The bootstrap uses the build toolchain runtime; the final ELF uses host libs.
-3rd/luamake/luamake -compiler clang -cc "${DEVKIT_LUA_CC} ${DEVKIT_LUA_FLAGS}" \
+# The build-tree luamake loads the build toolchain's libc++, libc++abi and libgcc_s.
+LD_LIBRARY_PATH="${BUILD_PREFIX}/lib/devkit/lib" \
+	3rd/luamake/luamake -compiler clang -cc "${DEVKIT_LUA_CC} ${DEVKIT_LUA_FLAGS}" \
 	-ar "${AR}" \
 	-ldflags " ${LDFLAGS}" \
 	rebuild -notest -j "2"

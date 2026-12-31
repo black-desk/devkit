@@ -4,7 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
-export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 export GOPATH="${SRC_DIR}/.go-path"
@@ -34,15 +33,11 @@ make_args=(
   GO_EXTRA_LDFLAGS="-X git.sr.ht/~rjarry/aerc/config.shareDir=lib/devkit/share/aerc -X git.sr.ht/~rjarry/aerc/config.libexecDir=lib/devkit/libexec/aerc"
 )
 make -j"${CPU_COUNT}" "${make_args[@]}"
-go test ./...
+# The cgo tests for the notmuch backend load the channel's libnotmuch.so.5.
+LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" go test ./...
 make install "${make_args[@]}"
 
 devkit-finalize-elf "${PREFIX}"
-
-# Go's colorize and wrap filters use only the host runtime.
-for tool in colorize wrap; do
-  patchelf --remove-rpath "${PREFIX}/lib/devkit/libexec/aerc/filters/${tool}"
-done
 
 # rattler-build compiles unpackaged .py files on a temporary copy with the
 # current time and a random path in the bytecode. Compile the tree here with

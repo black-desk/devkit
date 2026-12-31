@@ -5,7 +5,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 export LDFLAGS="${LDFLAGS} -lgcc_s"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.guess" build-aux/config.guess
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/config.sub" build-aux/config.sub

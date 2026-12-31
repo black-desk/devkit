@@ -5,13 +5,12 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 # The release's configure scripts live under src and read GNU config
 # from src/config, which is the copy to refresh.
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* src/config/
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 export CPPFLAGS="${CPPFLAGS} -I${PREFIX}/lib/devkit/include/openssl-3.5.9 -I${PREFIX}/lib/devkit/include/keyutils-1.6.3"
-export LDFLAGS="${LDFLAGS} -lgcc_s -Wl,-rpath,${SRC_DIR}/src/lib"
+export LDFLAGS="${LDFLAGS} -lgcc_s"
 cd src
 # MIT's official release includes configure; unlike the Git snapshot used by
 # forge, it does not require autoreconf. Keep forge's native feature baseline.
@@ -30,10 +29,11 @@ make install KRB5_CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/krb5/bin" PKGCONFI
 cd ..
 devkit-finalize-elf "${PREFIX}"
 
-# The private administration tools and plugins find Kerberos libraries from
-# their own installation directories.
-for tool in "${PREFIX}/lib/devkit/sbin/"*; do
-  patchelf --set-rpath '$ORIGIN/../lib' "${tool}"
+# These Kerberos ELF tools need the private libdir. sbin also contains the
+# krb5-send-pr shell script and commands installed by dependencies.
+for tool in gss-server kadmin.local kadmind kdb5_util kprop kpropd kproplog \
+  krb5kdc sim_server sserver uuserver; do
+  patchelf --set-rpath '$ORIGIN/../lib' "${PREFIX}/lib/devkit/sbin/${tool}"
 done
 for plugin in "${PREFIX}/lib/devkit/lib/krb5/plugins/"*/*.so; do
   patchelf --set-rpath '$ORIGIN/../../..' "${plugin}"

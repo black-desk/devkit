@@ -5,13 +5,11 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 unset PYTHON
 # The ICU backend needs the channel's versioned ICU include directory.
 export CPPFLAGS="${CPPFLAGS} $(${PKG_CONFIG} --cflags icu-uc)"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${SRC_DIR}/src/.libs"
 # The release contains these generated files. Upstream configure explicitly
 # requires Python only if any are absent; keep all built-in data and tests.
 test -f src/suffixes_dafsa.h
@@ -24,9 +22,10 @@ test -f tests/psl_ascii.dafsa
   --localstatedir="${PREFIX}/lib/devkit/var" \
   --sbindir="${PREFIX}/lib/devkit/sbin" --libdir="${PREFIX}/lib/devkit/lib" --includedir="${PREFIX}/lib/devkit/include/libpsl-${LIBRARY_VERSION}" \
   --enable-runtime=libicu --enable-builtin --disable-static
-make -j"${CPU_COUNT}" AM_LDFLAGS=-no-install
-make check AM_LDFLAGS=-no-install
-make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" AM_LDFLAGS=-no-install
+make -j"${CPU_COUNT}"
+# The test programs load the build-tree libpsl, which needs the channel's libicuuc.
+LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make check
+make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
 rm -f "${PREFIX}/lib/devkit/lib/libpsl.la"
 # The seed carrier excludes this Python data-regeneration helper too.
 # Retain the compiled library, built-in data and native psl command.

@@ -7,7 +7,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 
 # OpenSSL records the build time in the "built on" string of libcrypto unless
 # SOURCE_DATE_EPOCH is set, and rattler-build exports the current build time

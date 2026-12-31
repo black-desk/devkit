@@ -7,11 +7,9 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 : "${PREFIX:?}"
 # Record compiler paths in the prefix relocated by Conda at installation.
 test "${BUILD_PREFIX}" = "${PREFIX}"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 cp "${BUILD_PREFIX}/lib/devkit/share/gnuconfig/"config.* .
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 export CPPFLAGS="${CPPFLAGS} -I${PREFIX}/lib/devkit/include/krb5-1.22.2"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${SRC_DIR}/lib/.libs"
 # Match the exact seed's native features. HTTP/3, IDN2, Brotli and LDAP
 # are absent from its closure; do not discover host backends.
 # curl overrides PKG_CONFIG_LIBDIR with <gssapi-root>/lib/pkgconfig during

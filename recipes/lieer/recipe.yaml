@@ -129,7 +129,7 @@ source:
     target_directory: artifacts
 
 build:
-  number: 15
+  number: 16
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false

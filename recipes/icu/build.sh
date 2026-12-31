@@ -5,7 +5,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 unset LD_LIBRARY_PATH LD_PRELOAD ICU_DATA
 export CXXFLAGS="${CXXFLAGS} -std=c++17"
 # ICU runs newly built tools through its upstream loader-environment wrappers.
@@ -32,8 +31,10 @@ ICU_CONFIG_CC=clang ICU_CONFIG_CXX=clang++ ICU_CONFIG_CPP='clang -E' \
   --localstatedir="${PREFIX}/lib/devkit/var" \
   --sbindir="${PREFIX}/lib/devkit/sbin" --libdir="${PREFIX}/lib/devkit/lib" --includedir="${PREFIX}/lib/devkit/include/icu-${LIBRARY_VERSION}" --disable-samples --disable-extras \
   --disable-tests
-make -j"${CPU_COUNT}"
-make install ICU_CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/icu/bin" \
+# Data generation runs icupkg and pkgdata with the channel's libc++ runtime.
+LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make -j"${CPU_COUNT}"
+# The data install target also runs the build-tree pkgdata against libc++.
+LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make install ICU_CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/icu/bin" \
   pkglibdir="${PREFIX}/lib/devkit/lib/icu/${LIBRARY_VERSION}"
 devkit-finalize-elf "${PREFIX}"
 
