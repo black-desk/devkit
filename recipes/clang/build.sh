@@ -11,9 +11,12 @@ LINK_FLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib 
 
 # CLANG_DEFAULT_* sets the installed driver's defaults for user projects.
 # Channel recipes opt in to libc++ and LLD through clang.cfg.
+# Ninja runs llvm-min-tblgen before installation. The driver links libc++
+# implicitly, so CMake cannot infer its location from the target's libraries.
 CFLAGS="${COMMON_FLAGS}" CXXFLAGS="${COMMON_FLAGS}" \
 ASMFLAGS="${COMMON_FLAGS}" LDFLAGS="${LINK_FLAGS}" \
 devkit_cmake_configure_package -S "${SRC_DIR}/llvm" -B build \
+  -DCMAKE_BUILD_RPATH="${PREFIX}/lib/devkit/lib" \
   -DCMAKE_INSTALL_INCLUDEDIR=lib/devkit/include \
   -DCMAKE_INSTALL_PACKAGEDIR=lib/devkit/lib/cmake \
   -DLLVM_LIBDIR_SUFFIX=/devkit/lib \

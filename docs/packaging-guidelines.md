@@ -2,8 +2,8 @@
 
 - Write single-use values directly in the recipe. Reserve `context` for values
   used in multiple places.
-- Fetch sources from upstream. Pin archives with SHA-256 and Git sources with
-  a full commit hash. If a pinned commit corresponds to an upstream release,
+- Fetch sources from upstream. Pin archives with SHA-256 and Git sources with a
+  full commit hash. If a pinned commit corresponds to an upstream release,
   record the release version or tag in a comment beside the pin. Vendor upstream
   source files only when necessary.
 - Use numbered `.patch` files in recipe application order, such as
@@ -14,8 +14,8 @@
   line.
 - Use `install` with an explicit mode when installing files directly.
 - Set `build.dynamic_linking.binary_relocation: false` for every package output,
-  including noarch outputs. For ELF files, this disables automatic relinking
-  and preserves the configured RUNPATH.
+  including noarch outputs. For ELF files, this disables automatic relinking and
+  preserves the configured RUNPATH.
 - Package shared build and test helpers and declare them in recipe requirements.
   Keep `scripts/` for repository and CI orchestration.
 - Put channel-wide build policy in packaged helpers and explain it there. A
@@ -23,11 +23,17 @@
 - Keep recipes and build scripts focused on package-specific steps. Explain each
   non-obvious departure from the upstream build, test or install flow beside the
   setting. Name the upstream behavior, dependency or failure that calls for it.
-- Use `devkit-cmake-env` for CMake package configuration.
-- Use `devkit-finalize-elf` after installation to set the standard RUNPATH
-  on newly installed dynamic executables directly in `bin` and shared objects
+- Use `devkit-cmake-env` for CMake package configuration. Leave
+  `CMAKE_BUILD_RPATH` unset unless a build-tree program needs a search directory
+  that CMake cannot infer from its link dependencies. CMake normally generates
+  the build-tree RUNPATH from the shared libraries a target links against.
+- Use `devkit-finalize-elf` after installation to set the standard RUNPATH on
+  newly installed dynamic executables directly in `bin` and shared objects
   directly in `lib/devkit/lib`. Set any RUNPATH needed by private helpers and
-  plugins in the recipe.
+  plugins in the recipe. Leave `CMAKE_INSTALL_RPATH` unset by default. It sets a
+  project-wide default for targets. The finalizer sets RUNPATH based on each ELF
+  file's final installation directory. Use `CMAKE_INSTALL_RPATH` only for a
+  documented package-specific exception outside the finalizer's scope.
 - Rely on the build system's automatic library lookup for build-tree programs,
   such as CMake's generated build-tree RUNPATH. Configure extra directories
   through the build system when its defaults are insufficient. If a command
@@ -35,16 +41,16 @@
   command-scoped assignment, never `export` it, and name the libraries in a
   nearby comment.
 - Use `devkit-check-package --check-redundant-runpath` to reject duplicate and
-  unused RUNPATH entries. Any installed executable or shared object may have
-  one `$ORIGIN`-relative entry that resolves to `lib/devkit/lib` in the prefix,
-  even when unused. Document paths used to load plugins at runtime and exempt
+  unused RUNPATH entries. Any installed executable or shared object may have one
+  `$ORIGIN`-relative entry that resolves to `lib/devkit/lib` in the prefix, even
+  when unused. Document paths used to load plugins at runtime and exempt
   individual entries with `--allow-unused-runpath`.
 - For build-time `.pc` lookup, declare `pkgconf` and source its
   `lib/devkit/share/devkit/pkg-config-env.sh` from the build prefix.
 - For tests that use `pkg-config`, set `PKG_CONFIG_LIBDIR` to the test prefix's
   metadata directory and clear `PKG_CONFIG_PATH`.
-- Skip standalone probes of library development interfaces, including tests
-  that compile a sample consumer or query development metadata. The channel
+- Skip standalone probes of library development interfaces, including tests that
+  compile a sample consumer or query development metadata. The channel
   distributes tools, and CI rebuilds affected consumers when their library
   inputs change. Keep upstream tests and installed-package audits.
 - Put installed-package test commands in `test.sh` beside the recipe. For
