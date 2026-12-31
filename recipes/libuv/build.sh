@@ -6,7 +6,8 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-# The shared test runner loads the just-built libuv from the build directory.
+# Give the test runner the just-built libuv. CTest uses its packaged libuv,
+# so keep this search path in libuv's CMake build.
 devkit_cmake_configure_package -S . -B build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/libuv-${LIBRARY_VERSION}" \
   -DCMAKE_BUILD_RPATH="${PWD}/build;${PREFIX}/lib/devkit/lib" \

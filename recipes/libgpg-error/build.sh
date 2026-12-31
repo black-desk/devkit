@@ -4,7 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
-export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 ./configure --prefix="${PREFIX}" --libdir="${PREFIX}/lib/devkit/lib" \

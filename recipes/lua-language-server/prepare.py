@@ -9,12 +9,7 @@ s = s.replace("ar = ar", "ar = llvm-ar")
 s = s.replace("-static-libgcc", "").replace("-lstdc++fs", "")
 s = s.replace("-Wl,-Bstatic -lstdc++ -Wl,-Bdynamic", "").replace("-lstdc++", "")
 # Ninja variables are explicit; the compiler config selects libc++ and sysroot.
-s = s.replace(
-    "$cc $in -o $out",
-    "$cc $in -o $out -lc++ -Wl,-rpath,"
-    + os.environ["BUILD_PREFIX"]
-    + "/lib/devkit/lib",
-)
+s = s.replace("$cc $in -o $out", "$cc $in -o $out -lc++")
 s = (
     "DEVKIT_LUA_CC = "
     + os.environ["DEVKIT_LUA_CC"]

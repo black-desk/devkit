@@ -23,8 +23,10 @@
 - Use `devkit-cmake-env` for CMake package configuration.
 - Use `devkit-finalize-elf` after installation for executables in `bin` and
   shared objects in `lib/devkit/lib` that need the private library directory.
-  Set RUNPATH for private helpers and plugins in the recipe. Configure
-  build-tree library paths separately if needed.
+  Set RUNPATH for private helpers and plugins in the recipe.
+- Set `LD_LIBRARY_PATH` in the recipe only for the build commands that need it.
+  Use a command-scoped assignment and never `export` it. Name the libraries
+  those commands need in a nearby comment.
 - Omit installed RUNPATH on libraries that use only the host runtime.
 - Use `devkit-check-package --check-redundant-runpath` to reject duplicate and
   unused RUNPATH entries. Executables in `bin` may keep the standard RUNPATH

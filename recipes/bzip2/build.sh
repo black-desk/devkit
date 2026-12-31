@@ -25,6 +25,6 @@ make -f Makefile-libbz2_so -j"${CPU_COUNT}" CC="${CC}" \
 install -m 0755 libbz2.so.1.0.8 "${PREFIX}/lib/devkit/lib/"
 ln -s libbz2.so.1.0.8 "${PREFIX}/lib/devkit/lib/libbz2.so.1.0"
 ln -s libbz2.so.1.0 "${PREFIX}/lib/devkit/lib/libbz2.so"
-# Exercise the shared-library executable before package relocation.
+# Check that bzip2-shared can decompress using the build-tree libbz2.so.1.0.
 LD_LIBRARY_PATH="${PWD}" ./bzip2-shared -dc sample1.bz2 >shared-result
 cmp sample1.ref shared-result

@@ -9,9 +9,9 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 : "${PREFIX:?}"
 # Keep compiler paths in the prefix tracked by Conda's text relocation.
 test "${BUILD_PREFIX}" = "${PREFIX}"
-# clang.cfg already selects libc++ headers; adding them again breaks the
-# C wrapper headers' include_next search.
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
+# Configure probes and the build-tree Perl need the channel's libcrypt.
+# Keep that loader path out of the linker flags inherited by XS modules.
+build_library_path="${PREFIX}/lib/devkit/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 # Linux hints otherwise query /usr/bin/gcc and may discover host DB/crypt.
 # Set the supported discovery overrides explicitly for both compiler variants.
 PERL_LIBRARY_PATH="${PREFIX}/lib/devkit/lib ${SYSROOT}/lib64"
@@ -22,7 +22,7 @@ PERL_CFLAGS="${COMMON_CFLAGS} -D_REENTRANT -D_GNU_SOURCE -fwrapv -fno-strict-ali
 # installstyle only selects lib versus lib/perl5; it is not a directory.
 # Perl INSTALL documents .../ as relative to the interpreter directory.
 # Keep relocatable @INC; Configure derives archlib/sitearch and install paths.
-./Configure \
+LD_LIBRARY_PATH="${build_library_path}" ./Configure \
   -de \
   -Dprefix="${PREFIX}" \
   -Duserelocatableinc \
@@ -66,23 +66,18 @@ PERL_CFLAGS="${COMMON_CFLAGS} -D_REENTRANT -D_GNU_SOURCE -fwrapv -fno-strict-ali
 # make does not regenerate it because it is newer than config_h.SH.
 sed -i '$i #define PERL_BUILD_DATE "Jan  1 1980 00:00:00"' config.h
 
-make -j"${CPU_COUNT}"
+LD_LIBRARY_PATH="${build_library_path}" make -j"${CPU_COUNT}"
 
 # GNU env 9.12 quotes values containing shell metacharacters, while Perl's
 # environment tests expect the traditional raw format. Prefer the runner's
 # /usr/bin/env for the selected tests while retaining channel compiler tools.
 TEST_PATH="${BUILD_PREFIX}/bin:/usr/bin:/bin"
-PATH="${TEST_PATH}" make test_harness \
+PATH="${TEST_PATH}" LD_LIBRARY_PATH="${build_library_path}" make test_harness \
   HARNESS_OPTIONS="j${CPU_COUNT}" \
   TEST_ARGS='op/magic.t op/tie.t ../lib/perl5db.t'
 
 # Install the original Config modules. The merged prefix lets rattler-build
 # record their tool paths for normal Conda prefix replacement on installation.
-make install -j"${CPU_COUNT}"
+LD_LIBRARY_PATH="${build_library_path}" make install -j"${CPU_COUNT}"
 
 devkit-finalize-elf "${PREFIX}"
-
-# Core XS modules use the running Perl's symbols and glibc. Strip the
-# build-time library paths inherited from Perl's shared linker flags.
-find "${PREFIX}/lib/devkit/lib/perl5" -type f -name '*.so' \
-  -exec sh -ec 'for module do patchelf --remove-rpath "$module"; done' sh {} +

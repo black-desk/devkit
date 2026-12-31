@@ -58,13 +58,14 @@ int main(void) {
 EOF
 
 "${CC}" \
-  ${CFLAGS} ${LDFLAGS} -Wl,-rpath,"${PREFIX}/lib/devkit/lib" \
+  ${CFLAGS} ${LDFLAGS} \
   -I"${PREFIX}/lib/devkit/include/pcre2-${PCRE2_VERSION}" \
   "${SRC_DIR}/devkit-consumer.c" \
   "${PREFIX}/lib/devkit/lib/libpcre2-8.so" \
   -o "${SRC_DIR}/devkit-consumer"
 
-env -u LD_LIBRARY_PATH -u LD_PRELOAD "${SRC_DIR}/devkit-consumer"
+# Load the staged libpcre2-8.so.0 when running the build-time probe.
+env -u LD_PRELOAD LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" "${SRC_DIR}/devkit-consumer"
 devkit-finalize-elf "${PREFIX}"
 
 # The three code-unit libraries use only glibc. The POSIX wrapper and tools

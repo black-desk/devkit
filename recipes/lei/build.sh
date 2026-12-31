@@ -4,7 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
-export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 private="${PREFIX}/lib/devkit/lib/perl-tools/lei"
@@ -17,7 +16,12 @@ for module in DBI DBD-SQLite Devel-Leak Search-Xapian MIME-Base32 Test-Needs Tes
     perl Makefile.PL INSTALL_BASE="${private}" \
       XAPIAN_CONFIG="${PREFIX}/lib/devkit/libexec/xapian/bin/xapian-config"
     make -j"${CPU_COUNT}"
-    make test
+    if [[ "${module}" == Search-Xapian ]]; then
+      # The XS tests load the channel's libxapian and libc++ runtime.
+      LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make test
+    else
+      make test
+    fi
     make install
     mkdir -p "${SRC_DIR}/licenses/${module}"
     find . -maxdepth 1 -type f \( -iname '*license*' -o -iname '*copying*' -o -iname '*artistic*' -o -name README \) \
@@ -40,11 +44,12 @@ cp COPYING "${SRC_DIR}/licenses/public-inbox-COPYING"
 
 # Search::Xapian is the only bundled XS module that links channel libraries.
 while IFS= read -r -d '' module; do
-  case "${module}" in
-    */auto/Search/Xapian/Xapian.so)
-      relative="$(realpath --relative-to="$(dirname "${module}")" "${PREFIX}/lib/devkit/lib")"
-      patchelf --set-rpath "\$ORIGIN/${relative}" "${module}"
-      ;;
-    *) patchelf --remove-rpath "${module}" ;;
-  esac
-done < <(find "${private}/lib/perl5" -type f -name '*.so' -print0)
+  relative="$(realpath --relative-to="$(dirname "${module}")" "${PREFIX}/lib/devkit/lib")"
+  # MakeMaker installs the XS module read-only. Restore its mode after editing.
+  mode="$(stat -c '%a' "${module}")"
+  chmod u+w "${module}"
+  patch_status=0
+  patchelf --set-rpath "\$ORIGIN/${relative}" "${module}" || patch_status=$?
+  chmod "${mode}" "${module}"
+  ((patch_status == 0)) || exit "${patch_status}"
+done < <(find "${private}/lib/perl5" -type f -path '*/auto/Search/Xapian/Xapian.so' -print0)

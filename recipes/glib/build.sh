@@ -4,7 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
-export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 # Meson is an orchestration tool supplied by the pinned Pixi environment.
@@ -25,9 +24,6 @@ meson compile -C build -j "${CPU_COUNT}"
 meson install -C build
 
 devkit-finalize-elf "${PREFIX}"
-
-# The private launcher has no channel shared-library dependencies.
-patchelf --remove-rpath "${PREFIX}/lib/devkit/libexec/gio-launch-desktop"
 
 # rattler-build compiles unpackaged .py files on a temporary copy with the
 # current time and a random path in the bytecode. Compile the tree here with

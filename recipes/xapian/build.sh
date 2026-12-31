@@ -4,7 +4,6 @@ set -euxo pipefail
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
-export LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 # Xapian uses zlib during configure. Supply the isolated headers and
@@ -12,7 +11,8 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 CPPFLAGS="$(pkg-config --cflags zlib)"
 export CPPFLAGS
 export LIBS="${PREFIX}/lib/devkit/lib/libz.so"
-./configure --prefix="${PREFIX}" --libdir="${PREFIX}/lib/devkit/lib" \
+# Configure runs C++ and zlib probes against the channel's libc++ and libz.
+LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" ./configure --prefix="${PREFIX}" --libdir="${PREFIX}/lib/devkit/lib" \
   --includedir="${PREFIX}/lib/devkit/include/xapian-1.4.32" --datarootdir="${PREFIX}/lib/devkit/share" --disable-static --disable-documentation
 make -j"${CPU_COUNT}"
 # Install xapian-config off PATH while leaving the native CLI tools public.

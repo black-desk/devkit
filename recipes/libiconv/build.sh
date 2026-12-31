@@ -5,7 +5,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 export LDFLAGS="${LDFLAGS} -lgcc_s"
 # libcharset has its own configure. Refresh both copies of GNU config so
 # the top-level build and its subconfigure classify the host the same way.
