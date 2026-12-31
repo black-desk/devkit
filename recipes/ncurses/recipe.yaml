@@ -12,7 +12,7 @@ source:
       - patches/include-new.patch
 
 build:
-  number: 21
+  number: 22
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -29,7 +29,7 @@ requirements:
     - pkgconf 3.0.*
     - sysroot_linux-64 ==2.28
     - gnuconfig 2025.07.*
-    - devkit-finalize-elf 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
   host:
     - libcxx 23.1.*
     - llvm-libgcc 23.1.*
@@ -43,7 +43,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - script: bash test.sh smoke
     files:
       recipe:

@@ -16,7 +16,7 @@ source:
     target_directory: rustup-source
 
 build:
-  number: 19
+  number: 20
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -41,7 +41,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - rustup

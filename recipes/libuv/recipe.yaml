@@ -12,7 +12,7 @@ source:
       - patches/0002-tests-Increase-tcp_reuseport-client-count.patch
 
 build:
-  number: 21
+  number: 22
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -41,7 +41,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       files:
         - lib/devkit/include/libuv-${{ version }}/uv.h

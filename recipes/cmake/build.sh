@@ -13,7 +13,7 @@ export CXXFLAGS="${CXXFLAGS} -isystem ${PREFIX}/lib/devkit/include/ncurses-6.6"
 export LDFLAGS="${LDFLAGS} -pthread -lgcc_s"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 # CMake itself defaults BUILD_WITH_INSTALL_RPATH to ON. Keep the build-tree
-# tools on private input libraries; native installation writes relative paths.
+# tools on private input libraries for the upstream tests.
 # Use the previous-stage CMake, like the forge recipe. "System" libraries here
 # mean explicit channel host inputs, confined to PREFIX and the glibc sysroot.
 # Program searches use the build environment's PATH without re-rooting it.
@@ -25,7 +25,6 @@ devkit_cmake_configure -S . -B build \
   -DCMAKE_MAN_DIR=lib/devkit/share/man \
   -DCMAKE_INFO_DIR=lib/devkit/share/info \
   -DCMAKE_XDGDATA_DIR=lib/devkit/share \
-  '-DCMAKE_INSTALL_RPATH=$ORIGIN/../lib/devkit/lib' \
   -DCMAKE_USE_SYSTEM_LIBRARIES=ON -DCMAKE_USE_SYSTEM_LIBARCHIVE=ON \
   -DCMAKE_USE_SYSTEM_JSONCPP=ON -DCMAKE_USE_SYSTEM_CPPDAP=ON \
   -DCMake_ENABLE_DEBUGGER=ON -DBUILD_CursesDialog=ON -DBUILD_QtDialog=OFF \
@@ -53,3 +52,4 @@ cmake --build build --parallel "${CPU_COUNT}"
 ctest --test-dir build --output-on-failure --parallel "${CPU_COUNT}" -R 'CTestTestParallel|DOWNLOAD'
 cmake --install build
 "${STRIP}" --strip-unneeded "${PREFIX}/bin/"{cmake,ctest,cpack,ccmake}
+devkit-finalize-elf "${PREFIX}"

@@ -3,7 +3,7 @@ set -ex
 
 case "${1-}" in
 audit)
-	devkit-check-package "${PREFIX}" --package "${PKG_NAME}"
+	devkit-check-package "${PREFIX}" --package "${PKG_NAME}" --check-redundant-runpath
 	;;
 smoke)
 	yazi --version | grep -F '26.9.1 (no-gitcl 2026-09-01)'

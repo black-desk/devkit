@@ -2,8 +2,8 @@ Keep llvm-config off PATH while preserving the environment root as its prefix.
 
 LLVM_LIBDIR_SUFFIX already controls installed library queries and exports; do
 not override those generated directories. The query helper alone is installed
-in private libexec, with its own native install RUNPATH. Build-tree behavior and
---bindir continue to describe the ordinary public LLVM tools.
+in private libexec. Build-tree behavior and --bindir continue to describe the
+ordinary public LLVM tools.
 
 TODO: upstream an independent llvm-config install directory with corresponding
 prefix inference, replacing this channel-specific directory recognition.
@@ -21,14 +21,12 @@ prefix inference, replacing this channel-specific directory recognition.
  
  # Add the llvm-config tool.
  add_llvm_tool(llvm-config
-@@ -16,6 +20,10 @@
+@@ -16,6 +20,8 @@
    # for the native `llvm-config`!
    DISABLE_LLVM_LINK_LLVM_DYLIB
    )
 +
 +set(LLVM_TOOLS_INSTALL_DIR "${_devkit_tools_install_dir}")
-+set_target_properties(llvm-config PROPERTIES
-+  INSTALL_RPATH "$ORIGIN/../../../lib")
  
  # Compute the substitution values for various items.
  get_property(SUPPORT_SYSTEM_LIBS TARGET LLVMSupport PROPERTY LLVM_SYSTEM_LIBS)

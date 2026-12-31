@@ -31,6 +31,4 @@ rm -f "${PREFIX}/lib/devkit/lib/libpsl.la"
 # The seed carrier excludes this Python data-regeneration helper too.
 # Retain the compiled library, built-in data and native psl command.
 rm -f "${PREFIX}/bin/psl-make-dafsa" "${PREFIX}/lib/devkit/share/man/man1/psl-make-dafsa.1"
-# Post-link exception: Libtool -no-install installs the testable build-tree binaries without rewriting their RUNPATH.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"

@@ -12,7 +12,7 @@ source:
     sha256: c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34
 
 build:
-  number: 24
+  number: 25
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -43,7 +43,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       files:
         - lib/devkit/lib/libc++.so.1

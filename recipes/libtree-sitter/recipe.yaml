@@ -6,7 +6,7 @@ source:
   - url: https://github.com/tree-sitter/tree-sitter/archive/v0.26.13.tar.gz
     sha256: ece24c3c5e2a76384075e830c7139b59fce8fb01e4ef8436fab08bbe10444c89
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -34,7 +34,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - script: bash test.sh smoke
     files:
       recipe:

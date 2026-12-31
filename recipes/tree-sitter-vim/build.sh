@@ -9,7 +9,6 @@ export LDFLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/
 
 devkit_cmake_configure_package -S . -B build \
 	-DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/tree-sitter-vim-0.8.1" \
-	"-DCMAKE_INSTALL_RPATH=\$ORIGIN" \
 	-DBUILD_SHARED_LIBS=ON
 cmake --build build --parallel "${CPU_COUNT}"
 cmake --install build

@@ -14,7 +14,6 @@ LINK_FLAGS="-L${PREFIX}/lib/devkit/lib -Wl,-rpath-link,${PREFIX}/lib/devkit/lib 
 CFLAGS="${COMMON_FLAGS}" CXXFLAGS="${COMMON_FLAGS}" \
 ASMFLAGS="${COMMON_FLAGS}" LDFLAGS="${LINK_FLAGS}" \
 devkit_cmake_configure_package -S "${SRC_DIR}/llvm" -B build \
-  '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DCMAKE_INSTALL_INCLUDEDIR=lib/devkit/include \
   -DCMAKE_INSTALL_PACKAGEDIR=lib/devkit/lib/cmake \
   -DLLVM_LIBDIR_SUFFIX=/devkit/lib \
@@ -53,6 +52,9 @@ devkit_cmake_configure_package -S "${SRC_DIR}/llvm" -B build \
 JOBS="${CPU_COUNT}"
 cmake --build build --parallel "${JOBS}"
 cmake --install build
+devkit-finalize-elf "${PREFIX}"
+# llvm-config runs from the private tool directory, three levels below lib/devkit.
+patchelf --set-rpath '$ORIGIN/../../../lib' "${PREFIX}/lib/devkit/libexec/llvm/bin/llvm-config"
 
 # Keep the early bootstrap unwinder minimal; user-facing compiler runtimes
 # are built here, after channel libc++ is available, without a dependency cycle.

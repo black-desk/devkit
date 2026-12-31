@@ -20,7 +20,8 @@ args=(CC="${SRC_DIR}/devkit-cc" HOST_CC="${SRC_DIR}/devkit-cc"
 	INSTALL_SHARE_="${PREFIX}/lib/devkit/share"
 	INSTALL_LJLIBD="${PREFIX}/lib/devkit/share/luajit-2.1"
 	BUILDMODE=dynamic TARGET_DYNXLDOPTS=
-	"LDFLAGS=${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN/../lib/devkit/lib:\$\$ORIGIN'")
+	LDFLAGS="${LDFLAGS}"
+)
 make -j"${CPU_COUNT}" "${args[@]}"
 make install "${args[@]}"
 # Advertise the same module installation directories used by the loader.
@@ -30,3 +31,4 @@ from pathlib import Path
 p = Path(os.environ["PREFIX"]) / "lib/devkit/lib/pkgconfig/luajit.pc"
 p.write_text(p.read_text().replace("INSTALL_LMOD=${prefix}/share/", "INSTALL_LMOD=${prefix}/lib/devkit/share/"))
 PC
+devkit-finalize-elf "${PREFIX}"

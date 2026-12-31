@@ -11,7 +11,10 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 # cover the library without adding GoogleTest to the bootstrap environment.
 devkit_cmake_configure_package -S . -B build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/c-ares-${LIBRARY_VERSION}" \
-  '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DCARES_SHARED=ON -DCARES_STATIC=ON -DCARES_STATIC_PIC=ON -DCARES_THREADS=ON
 cmake --build build --parallel "${CPU_COUNT}"
 cmake --install build
+devkit-finalize-elf "${PREFIX}"
+
+# The shared library uses only glibc. The installed command needs RUNPATH.
+patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/libcares.so.2")"

@@ -30,6 +30,7 @@ make check
 make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" \
   cmakedir="${PREFIX}/lib/devkit/lib/cmake/expat-${EXPAT_VERSION}"
 
-# Post-link exception: Autotools/Libtool links xmlwf against its in-tree library; the install interface does not expose a separate relative runtime path.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
+
+# The shared library uses only glibc. The installed command needs RUNPATH.
+patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/libexpat.so.1")"

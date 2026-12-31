@@ -99,11 +99,22 @@ depth. Symlinked executables require the executable's real installation
 location; shared objects loaded through aliases can use the alias directory as
 ORIGIN.
 
-Document existing post-link exceptions in their recipes. The
-`devkit-finalize-elf` package computes paths to the private libdir only for
-newly installed ELF files; installed dependency ownership records protect build
-inputs. Installing a Conda package may substitute recorded prefixes, but does
-not replace our RUNPATH policy with automatic patchelf relinking.
+Document package-specific RUNPATH requirements in their recipes.
+`devkit-finalize-elf` sets `$ORIGIN/../lib/devkit/lib` for dynamic executables
+directly in `bin` and `$ORIGIN` for shared objects directly in `lib/devkit/lib`.
+Recipes handle other locations, including `libexec` and plugin directories.
+Libraries that only use the host runtime can omit RUNPATH. Installed dependency
+ownership records protect build inputs. Conda prefix substitution is independent
+of automatic binary relinking.
+
+`devkit-check-package --check-redundant-runpath` reports duplicate directories
+after resolving aliases and entries that supply no direct dependency in search
+order. The default `$ORIGIN/../lib/devkit/lib` entry for executables in `bin` is
+allowed even when unused. An ELF may also load a plugin at runtime. Pass a
+package-relative file and the literal RUNPATH entry as one argument, for example
+`--allow-unused-runpath 'lib/devkit/lib/libfoo.so.1=$ORIGIN/plugins'`. This can
+cover a plugin directory absent from the test prefix. Duplicate directories and
+invalid paths still fail the audit.
 
 ## Packaging helpers
 
@@ -130,12 +141,13 @@ environments record which versions they use.
   CMake reads the compiler paths and flags from the environment when configuring
   a fresh build tree. Use `devkit_cmake_configure_package` for the channel's
   GNUInstallDirs layout and `devkit_cmake_configure` for projects with their own
-  layout. Set the installed RUNPATH and project-specific options in the recipe.
-  CMake's library, header and package discovery defaults to the sysroot and host
-  dependency prefix. Recipes can override `CMAKE_FIND_ROOT_PATH` to change the
-  search roots. Program lookup follows its own CMake settings. The C, C++ and
-  assembly compiler targets use the triplet exported by `clang-env.sh`. CMake
-  defaults to the C compiler driver for assembly.
+  layout. Set project-specific options in the recipe. Installed RUNPATH can be
+  set by `devkit-finalize-elf` after installation. CMake's library, header and
+  package discovery defaults to the sysroot and host dependency prefix. Recipes
+  can override `CMAKE_FIND_ROOT_PATH` to change the search roots. Program lookup
+  follows its own CMake settings. The C, C++ and assembly compiler targets use
+  the triplet exported by `clang-env.sh`. CMake defaults to the C compiler
+  driver for assembly.
 - `pkgconf` ships `lib/devkit/share/devkit/pkg-config-env.sh`. Sourcing it sets
   `PKG_CONFIG` to the build prefix's `pkg-config`, sets `PKG_CONFIG_LIBDIR` to
   the host prefix's devkit metadata directory and clears `PKG_CONFIG_PATH`. Set

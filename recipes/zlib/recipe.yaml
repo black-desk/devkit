@@ -19,7 +19,7 @@ outputs:
   - package:
       name: zlib
     build:
-      number: 23
+      number: 24
       string: h${{ hash }}_${{ build_number }}
       script:
         file: build.sh
@@ -48,7 +48,7 @@ outputs:
             - test.sh
         requirements:
           run:
-            - devkit-check-package 1.0.*
+            - devkit-check-package[version="1.0.*",build_number=">=4"]
       - package_contents:
           files:
             - lib/devkit/include/zlib-${{ version }}/zlib.h
@@ -76,7 +76,7 @@ outputs:
       # exact build as a compatibility dependency.
       name: libzlib
     build:
-      number: 23
+      number: 24
       string: meta_h${{ hash }}_${{ build_number }}
       noarch: generic
       dynamic_linking:

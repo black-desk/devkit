@@ -2,10 +2,10 @@
  *
  * usage: devkit-finalize-elf PREFIX
  *
- * Every regular file below PREFIX that carries an ELF header with a dynamic
- * section, and that no installed package owns, gets a RUNPATH of $ORIGIN and
- * the private library directory relative to the file. patchelf rewrites the
- * file in place.
+ * Set RUNPATH to the private library directory on dynamic executables directly
+ * in bin and shared objects directly in lib/devkit/lib. Recipes handle other
+ * locations.
+ * patchelf rewrites the files in place, excluding installed dependencies.
  *
  * A compiled program rather than a script on purpose. patchelf rewrites files
  * under a running process, so an interpreter that lives in the same prefix as
@@ -50,13 +50,6 @@ static void *xmalloc(size_t size)
         if (!block)
                 die("out of memory");
         return block;
-}
-
-static char *xstrdup(const char *text)
-{
-        char *copy = xmalloc(strlen(text) + 1);
-        strcpy(copy, text);
-        return copy;
 }
 
 static char *xasprintf(const char *format, ...)
@@ -338,8 +331,16 @@ static void load_owned(const char *prefix, Set *set)
         closedir(dir);
 }
 
-static void walk(const char *directory, List *files)
+static void collect_files(const char *directory, List *files)
 {
+        struct stat directory_stat;
+        if (lstat(directory, &directory_stat) != 0) {
+                if (errno == ENOENT)
+                        return;
+                die("cannot stat %s: %s", directory, strerror(errno));
+        }
+        if (!S_ISDIR(directory_stat.st_mode))
+                return;
         DIR *dir = opendir(directory);
         if (!dir)
                 die("cannot open %s: %s", directory, strerror(errno));
@@ -351,10 +352,7 @@ static void walk(const char *directory, List *files)
                 struct stat st;
                 if (lstat(path, &st) != 0)
                         die("cannot stat %s: %s", path, strerror(errno));
-                if (S_ISDIR(st.st_mode)) {
-                        walk(path, files);
-                        free(path);
-                } else if (S_ISREG(st.st_mode)) {
+                if (S_ISREG(st.st_mode)) {
                         list_push(files, path);
                 } else {
                         free(path);
@@ -382,8 +380,10 @@ static uint64_t le64(const unsigned char *p)
         return value;
 }
 
-/* Whether the ELF file has a dynamic section. Dies for other classes. */
-static int has_dynamic_section(const char *path)
+enum elf_kind { ELF_EXECUTABLE, ELF_SHARED_OBJECT };
+
+/* Match a dynamic ELF, using PT_INTERP to distinguish PIEs from DSOs. */
+static int matches_dynamic_elf(const char *path, enum elf_kind kind)
 {
         int fd = open(path, O_RDONLY);
         if (fd < 0)
@@ -391,6 +391,7 @@ static int has_dynamic_section(const char *path)
         unsigned char header[64];
         ssize_t got = read(fd, header, sizeof header);
         int dynamic = 0;
+        int interpreter = 0;
         if (got >= 4 && !memcmp(header,
                                 "\x7f"
                                 "ELF",
@@ -405,108 +406,27 @@ static int has_dynamic_section(const char *path)
                         unsigned char *table = xmalloc(size);
                         if (pread(fd, table, size, (off_t)offset) ==
                             (ssize_t)size) {
-                                for (uint16_t index = 0; index < count; index++)
-                                        if (le32(table +
-                                                 (size_t)index * entry_size) ==
-                                            2)
-                                                dynamic = 1;
+                                for (uint16_t index = 0; index < count;
+                                     index++) {
+                                        uint32_t type = le32(
+                                                table +
+                                                (size_t)index * entry_size);
+                                        dynamic |= type == 2; /* PT_DYNAMIC */
+                                        interpreter |= type ==
+                                                       3; /* PT_INTERP */
+                                }
                         }
                         free(table);
                 }
         }
         close(fd);
-        return dynamic;
-}
-
-static void append(char **out, const char *text, size_t length)
-{
-        memcpy(*out, text, length);
-        *out += length;
-}
-
-static size_t count_components(const char *path)
-{
-        size_t total = 0;
-        while (*path) {
-                while (*path == '/')
-                        path++;
-                if (!*path)
-                        break;
-                total++;
-                while (*path && *path != '/')
-                        path++;
-        }
-        return total;
-}
-
-/* The lexical relative path from base to target, both absolute: the
- * os.path.relpath the first version used, without touching the file system. */
-static char *relative_path(const char *target, const char *base)
-{
-        size_t base_count = count_components(base);
-        /* Count the components both paths share from the root. */
-        const char *t = target, *b = base;
-        size_t shared = 0;
-        for (;;) {
-                while (*t == '/')
-                        t++;
-                while (*b == '/')
-                        b++;
-                if (!*t || !*b)
-                        break;
-                const char *te = t, *be = b;
-                while (*te && *te != '/')
-                        te++;
-                while (*be && *be != '/')
-                        be++;
-                if ((size_t)(te - t) != (size_t)(be - b) ||
-                    memcmp(t, b, (size_t)(te - t)))
-                        break;
-                shared++;
-                t = te, b = be;
-        }
-        size_t ups = base_count - shared;
-        /* t points at the first component of target that differs, if any. */
-        size_t rest_length = strlen(t);
-        char *out = xmalloc(ups * 3 + rest_length + 2);
-        char *o = out;
-        if (!ups && !rest_length) {
-                strcpy(o, ".");
-                return out;
-        }
-        for (size_t index = 0; index < ups; index++) {
-                if (o != out)
-                        *o++ = '/';
-                append(&o, "..", 2);
-        }
-        while (*t) {
-                while (*t == '/')
-                        t++;
-                if (!*t)
-                        break;
-                const char *te = t;
-                while (*te && *te != '/')
-                        te++;
-                if (o != out)
-                        *o++ = '/';
-                append(&o, t, (size_t)(te - t));
-                t = te;
-        }
-        *o = '\0';
-        return out;
-}
-
-static char *directory_of(const char *path)
-{
-        const char *slash = strrchr(path, '/');
-        if (!slash)
-                return xstrdup(".");
-        if (slash == path)
-                return xstrdup("/");
-        char *directory = xmalloc((size_t)(slash - path) + 1);
-        memcpy(directory, path, (size_t)(slash - path));
-        directory[slash - path] = '\0';
-        return directory;
+        if (!dynamic)
+                return 0;
+        uint16_t type = le16(header + 16);
+        if (kind == ELF_EXECUTABLE)
+                return type == 2 ||
+                       (type == 3 && interpreter); /* ET_EXEC or PIE */
+        return type == 3 && !interpreter;          /* ET_DYN shared object */
 }
 
 int main(int argc, char **argv)
@@ -527,31 +447,38 @@ int main(int argc, char **argv)
         load_owned(root, &owned);
 
         List files = { 0 };
-        walk(root, &files);
-        qsort(files.items, files.length, sizeof *files.items, compare_strings);
+        char *bin = xasprintf("%s/bin", root);
         char *library = xasprintf("%s/lib/devkit/lib", root);
-
+        collect_files(bin, &files);
+        collect_files(library, &files);
+        free(bin);
+        free(library);
+        qsort(files.items, files.length, sizeof *files.items, compare_strings);
         for (size_t index = 0; index < files.length; index++) {
                 char *path = files.items[index];
                 const char *relative = path + prefix_length;
                 while (*relative == '/')
                         relative++;
-                if (set_has(&owned, relative))
-                        continue;
-                if (!has_dynamic_section(path))
-                        continue;
-                char *directory = directory_of(path);
-                char *relative_target = relative_path(library, directory);
-                char *runpath;
-                if (!strcmp(relative_target, ".")) {
-                        runpath = xstrdup("$ORIGIN");
+                enum elf_kind kind;
+                const char *runpath;
+                const char *slash = strrchr(relative, '/');
+                if (!strncmp(relative, "bin/", 4) && slash == relative + 3) {
+                        kind = ELF_EXECUTABLE;
+                        runpath = "$ORIGIN/../lib/devkit/lib";
+                } else if (!strncmp(relative, "lib/devkit/lib/",
+                                    sizeof "lib/devkit/lib/" - 1) &&
+                           slash == relative + sizeof "lib/devkit/lib" - 1) {
+                        kind = ELF_SHARED_OBJECT;
+                        runpath = "$ORIGIN";
                 } else {
-                        runpath = xasprintf("$ORIGIN:$ORIGIN/%s",
-                                            relative_target);
+                        free(path);
+                        continue;
                 }
-                free(directory);
-                free(relative_target);
-
+                if (set_has(&owned, relative) ||
+                    !matches_dynamic_elf(path, kind)) {
+                        free(path);
+                        continue;
+                }
                 struct stat st;
                 if (stat(path, &st) != 0)
                         die("cannot stat %s: %s", path, strerror(errno));
@@ -576,11 +503,9 @@ int main(int argc, char **argv)
                 chmod(path, mode);
                 if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
                         die("patchelf failed for %s", path);
-                free(runpath);
                 free(path);
         }
         free(files.items);
-        free(library);
         free(root);
         return 0;
 }

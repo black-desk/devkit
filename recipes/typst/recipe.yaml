@@ -12,7 +12,7 @@ source:
     sha256: c07909e01a2a6941e52c9b616e48c209c755eed416d62bcf5583c37a4aca01a3
 
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -23,6 +23,7 @@ requirements:
   build:
     - clang 23.1.*
     - devkit-clang-env 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - sysroot_linux-64 ==2.28
     - pkgconf[version="3.0.*",build_number=">=18"]
     - rustup 1.29.*
@@ -41,7 +42,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - typst

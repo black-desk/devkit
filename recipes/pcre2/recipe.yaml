@@ -14,7 +14,7 @@ source:
       - patches/native-development-install.patch
 
 build:
-  number: 21
+  number: 22
   string: h${{ hash }}_${{ build_number }}
   script:
     file: build.sh
@@ -28,6 +28,8 @@ requirements:
   build:
     - clang 23.1.*
     - devkit-clang-env 1.0.*
+    - patchelf 0.19.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - devkit-cmake-env 1.0.*
     - cmake 3.31.*
     - ninja 1.13.*
@@ -51,7 +53,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - pcre2grep

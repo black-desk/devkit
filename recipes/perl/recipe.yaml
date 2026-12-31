@@ -19,7 +19,7 @@ source:
     target_directory: .
 
 build:
-  number: 24
+  number: 25
   string: h${{ hash }}_${{ build_number }}
   # Native builds record compiler and library paths under one relocatable prefix.
   merge_build_and_host_envs: true
@@ -35,9 +35,10 @@ requirements:
   build:
     - clang 23.1.*
     - devkit-clang-env 1.0.*
+    - patchelf 0.19.*
     - make 4.4.*
     - sysroot_linux-64 ==2.28
-    - devkit-finalize-elf 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
   host:
     - libxcrypt 4.4.*
   run:
@@ -50,7 +51,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - package_contents:
       bin:
         - perl

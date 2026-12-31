@@ -12,7 +12,7 @@ export OPENSSL_LIB_DIR="${PREFIX}/lib/devkit/lib"
 export OPENSSL_DYNAMIC=1
 
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="${CC}"
-export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,--enable-new-dtags,-rpath,\$ORIGIN/../lib/devkit/lib"
+export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath,${PREFIX}/lib/devkit/lib"
 devkit_rustup() {
 	env -u LD_LIBRARY_PATH LD_PRELOAD="${BUILD_PREFIX}/lib/devkit/lib/libgcc_s.so.1" \
 		"${BUILD_PREFIX}/bin/rustup" "$@"
@@ -39,3 +39,4 @@ RUSTC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustc)"
 RUSTDOC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustdoc)"
 devkit_rustup run "${RUST_TOOLCHAIN}" cargo build --locked --release --package tinymist-cli
 install -m 0755 "${CARGO_TARGET_DIR}/release/tinymist" "${PREFIX}/bin/tinymist"
+devkit-finalize-elf "${PREFIX}"

@@ -33,6 +33,4 @@ make install configbindir="${PREFIX}/lib/devkit/libexec/libxml2/bin" AM_LDFLAGS=
   pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" \
   cmakedir="${PREFIX}/lib/devkit/lib/cmake/libxml2"
 rm -f "${PREFIX}/lib/devkit/lib/libxml2.la"
-# Post-link exception: Libtool -no-install avoids global loader wrappers for upstream tests but installs build-tree RUNPATH unchanged.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"

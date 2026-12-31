@@ -15,7 +15,7 @@ source:
       - patches/0002-tests-Use-the-configured-toolchain-for-property-rewrites.patch
 
 build:
-  number: 2
+  number: 3
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -53,5 +53,5 @@ about:
   summary: Modify the dynamic section of ELF executables and libraries
   description: >-
     patchelf rewrites ELF headers in place: RUNPATH, NEEDED entries, the
-    interpreter and sonames. devkit-finalize-elf runs it to give every
-    installed ELF file a RUNPATH relative to its own location.
+    interpreter and sonames. devkit-finalize-elf uses it to set the standard
+    RUNPATH on installed executables and shared libraries.

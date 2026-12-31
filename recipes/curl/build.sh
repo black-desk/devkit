@@ -38,6 +38,4 @@ make -j"${CPU_COUNT}"
 make install configbindir="${PREFIX}/lib/devkit/libexec/curl/bin" pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
 rm -rf "${PREFIX}/lib/cmake/CURL"
 rm -f "${PREFIX}/lib/devkit/lib/libcurl.la" "${PREFIX}/bin/wcurl"
-# Post-link exception: Libtool links both library and CLI with build/host paths; it lacks CMake-style separate build and install RUNPATH settings.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"

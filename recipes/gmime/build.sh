@@ -16,7 +16,4 @@ grep -F "#define ENABLE_CRYPTO 1" config.h
 make -j"${CPU_COUNT}"
 make install
 
-# Post-link exception: upstream Libtool/Waf embeds its configured installation
-# directory and offers no per-target relative install RUNPATH interface.
-# TODO: upstream separate build/install RUNPATH support.
 devkit-finalize-elf "${PREFIX}"

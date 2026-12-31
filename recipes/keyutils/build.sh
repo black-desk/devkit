@@ -5,13 +5,11 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
-# Make expands $$ once; shell quotes preserve the literal loader token.
-NATIVE_LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN:\$\$ORIGIN/../lib/devkit/lib'"
 # The static and shared libraries embed PKGBUILD. Use the source archive date.
 args=(CC="${CC}" CXX="${CXX}" AR="${AR}"
   PKG_BUILD_DATE=2020-07-07
   CFLAGS="${CFLAGS}" CXXFLAGS="${CXXFLAGS}" CPPFLAGS="${CPPFLAGS} -I."
-  LDFLAGS="${NATIVE_LDFLAGS}"
+  LDFLAGS="${LDFLAGS}"
   PREFIX="${PREFIX}" LIBDIR="${PREFIX}/lib/devkit/lib" USRLIBDIR="${PREFIX}/lib/devkit/lib"
   INCLUDEDIR="${PREFIX}/lib/devkit/include/keyutils-${LIBRARY_VERSION}"
   BINDIR="${PREFIX}/bin" SBINDIR="${PREFIX}/lib/devkit/sbin"
@@ -21,10 +19,9 @@ make -j"${CPU_COUNT}" "${args[@]}"
 # in package builders. Validate the library's userspace ABI without keyring writes.
 make "${args[@]}" install
 
-# The Makefile uses a RUNPATH relative to public bin. From lib/devkit/sbin
-# it resolves to lib/devkit/lib/devkit/lib. Use the sibling lib directory so
-# key.dns_resolver and request-key can load libkeyutils.
-for tool in "${PREFIX}/lib/devkit/sbin/"*; do
-  [[ -f "${tool}" ]] || continue
-  patchelf --set-rpath '$ORIGIN:$ORIGIN/../lib' "${tool}"
+devkit-finalize-elf "${PREFIX}"
+# libkeyutils itself uses only glibc. Private sbin tools look in sibling lib.
+patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/libkeyutils.so.1")"
+for tool in key.dns_resolver request-key; do
+  patchelf --set-rpath '$ORIGIN/../lib' "${PREFIX}/lib/devkit/sbin/${tool}"
 done

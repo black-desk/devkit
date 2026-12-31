@@ -18,7 +18,6 @@ cmake -S test-googletest -B gtest-build -G Ninja \
 cmake --build gtest-build --target install --parallel "${CPU_COUNT}"
 devkit_cmake_configure_package -S . -B build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/cppdap-${LIBRARY_VERSION}" \
-  '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DBUILD_SHARED_LIBS=ON -DCPPDAP_USE_EXTERNAL_JSONCPP_PACKAGE=ON \
   -Djsoncpp_DIR="${PREFIX}/lib/devkit/lib/cmake/jsoncpp" \
   -DCPPDAP_BUILD_TESTS=ON -DCPPDAP_USE_EXTERNAL_GTEST_PACKAGE=ON \
@@ -34,3 +33,4 @@ devkit_cmake_configure_package -S . -B static-build \
   -Djsoncpp_DIR="${PREFIX}/lib/devkit/lib/cmake/jsoncpp"
 cmake --build static-build --parallel "${CPU_COUNT}"
 install -m644 static-build/libcppdap.a "${PREFIX}/lib/devkit/lib/libcppdap.a"
+devkit-finalize-elf "${PREFIX}"

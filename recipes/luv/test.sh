@@ -3,7 +3,8 @@ set -ex
 
 case "${1-}" in
 audit)
-	devkit-check-package "${PREFIX}" --package "${PKG_NAME}"
+	devkit-check-package "${PREFIX}" --package "${PKG_NAME}" --check-redundant-runpath \
+		--allow-unused-runpath "lib/devkit/lib/libluv.so.${PKG_VERSION}=\$ORIGIN/../.."
 	;;
 smoke)
 	unset LD_LIBRARY_PATH LD_PRELOAD LUA_PATH LUA_CPATH

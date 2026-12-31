@@ -3,7 +3,7 @@ set -ex
 
 case "${1-}" in
 audit)
-	devkit-check-package "${PREFIX}" --package "${PKG_NAME}"
+	devkit-check-package "${PREFIX}" --package "${PKG_NAME}" --check-redundant-runpath
 	;;
 smoke)
 	"${PREFIX}/bin/clang" --no-default-config \
@@ -12,7 +12,6 @@ smoke)
 		tests/probe.c "${PREFIX}/lib/devkit/lib/libuv.so" \
 		"-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" -o uv-probe
 	./uv-probe "${PKG_VERSION}"
-	readelf -d "${PREFIX}/lib/devkit/lib/libuv.so.1" | grep -F '(RUNPATH)'
 	test ! -e "${PREFIX}/include/uv.h"
 	export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 	unset PKG_CONFIG_PATH

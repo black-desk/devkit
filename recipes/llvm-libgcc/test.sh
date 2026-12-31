@@ -3,7 +3,7 @@ set -ex
 
 case "${1-}" in
 audit)
-	devkit-check-package "${PREFIX}" --package "${PKG_NAME}"
+	devkit-check-package "${PREFIX}" --package "${PKG_NAME}" --check-redundant-runpath
 	;;
 smoke)
 	# Let runtime-probe load the unwinder explicitly. Its RUNPATH lets
@@ -14,7 +14,6 @@ smoke)
 		-isystem "${PREFIX}/lib/devkit/include/libunwind-${PKG_VERSION}" \
 		tests/runtime.c -ldl "-Wl,--enable-new-dtags,-rpath,${PREFIX}/lib/devkit/lib" \
 		-o runtime-probe
-	readelf -d "${PREFIX}/lib/devkit/lib/libgcc_s.so.1" | grep -F '(RUNPATH)'
 	# Each invocation starts with a fresh dynamic-loader state.
 	./runtime-probe "${PREFIX}/lib/devkit/lib/libgcc_s.so.1"
 	./runtime-probe libunwind.so.1

@@ -15,8 +15,8 @@ CHECK = ROOT / "recipes/devkit-check-package/check-package.pl"
 FINALIZE = ROOT / "recipes/devkit-finalize-elf/finalize-elf.c"
 
 
-def elf64(*, needed=(), runpath=None, rpath=None, dynamic=True):
-    """A minimal little-endian ELF64 executable with one loadable segment."""
+def elf64(*, needed=(), runpath=None, rpath=None, dynamic=True, shared=False):
+    """A minimal little-endian ELF64 file with one loadable segment."""
     phnum = 2 if dynamic else 1
     dynamic_offset = 64 + 56 * phnum
     strings = bytearray(b"\0")
@@ -36,8 +36,9 @@ def elf64(*, needed=(), runpath=None, rpath=None, dynamic=True):
     entries.append((0, 0))  # DT_NULL
     size = string_table + len(strings)
     ident = b"\x7fELF" + bytes([2, 1, 1, 0]) + b"\0" * 8
+    elf_type = 3 if shared else 2
     header = ident + struct.pack(
-        "<HHIQQQIHHHHHH", 2, 0x3E, 1, 0, 64, 0, 0, 64, 56, phnum, 0, 0, 0
+        "<HHIQQQIHHHHHH", elf_type, 0x3E, 1, 0, 64, 0, 0, 64, 56, phnum, 0, 0, 0
     )
     load = struct.pack("<IIQQQQQQ", 1, 5, 0, 0, 0, size, size, 0x1000)
     program = [load]
@@ -150,6 +151,67 @@ class CheckPackageTests(HelperTests):
         self.assertEqual(
             result.stderr,
             f"metadata runtime search path in {elf}: $ORIGIN/../lib/devkit/include\n",
+        )
+
+    def test_redundant_runpath_checks_usage_and_duplicate_directories(self):
+        binary = self.write(
+            "lib/devkit/libexec/tool/probe",
+            elf64(
+                needed=["libfoo.so.1", "libbar.so.1"],
+                runpath="$ORIGIN:$ORIGIN/../tool:$ORIGIN/../unused:$ORIGIN/../../lib",
+            ),
+        )
+        self.write("lib/devkit/libexec/tool/libfoo.so.1")
+        self.write("lib/devkit/libexec/unused/libfoo.so.1")
+        self.write("lib/devkit/lib/libbar.so.1")
+        self.assertEqual(self.check().returncode, 0)
+        result = self.check("--check-redundant-runpath")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                f"duplicate runtime search directory in {binary}: $ORIGIN/../tool",
+                f"unused runtime search directory in {binary}: $ORIGIN/../unused",
+            ],
+        )
+
+    def test_unused_plugin_runpath_can_be_allowed_for_one_file(self):
+        entry = "$ORIGIN/plugins"
+        fixture = elf64(needed=["libc.so.6"], runpath=entry, shared=True)
+        self.write("lib/devkit/lib/libfoo.so.1", fixture)
+        other = self.write("lib/devkit/lib/libbar.so.1", fixture)
+        args = (
+            "--check-redundant-runpath",
+            "--allow-unused-runpath",
+            f"lib/devkit/lib/libfoo.so.1={entry}",
+        )
+        result = self.check(*args)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stderr, f"unused runtime search directory in {other}: {entry}\n"
+        )
+        other.unlink()
+        result = self.check(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_unused_default_bin_runpath_is_allowed_once(self):
+        entry = "$ORIGIN/../lib/devkit/lib"
+        binary = self.write("bin/probe", elf64(needed=["libc.so.6"], runpath=entry))
+        args = ("--check-redundant-runpath",)
+        result = self.check(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        binary.write_bytes(elf64(runpath=f"{entry}:{entry}/.:$ORIGIN"))
+        helper = self.write("lib/devkit/libexec/helper", elf64(runpath=entry))
+        result = self.check(*args)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(
+            result.stderr.splitlines(),
+            [
+                f"duplicate runtime search directory in {binary}: {entry}/.",
+                f"unused runtime search directory in {binary}: $ORIGIN",
+                f"unused runtime search directory in {helper}: {entry}",
+            ],
         )
 
     def test_layout_rules(self):
@@ -326,12 +388,13 @@ class FinalizeElfTests(HelperTests):
 
     def test_sets_relative_runpath_on_new_dynamic_files_only(self):
         binary = self.write("bin/tool", elf64())
-        library = self.write("lib/devkit/libexec/tool/lib/libprivate.so.1", elf64())
+        library = self.write("lib/devkit/lib/libprivate.so.1", elf64(shared=True))
         self.write("bin/static", elf64(dynamic=False))
         self.write("bin/script", b"#!/bin/sh\n")
-        owned = self.write("lib/libdep.so.1", elf64())
+        owned = self.write("lib/devkit/lib/libdep.so.1", elf64(shared=True))
         self.write(
-            "conda-meta/dep-1.0-0.json", json.dumps({"files": ["lib/libdep.so.1"]})
+            "conda-meta/dep-1.0-0.json",
+            json.dumps({"files": ["lib/devkit/lib/libdep.so.1"]}),
         )
         library.chmod(0o555)
         result = self.finalize()
@@ -339,22 +402,27 @@ class FinalizeElfTests(HelperTests):
         self.assertEqual(
             self.calls(),
             [
-                f"--set-rpath $ORIGIN:$ORIGIN/../lib/devkit/lib {binary}",
-                f"--set-rpath $ORIGIN:$ORIGIN/../../../lib {library}",
+                f"--set-rpath $ORIGIN/../lib/devkit/lib {binary}",
+                f"--set-rpath $ORIGIN {library}",
             ],
         )
         self.assertEqual(library.stat().st_mode & 0o777, 0o555)
-        self.assertEqual(owned.read_bytes(), elf64())
+        self.assertEqual(owned.read_bytes(), elf64(shared=True))
 
-    def test_private_library_directory_itself_and_deeper_paths(self):
-        library = self.write("lib/devkit/lib/libprivate.so.1", elf64())
-        deep = self.write("lib/devkit/share/devkit/tool/lib/plugin.so", elf64())
-        self.assertEqual(self.finalize().returncode, 0)
+    def test_standard_layout_only_processes_executables_and_direct_libraries(self):
+        binary = self.write("bin/tool", elf64())
+        library = self.write("lib/devkit/lib/libprivate.so.1", elf64(shared=True))
+        self.write("lib/devkit/libexec/tool/helper", elf64())
+        self.write("lib/devkit/lib/plugins/plugin.so", elf64(shared=True))
+        self.write("bin/plugin.so", elf64(shared=True))
+        self.write("lib/devkit/lib/tool", elf64())
+        result = self.finalize()
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             self.calls(),
             [
+                f"--set-rpath $ORIGIN/../lib/devkit/lib {binary}",
                 f"--set-rpath $ORIGIN {library}",
-                f"--set-rpath $ORIGIN:$ORIGIN/../../../../lib {deep}",
             ],
         )
 
@@ -369,7 +437,7 @@ class FinalizeElfTests(HelperTests):
         )
         self.assertEqual(self.finalize().returncode, 0)
         self.assertEqual(
-            self.calls(), [f"--set-rpath $ORIGIN:$ORIGIN/../lib/devkit/lib {tool}"]
+            self.calls(), [f"--set-rpath $ORIGIN/../lib/devkit/lib {tool}"]
         )
 
     def test_rejects_other_elf_classes(self):

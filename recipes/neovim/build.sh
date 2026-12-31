@@ -15,7 +15,6 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 # precompiled modules differ from build to build.
 devkit_cmake_configure_package -S . -B build \
 	-DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/neovim-0.12.6" \
-	"-DCMAKE_INSTALL_RPATH=\$ORIGIN/../lib/devkit/lib" \
 	-DBUILD_SHARED_LIBS=ON \
 	-DCOMPILE_LUA=OFF \
 	-DCMAKE_INSTALL_MANDIR=lib/devkit/share/man \
@@ -39,3 +38,4 @@ devkit_cmake_configure_package -S . -B build \
 	-DENABLE_TRANSLATIONS=ON
 cmake --build build --parallel "${CPU_COUNT}"
 cmake --install build
+devkit-finalize-elf "${PREFIX}"

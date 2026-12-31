@@ -12,7 +12,7 @@ build:
   dynamic_linking:
     binary_relocation: false
   noarch: generic
-  number: 3
+  number: 4
   string: h${{ hash }}_${{ build_number }}
   script:
     - install -d -m 0755 "${PREFIX}/bin"
@@ -40,6 +40,8 @@ about:
     channel's prefix: no public development or link-time interfaces, private
     runtime libraries under lib/devkit, resolvable symbolic links, relocatable
     development links, RUNPATH entries within the prefix, and NEEDED entries
-    that resolve as they would in the dynamic loader. Recipes list it under
-    requirements.test.
+    that resolve as they would in the dynamic loader. --check-redundant-runpath
+    also rejects unused or duplicate directories, with an unused-path exemption
+    for the standard bin RUNPATH. --allow-unused-runpath can exempt a specific
+    file and entry used for runtime loading.
   repository: https://github.com/black-desk/devkit

@@ -6,7 +6,7 @@ source:
   - url: https://github.com/juliastrings/utf8proc/archive/v2.11.3.tar.gz
     sha256: abfed50b6d4da51345713661370290f4f4747263ee73dc90356299dfc7990c78
 build:
-  number: 14
+  number: 15
   string: h${{ hash }}_${{ build_number }}
   skip: not linux or not x86_64
   dynamic_linking:
@@ -34,7 +34,7 @@ tests:
         - test.sh
     requirements:
       run:
-        - devkit-check-package 1.0.*
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
   - script: bash test.sh smoke
     files:
       recipe:

@@ -80,7 +80,9 @@ PATH="${TEST_PATH}" make test_harness \
 # record their tool paths for normal Conda prefix replacement on installation.
 make install -j"${CPU_COUNT}"
 
-# Preserve relocatable DT_RUNPATH; package tests run without loader overrides.
-# Post-link exception: Perl applies one lddlflags value to XS modules installed at different depths; its relocatable-inc support does not compute per-module RUNPATH.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
+
+# Core XS modules use the running Perl's symbols and glibc. Strip the
+# build-time library paths inherited from Perl's shared linker flags.
+find "${PREFIX}/lib/devkit/lib/perl5" -type f -name '*.so' \
+  -exec sh -ec 'for module do patchelf --remove-rpath "$module"; done' sh {} +

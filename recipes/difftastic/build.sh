@@ -8,7 +8,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 export LDFLAGS="${LDFLAGS} -Wl,-rpath,${PREFIX}/lib/devkit/lib"
 
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="${CC}"
-export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,--enable-new-dtags,-rpath,\$ORIGIN/../lib/devkit/lib"
+export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath,${PREFIX}/lib/devkit/lib"
 # Only upstream rustup/toolchain subprocesses receive this preload.
 # Installed channel applications use their linked RUNPATH instead.
 devkit_rustup() {
@@ -57,3 +57,4 @@ binary="${CARGO_TARGET_DIR}/release/difft"
 test -x "${binary}"
 install -m 0755 "${binary}" "${PREFIX}/bin/difft"
 install -m 0644 difft.1 "${PREFIX}/lib/devkit/share/man/man1/difft.1"
+devkit-finalize-elf "${PREFIX}"

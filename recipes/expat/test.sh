@@ -3,7 +3,7 @@ set -ex
 
 case "${1-}" in
 audit)
-	devkit-check-package "${PREFIX}" --package "${PKG_NAME}"
+	devkit-check-package "${PREFIX}" --package "${PKG_NAME}" --check-redundant-runpath
 	;;
 smoke)
 	unset LD_LIBRARY_PATH LD_PRELOAD
@@ -18,7 +18,7 @@ smoke)
 	xmlwf valid.xml
 	printf '<devkit>\n' >invalid.xml
 	if xmlwf invalid.xml; then exit 1; fi
-	readelf -d "${PREFIX}/lib/devkit/lib/libexpat.so" | grep -F '(RUNPATH)'
+	readelf -d "${PREFIX}/bin/xmlwf" | grep -F '(RUNPATH)'
 	export PKG_CONFIG_LIBDIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 	unset PKG_CONFIG_PATH
 	test "$(command -v pkg-config)" = "${PREFIX}/bin/pkg-config"

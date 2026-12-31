@@ -5,7 +5,7 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="${CC}"
-export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,--enable-new-dtags,-rpath,\$ORIGIN/../lib/devkit/lib"
+export RUSTFLAGS="-C link-arg=--no-default-config -C link-arg=--config=${BUILD_PREFIX}/lib/devkit/share/devkit/clang.cfg -C link-arg=-L${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath-link,${PREFIX}/lib/devkit/lib -C link-arg=-Wl,-rpath,${PREFIX}/lib/devkit/lib"
 devkit_rustup() {
 	env -u LD_LIBRARY_PATH LD_PRELOAD="${BUILD_PREFIX}/lib/devkit/lib/libgcc_s.so.1" \
 		"${BUILD_PREFIX}/bin/rustup" "$@"
@@ -37,3 +37,4 @@ mkdir -p "${PREFIX}/lib/devkit/share/bash-completion/completions" \
 "${PREFIX}/bin/typstyle" completions bash >"${PREFIX}/lib/devkit/share/bash-completion/completions/typstyle"
 "${PREFIX}/bin/typstyle" completions fish >"${PREFIX}/lib/devkit/share/fish/vendor_completions.d/typstyle.fish"
 "${PREFIX}/bin/typstyle" completions zsh >"${PREFIX}/lib/devkit/share/zsh/site-functions/_typstyle"
+devkit-finalize-elf "${PREFIX}"

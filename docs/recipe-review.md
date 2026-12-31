@@ -19,11 +19,13 @@ test. Ship its C source as a test fixture.
 ## libuv upstream network tests
 
 The local `uv_test` run passed `fs_chown`, both `spawn_set*id_fails` cases and
-`tcp_reuseport`. Three other cases depended on local network behavior.
+`tcp_reuseport`. Other cases depended on local network behavior.
 `getaddrinfo_fail` and `getaddrinfo_fail_sync` resolved `example.invalid.`, and
-`tcp_connect_timeout` connected to `8.8.8.8:9999` before cancellation. Recheck
-the full suite in CI. The installed shared and static timer probes passed
-locally. [libuv recipe](../recipes/libuv/recipe.yaml)
+`tcp_connect_timeout` connected to `8.8.8.8:9999` before cancellation. The
+RUNPATH migration also reproduced these failures and hit the status assertion in
+`tcp_close_while_connecting`. Recheck the full suite in CI. The installed shared
+and static timer probes passed in an earlier local build.
+[libuv recipe](../recipes/libuv/recipe.yaml)
 
 ## Versioned dependency headers
 
@@ -84,15 +86,9 @@ path; the current behavior and rationale are recorded
 
 ## Installed ELF RUNPATH
 
-- [ ] Finish the [patchelf recipe review](../recipes/patchelf/recipe.yaml) after
-      deciding how to set its installed RUNPATH.
-- [ ] After the package review, evaluate using `devkit-finalize-elf` to set
-      install RUNPATH per file in the current layout. Use
-      `$ORIGIN/../lib/devkit/lib` for public executables and `$ORIGIN` for
-      libraries in the private libdir. Check deeper install paths and targets
-      that load libraries from their own directory before changing the helper.
-      Check which recipes could use it in place of patches that only set install
-      RUNPATH.
+- [ ] Finish the [patchelf recipe review](../recipes/patchelf/recipe.yaml). Its
+      build-tree binary now sets the standard public RUNPATH on itself after
+      installation so the finalizer can use it in the bootstrap order.
 - [ ] Revisit the proposed private `bin` layout after the current-layout RUNPATH
       work.
 

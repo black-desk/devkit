@@ -38,7 +38,13 @@ sed "1c\\#!${PREFIX}/bin/perl" "${RECIPE_DIR}/lei" >"${PREFIX}/bin/lei"
 chmod 755 "${PREFIX}/bin/lei"
 cp COPYING "${SRC_DIR}/licenses/public-inbox-COPYING"
 
-# Post-link exception: CPAN MakeMaker extensions use the installed Perl linker configuration.
-# Normalize newly installed ELF to relative channel RUNPATH.
-# TODO: upstream separate build/install RUNPATH support.
-devkit-finalize-elf "${PREFIX}"
+# Search::Xapian is the only bundled XS module that links channel libraries.
+while IFS= read -r -d '' module; do
+  case "${module}" in
+    */auto/Search/Xapian/Xapian.so)
+      relative="$(realpath --relative-to="$(dirname "${module}")" "${PREFIX}/lib/devkit/lib")"
+      patchelf --set-rpath "\$ORIGIN/${relative}" "${module}"
+      ;;
+    *) patchelf --remove-rpath "${module}" ;;
+  esac
+done < <(find "${private}/lib/perl5" -type f -name '*.so' -print0)

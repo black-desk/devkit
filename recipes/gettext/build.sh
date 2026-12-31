@@ -29,6 +29,9 @@ make check
 make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" AM_LDFLAGS=-no-install
 rm -f "${PREFIX}/lib/devkit/share/info/dir"
 find "${PREFIX}" -name '*.la' -delete
-# Post-link exception: Libtool -no-install is needed by in-tree tools; installed gettext/libtextstyle programs retain build-tree paths.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
+
+# These private helpers live in libexec/gettext, two levels below lib/devkit.
+for helper in cldr-plurals hostname urlget; do
+  patchelf --set-rpath '$ORIGIN/../../lib' "${PREFIX}/lib/devkit/libexec/gettext/${helper}"
+done

@@ -1,8 +1,8 @@
 From: Devkit channel maintainers
 Subject: [PATCH] Honor compiler and linker flags in the shared-library build
 
-The shared link command otherwise omits the selected sysroot, LLVM linker,
-and RUNPATH. Keep the upstream static-library and command-line builds intact.
+The shared link command otherwise omits the selected sysroot and LLVM linker.
+Keep the upstream static-library and command-line builds intact.
 
 --- a/Makefile-libbz2_so
 +++ b/Makefile-libbz2_so

@@ -10,7 +10,6 @@ export LDFLAGS="${LDFLAGS} -lgcc_s"
 # The CLI's gzip support uses FindZLIB. Give it the channel library and its
 # versioned header directory as a pair.
 devkit_cmake_configure_package -S build/cmake -B devkit-build-tree \
-  '-DCMAKE_INSTALL_RPATH=$ORIGIN:$ORIGIN/../lib/devkit/lib' \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/zstd-${LIBRARY_VERSION}" \
   -DZSTD_BUILD_STATIC=ON -DZSTD_BUILD_SHARED=ON \
   -DZSTD_PROGRAMS_LINK_SHARED=ON -DZSTD_ZLIB_SUPPORT=ON \
@@ -20,8 +19,6 @@ devkit_cmake_configure_package -S build/cmake -B devkit-build-tree \
 cmake --build devkit-build-tree --parallel "${CPU_COUNT}"
 ctest --test-dir devkit-build-tree --output-on-failure --parallel "${CPU_COUNT}"
 cmake --install devkit-build-tree
-# pzstd is a separate Make build, so CMake's install RUNPATH does not apply.
-# Make expands $$ once and shell quotes keep the loader token literal.
-make -C contrib/pzstd -j"${CPU_COUNT}" \
-  LDFLAGS="${LDFLAGS} -Wl,--enable-new-dtags,-rpath,'\$\$ORIGIN/../lib/devkit/lib'" all
+make -C contrib/pzstd -j"${CPU_COUNT}" LDFLAGS="${LDFLAGS}" all
 install -m 0755 contrib/pzstd/pzstd "${PREFIX}/bin/pzstd"
+devkit-finalize-elf "${PREFIX}"

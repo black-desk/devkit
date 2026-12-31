@@ -28,6 +28,13 @@ make -j"${CPU_COUNT}"
 # MIT Makefiles use PKGCONFIG_DIR, unlike Automake's pkgconfigdir.
 make install KRB5_CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/krb5/bin" PKGCONFIG_DIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 cd ..
-# Post-link exception: MIT Makefiles use the same LDFLAGS for in-tree tools and installed ELF files at multiple directory depths.
-# TODO: replace with target-specific upstream install/relink support.
 devkit-finalize-elf "${PREFIX}"
+
+# The private administration tools and plugins find Kerberos libraries from
+# their own installation directories.
+for tool in "${PREFIX}/lib/devkit/sbin/"*; do
+  patchelf --set-rpath '$ORIGIN/../lib' "${tool}"
+done
+for plugin in "${PREFIX}/lib/devkit/lib/krb5/plugins/"*/*.so; do
+  patchelf --set-rpath '$ORIGIN/../../..' "${plugin}"
+done
