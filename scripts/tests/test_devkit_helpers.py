@@ -194,9 +194,14 @@ class CheckPackageTests(HelperTests):
         result = self.check(*args)
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_unused_default_bin_runpath_is_allowed_once(self):
+    def test_unused_channel_library_runpath_is_allowed_once(self):
         entry = "$ORIGIN/../lib/devkit/lib"
         binary = self.write("bin/probe", elf64(needed=["libc.so.6"], runpath=entry))
+        self.write("lib/devkit/lib/libfoo.so.1", elf64(runpath="$ORIGIN", shared=True))
+        self.write(
+            "lib/devkit/lib/linux/runtime.so", elf64(runpath="$ORIGIN/..", shared=True)
+        )
+        self.write("lib/devkit/libexec/tool/probe", elf64(runpath="$ORIGIN/../../lib"))
         args = ("--check-redundant-runpath",)
         result = self.check(*args)
         self.assertEqual(result.returncode, 0, result.stderr)

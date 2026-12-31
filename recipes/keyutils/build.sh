@@ -20,8 +20,7 @@ make -j"${CPU_COUNT}" "${args[@]}"
 make "${args[@]}" install
 
 devkit-finalize-elf "${PREFIX}"
-# libkeyutils itself uses only glibc. Private sbin tools look in sibling lib.
-patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/libkeyutils.so.1")"
+# Private sbin tools look in the sibling lib directory for libkeyutils.
 for tool in key.dns_resolver request-key; do
   patchelf --set-rpath '$ORIGIN/../lib' "${PREFIX}/lib/devkit/sbin/${tool}"
 done

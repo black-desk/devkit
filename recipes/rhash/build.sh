@@ -19,6 +19,3 @@ make test-libs test-full
 make install install-pkg-config
 make -C librhash install-lib-headers install-so-link
 devkit-finalize-elf "${PREFIX}"
-
-# The shared library uses only glibc. The installed command needs RUNPATH.
-patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/librhash.so.1")"

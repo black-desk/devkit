@@ -41,7 +41,7 @@ about:
     runtime libraries under lib/devkit, resolvable symbolic links, relocatable
     development links, RUNPATH entries within the prefix, and NEEDED entries
     that resolve as they would in the dynamic loader. --check-redundant-runpath
-    also rejects unused or duplicate directories, with an unused-path exemption
-    for the standard bin RUNPATH. --allow-unused-runpath can exempt a specific
-    file and entry used for runtime loading.
+    also rejects unused or duplicate directories. An unused entry may point
+    to the channel's lib/devkit/lib directory. --allow-unused-runpath can
+    exempt a specific file and entry used for runtime loading.
   repository: https://github.com/black-desk/devkit

@@ -103,13 +103,14 @@ Document package-specific RUNPATH requirements in their recipes.
 `devkit-finalize-elf` sets `$ORIGIN/../lib/devkit/lib` for dynamic executables
 directly in `bin` and `$ORIGIN` for shared objects directly in `lib/devkit/lib`.
 Recipes handle other locations, including `libexec` and plugin directories.
-Libraries that only use the host runtime can omit RUNPATH. Installed dependency
-ownership records protect build inputs. Conda prefix substitution is independent
-of automatic binary relinking.
+Libraries that only use the host runtime can omit RUNPATH or keep a relative
+entry pointing to the channel library directory. Installed dependency ownership
+records protect build inputs. Conda prefix substitution is independent of
+automatic binary relinking.
 
 `devkit-check-package --check-redundant-runpath` reports duplicate directories
 after resolving aliases and entries that supply no direct dependency in search
-order. The default `$ORIGIN/../lib/devkit/lib` entry for executables in `bin` is
+order. A relative entry that resolves to the prefix's `lib/devkit/lib` is
 allowed even when unused. An ELF may also load a plugin at runtime. Pass a
 package-relative file and the literal RUNPATH entry as one argument, for example
 `--allow-unused-runpath 'lib/devkit/lib/libfoo.so.1=$ORIGIN/plugins'`. This can

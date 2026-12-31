@@ -30,6 +30,3 @@ make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" \
   cmakedir="${PREFIX}/lib/devkit/lib/cmake/expat-${EXPAT_VERSION}"
 
 devkit-finalize-elf "${PREFIX}"
-
-# The shared library uses only glibc. The installed command needs RUNPATH.
-patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/libexpat.so.1")"

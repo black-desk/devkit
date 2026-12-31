@@ -7,6 +7,7 @@ RUNTIME_LINK_FLAGS="--start-no-unused-arguments ${LINK_FLAGS} --end-no-unused-ar
 # The private fuzzer libc++ supplies its own C++ headers. In particular, do
 # not inherit the recipe's clang.cfg, which also adds installed libc++ headers.
 PRIVATE_LIBCXX_FLAGS="--start-no-unused-arguments --no-default-config --sysroot=${SYSROOT} --gcc-toolchain=${PREFIX}/lib/devkit/share/devkit/no-gcc --rtlib=compiler-rt --end-no-unused-arguments -O2 -fPIC"
+# Sanitizer DSOs in lib/linux find the channel unwinder in the parent directory.
 CFLAGS="${RUNTIME_C_FLAGS}" CXXFLAGS="${RUNTIME_C_FLAGS}" \
 ASMFLAGS="${RUNTIME_C_FLAGS}" LDFLAGS="${RUNTIME_LINK_FLAGS}" \
 devkit_cmake_configure -S "${SRC_DIR}/compiler-rt" -B runtime-build \
@@ -30,9 +31,6 @@ devkit_cmake_configure -S "${SRC_DIR}/compiler-rt" -B runtime-build \
   -DCOMPILER_RT_INSTALL_BINARY_DIR="${PREFIX}/lib/devkit/libexec/compiler-rt/bin"
 cmake --build runtime-build --parallel "${JOBS}"
 cmake --install runtime-build
-# The minimal UBSan DSO needs only glibc. The other sanitizer DSOs use
-# the native install path above to find channel libraries one level up.
-patchelf --remove-rpath "${PREFIX}/lib/devkit/lib/linux/libclang_rt.ubsan_minimal-x86_64.so"
 # llvm-libgcc owns builtins and CRT; do not duplicate those files here.
 for runtime in asan ubsan_standalone tsan profile fuzzer xray; do
   test -f "${PREFIX}/lib/devkit/lib/linux/libclang_rt.${runtime}-x86_64.a"

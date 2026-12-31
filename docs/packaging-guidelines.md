@@ -27,11 +27,11 @@
 - Set `LD_LIBRARY_PATH` in the recipe only for the build commands that need it.
   Use a command-scoped assignment and never `export` it. Name the libraries
   those commands need in a nearby comment.
-- Omit installed RUNPATH on libraries that use only the host runtime.
 - Use `devkit-check-package --check-redundant-runpath` to reject duplicate and
-  unused RUNPATH entries. Executables in `bin` may keep the standard RUNPATH
-  even when unused. Document paths used to load plugins at runtime and exempt
-  individual entries with `--allow-unused-runpath`.
+  unused RUNPATH entries. Keep relative entries that resolve to
+  `lib/devkit/lib` in the installation prefix, even when unused. Document paths
+  used to load plugins at runtime and exempt individual entries with
+  `--allow-unused-runpath`.
 - For build-time `.pc` lookup, declare `pkgconf` and source its
   `lib/devkit/share/devkit/pkg-config-env.sh` from the build prefix.
 - When testing a channel package's `.pc` files, set `PKG_CONFIG_LIBDIR` to the

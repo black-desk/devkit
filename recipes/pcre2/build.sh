@@ -67,9 +67,3 @@ EOF
 # Load the staged libpcre2-8.so.0 when running the build-time probe.
 env -u LD_PRELOAD LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" "${SRC_DIR}/devkit-consumer"
 devkit-finalize-elf "${PREFIX}"
-
-# The three code-unit libraries use only glibc. The POSIX wrapper and tools
-# use channel libraries and keep the paths installed by the finalizer.
-for width in 8 16 32; do
-  patchelf --remove-rpath "$(realpath "${PREFIX}/lib/devkit/lib/libpcre2-${width}.so.0")"
-done
