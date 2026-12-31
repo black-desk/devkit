@@ -10,6 +10,12 @@ Feature gaps and their comparison evidence live beside the affected recipes:
 unresolved ICU environment experiment is recorded
 [with ICU](../recipes/icu/README.md#unresolved-merged-environment-experiment).
 
+## CMake build-tree RUNPATH
+
+The helper compensates for CMake omitting the channel library directory from its
+generated RUNPATH. The reproduction and upstream history are in the
+[CMake helper notes](../recipes/devkit-cmake-env/README.md).
+
 ## libuv upstream network tests
 
 The local `uv_test` run passed `fs_chown`, both `spawn_set*id_fails` cases and
