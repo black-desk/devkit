@@ -78,12 +78,6 @@ reported prefixes, but do not check all subsequent header/library outputs after
 an override. This is distinct from the already accepted default layout and needs
 focused consumer expectations.
 
-## Historical CMake bootstrap patch
-
-Decide whether to remove the unused patch or support its alternate bootstrap
-path; the current behavior and rationale are recorded
-[beside the CMake recipe](../recipes/cmake/README.md#historical-bootstrap-patch).
-
 ## Installed ELF RUNPATH
 
 - [ ] Finish the [patchelf recipe review](../recipes/patchelf/recipe.yaml). Its
