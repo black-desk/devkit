@@ -11,10 +11,7 @@ CPPFLAGS="${CPPFLAGS} ${attr_cflags}" ./configure --prefix="${PREFIX}" \
   --sysconfdir="${PREFIX}/lib/devkit/etc" \
   --datarootdir="${PREFIX}/lib/devkit/share"
 make -j"${CPU_COUNT}"
-# Keep upstream's NFS expectations. The build namespace maps only the current
-# UID and GID, so ACL fixtures for bin, daemon and users fail with EINVAL.
-make -j"${CPU_COUNT}" check \
-  XFAIL_TESTS='test/nfs/nfsacl.run test/nfs/nfs-dir.run test/cp.run test/misc.run test/setfacl-X.run'
+make -j"${CPU_COUNT}" check
 make install
 # Libtool's archive records the build-time install directory.
 rm -f "${PREFIX}/lib/devkit/lib/${PKG_NAME}.la"

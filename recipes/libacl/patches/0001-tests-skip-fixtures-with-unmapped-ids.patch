@@ -1,0 +1,86 @@
+From 9a247ddb7da98c8480be27f7f4ec2c89966d26b4 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 20:57:43 +0800
+Subject: [PATCH] tests: Skip ACL fixtures that use unmapped IDs
+
+cp.run, misc.run and setfacl-X.run use fixed test identities defined
+in test.passwd and test.group. A Linux user namespace may map only
+the invoking UID and GID. The test lookup library can still resolve
+names such as bin, but the kernel rejects ACL entries for unmapped
+IDs with EINVAL.
+
+For example, in a namespace created with unshare --map-current-user,
+cp.run fails at "setfacl -m u:bin:rw f" with
+"setfacl: f: Invalid argument". setfacl-X.run fails when setting the
+default ACL on "." with the same error. The later permission and
+ACL output checks then report cascaded failures.
+
+Declare the specific fixture IDs required by each test and check
+the user namespace maps before creating ACLs. Report an Automake
+skip when any required ID is unmapped. Run the fixtures as usual
+when the IDs are mapped or no Linux ID maps are available.
+---
+ test/cp.run        |  1 +
+ test/misc.run      |  2 ++
+ test/run           | 14 ++++++++++++++
+ test/setfacl-X.run |  1 +
+ 4 files changed, 18 insertions(+)
+
+diff --git a/test/cp.run b/test/cp.run
+index 449e2eb6125b..ec7a40e8c013 100644
+--- a/test/cp.run
++++ b/test/cp.run
+@@ -1,5 +1,6 @@
+ The cp utility should only copy ACLs if `-p' is given.
+  
++	$ require_mapped_ids uid 1
+ 	$ umask 022
+ 	$ mkdir d
+ 	$ cd d
+diff --git a/test/misc.run b/test/misc.run
+index 415417da94cf..571f6152c0d9 100644
+--- a/test/misc.run
++++ b/test/misc.run
+@@ -3,6 +3,8 @@ Pretty comprehensive ACL tests.
+ This must be run on a filesystem with ACL support. Also, you will need
+ two dummy users (bin and daemon) and a dummy group (daemon).
+  
++	$ require_mapped_ids uid 1 2 3 4
++	$ require_mapped_ids gid 2 100
+ 	$ rm -f f
+ 	$ umask 027
+ 	$ touch f
+diff --git a/test/run b/test/run
+index 232021e507c6..52365198f044 100755
+--- a/test/run
++++ b/test/run
+@@ -280,6 +280,20 @@ sub exec_test($$) {
+     return su($prog->[1]);
+   } elsif ($prog->[0] eq "sg") {
+     return sg($prog->[1]);
++  } elsif ($prog->[0] eq "require_mapped_ids") {
++    my (undef, $kind, @ids) = @$prog;
++    open my $map, "<", "/proc/self/${kind}_map" or return [];
++    while (<$map>) {
++      my ($first, undef, $count) = split;
++      @ids = grep { $_ < $first || $_ >= $first + $count } @ids;
++    }
++    if (@ids) {
++      warn "unmapped ${kind}s: @ids; skipping test\n";
++      chdir($pretmpdir);
++      rmtree($tmpdir);
++      exit 77;
++    }
++    return [];
+   } elsif ($prog->[0] eq "require_root") {
+     my $ret = su("root");
+     if ($! != 0) {
+diff --git a/test/setfacl-X.run b/test/setfacl-X.run
+index 95b3cd9438f9..510057e9fc6f 100644
+--- a/test/setfacl-X.run
++++ b/test/setfacl-X.run
+@@ -1,3 +1,4 @@
++	$ require_mapped_ids uid 0 1
+ 	$ umask 022
+ 	$ mkdir d
+ 	$ cd d

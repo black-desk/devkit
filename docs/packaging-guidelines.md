@@ -14,6 +14,9 @@
 - Use numbered `.patch` files in recipe application order, such as
   `0001-fix-install-path.patch`. Use `git format-patch` format with the author,
   date, subject and a commit message explaining the change.
+- Use a focused patch when a known failure requires skipping an upstream test.
+  Record the observed failure, its cause and the affected conditions in the
+  patch message. Limit the skip to those conditions where possible.
 - During recipe review, record patches worth submitting upstream in
   [upstream-patches.txt](upstream-patches.txt), one repository-relative path per
   line.
