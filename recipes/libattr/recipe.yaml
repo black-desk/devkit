@@ -1,0 +1,58 @@
+schema_version: 1
+
+context:
+  version: "2.6.0"
+
+package:
+  name: libattr
+  version: ${{ version }}
+
+source:
+  - url: https://download.savannah.gnu.org/releases/attr/attr-${{ version }}.tar.xz
+    sha256: 6c8a2148a7b85043b68492bce43316b0e2e214fc4e628c7ede078e76e216330b
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+
+requirements:
+  build:
+    - clang 23.1.*
+    - devkit-clang-env 1.0.*
+    - make 4.4.*
+    - sysroot_linux-64 ==2.28
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+  run:
+    - __glibc >=2.28
+  run_exports:
+    strong:
+      - libattr >=2.6,<3
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+  - package_contents:
+      bin:
+        - getfattr
+        - setfattr
+      files:
+        - lib/devkit/include/libattr-${{ version }}/attr/libattr.h
+        - lib/devkit/lib/libattr.so.1
+        - lib/devkit/lib/pkgconfig/libattr.pc
+
+about:
+  homepage: https://savannah.nongnu.org/projects/attr/
+  license: GPL-2.0-or-later AND LGPL-2.1-or-later
+  license_file:
+    - doc/COPYING
+    - doc/COPYING.LGPL
+  summary: Extended attribute library and filesystem tools

@@ -8,6 +8,9 @@
 - Package reusable dependencies separately and declare them in recipes. Do not
   vendor source files or build bundled copies of those dependencies. Explain any
   unavoidable exception beside the recipe setting.
+- Provide upstream features, tools and documentation as fully as practical.
+  Include features independently of their current use by other channel packages.
+  Document concrete blockers and resulting omissions beside the recipe.
 - Use numbered `.patch` files in recipe application order, such as
   `0001-fix-install-path.patch`. Use `git format-patch` format with the author,
   date, subject and a commit message explaining the change.

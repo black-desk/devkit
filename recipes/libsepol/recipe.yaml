@@ -1,0 +1,57 @@
+schema_version: 1
+
+context:
+  version: "3.12.2"
+
+package:
+  name: libsepol
+  version: ${{ version }}
+
+source:
+  - url: https://github.com/SELinuxProject/selinux/releases/download/v${{ version }}/libsepol-${{ version }}.tar.gz
+    sha256: 42c93c36dec41acd72061b4fe39671076e4388378af2ec50017065e9fefdfbce
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+
+requirements:
+  build:
+    - clang 23.1.*
+    - devkit-clang-env 1.0.*
+    - make 4.4.*
+    - sysroot_linux-64 ==2.28
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+  run:
+    - __glibc >=2.28
+  run_exports:
+    strong:
+      - libsepol >=3.12.2,<4
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+  - package_contents:
+      bin:
+        - chkcon
+        - sepol_check_access
+        - sepol_validate_transition
+      files:
+        - lib/devkit/include/libsepol-${{ version }}/sepol/sepol.h
+        - lib/devkit/lib/libsepol.so.2
+        - lib/devkit/lib/pkgconfig/libsepol.pc
+
+about:
+  homepage: https://github.com/SELinuxProject/selinux
+  license: LGPL-2.1-or-later
+  license_file: LICENSE
+  summary: SELinux policy library and validation tools

@@ -28,9 +28,19 @@ requirements:
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
   host:
     - gmp 6.3.*
+    - libacl 2.4.*
+    - libattr 2.6.*
+    - libcap >=2.78,<3
+    - libselinux 3.12.*
+    - openssl 3.5.*
   run:
     - __glibc >=2.28
     - gmp >=6.3,<7
+    - libacl >=2.4,<3
+    - libattr >=2.6,<3
+    - libcap >=2.78,<3
+    - libselinux >=3.12.2,<4
+    - openssl >=3.5.9,<4
 
 tests:
   - script: bash test.sh

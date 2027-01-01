@@ -1,0 +1,65 @@
+schema_version: 1
+
+context:
+  version: "2.4.0"
+
+package:
+  name: libacl
+  version: ${{ version }}
+
+source:
+  - url: https://download.savannah.gnu.org/releases/acl/acl-${{ version }}.tar.xz
+    sha256: e661131456d2708a01c614a0f400e11d7d1bfaeb6f3e74b75bb980b72f0161a3
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+
+requirements:
+  # ACL uses attr's error_context header without linking libattr.
+  ignore_run_exports:
+    from_package:
+      - libattr
+  build:
+    - clang 23.1.*
+    - devkit-clang-env 1.0.*
+    - make 4.4.*
+    - pkgconf 3.0.*
+    - sysroot_linux-64 ==2.28
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+  host:
+    - libattr 2.6.*
+  run:
+    - __glibc >=2.28
+  run_exports:
+    strong:
+      - libacl >=2.4,<3
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+  - package_contents:
+      bin:
+        - getfacl
+        - setfacl
+      files:
+        - lib/devkit/include/libacl-${{ version }}/sys/acl.h
+        - lib/devkit/lib/libacl.so.1
+        - lib/devkit/lib/pkgconfig/libacl.pc
+
+about:
+  homepage: https://savannah.nongnu.org/projects/acl/
+  license: GPL-2.0-or-later AND LGPL-2.1-or-later
+  license_file:
+    - doc/COPYING
+    - doc/COPYING.LGPL
+  summary: POSIX access control list library and filesystem tools
