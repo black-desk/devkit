@@ -24,10 +24,13 @@ done
   --enable-extra-encodings
 make -j"${CPU_COUNT}"
 make check
-# Match conda-forge's library package: retain all encodings and static libraries,
-# install library headers only, without the separately licensed CLI/docs.
-make DESTDIR="${DEVKIT_DESTDIR}" install-lib libdir="${PREFIX}/lib/devkit/lib" includedir="${PREFIX}/lib/devkit/include/libiconv-1.18"
-make -C libcharset DESTDIR="${DEVKIT_DESTDIR}" install-lib libdir="${PREFIX}/lib/devkit/lib" \
-  includedir="${PREFIX}/lib/devkit/include/libiconv-1.18"
+# The library-only targets omit the separately licensed CLI and docs. They
+# ignore DESTDIR and take their destinations directly from libdir and includedir.
+install_dirs=(
+  libdir="${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib"
+  includedir="${DEVKIT_INSTALL_PREFIX}/lib/devkit/include/libiconv-1.18"
+)
+make install-lib "${install_dirs[@]}"
+make -C libcharset install-lib "${install_dirs[@]}"
 devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
 devkit_finish_install

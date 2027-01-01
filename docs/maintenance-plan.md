@@ -12,8 +12,6 @@ and [Recipe review](recipe-review.md) for open recipe findings.
   generated files.
 - After GNU awk is published, declare it for MPFR and GNU awk themselves and
   migrate the CI tooling environment to it.
-- Package Meson with the existing channel Python and use it to build pkgconf and
-  GLib. This can start before the CPython source build.
 - Package `rattler-build` for channel builds and installed-package tests.
 
 ## Build CPython from source
@@ -21,6 +19,7 @@ and [Recipe review](recipe-review.md) for open recipe findings.
 - Build CPython with the channel compiler and use the channel's libraries for
   its extensions. Decide how to use an already published Python as a build input
   if the new recipe needs a bootstrap interpreter.
+- Package SQLite for the `sqlite3` module covered by the current runtime test.
 - Patch upstream installation rules to place the headers and standard library in
   the private devkit layout. Apply the `$ORIGIN` RUNPATH policy to `libpython`.
   Keep the existing runtime, virtualenv, pip and uv tests.
@@ -29,6 +28,11 @@ and [Recipe review](recipe-review.md) for open recipe findings.
 - Decide during this work whether to split the interpreter and standard library
   into separate packages, and where the bytecode normalizer belongs if they
   split.
+- After the CPython source build is working, package Meson with the channel
+  Python and switch pkgconf and GLib to it.
+
+Keep using the official Go binary distribution and the pinned Rust toolchain
+installed by rustup.
 
 ## Verify the published channel
 
@@ -74,18 +78,22 @@ and [Recipe review](recipe-review.md) for open recipe findings.
   become available. Use Pixi for the closure-only solve and install check when
   migrating the CI tools. Preserve the checks for package names and channel
   provenance. The current check uses the mamba supplied by Pixi.
-- Keep the current CI lock during package additions. When migrating to the
-  current published generation, resolve the CI tools once per run and share the
-  result across build, verification and resume jobs. If those archives can be
-  retired while the run is active, save copies as expiring CI artifacts. Include
-  the resolved build tools in the input fingerprint before reusing builds.
+- Try the channel's `bsdcpio` or `bsdtar` on the pinned Rocky RPMs used by the
+  sysroot recipe. Compare the resulting sysroot files and symlinks before
+  replacing Pixi's `rpm2cpio` and `cpio` inputs.
+- Keep the current CI lock during package additions. The Packages workflow
+  serializes runs, including publication and channel cleanup. A queued run can
+  start from the latest published generation after the previous run finishes.
+  Defer changes to CI tool resolution and retention until migrating the tooling
+  environment. Include the resolved build tools in the input fingerprint before
+  reusing builds under the migrated setup.
 
 ## Channel metadata and retirement
 
-- After adding the tools and moving CI to per-run resolution, extend the cleanup
-  policy to keep only the current package set on prefix.dev. Before removing
-  older versions, solve using only the proposed retained set. Rebuild consumers
-  whose exact pins still need an older archive.
+- After migrating CI to the published channel's tools, extend the cleanup policy
+  to keep only the current package set on prefix.dev. Before removing older
+  versions, solve using only the proposed retained set. Rebuild consumers whose
+  exact pins still need an older archive.
 - Extend `retired-packages.json` handling to remote removal of retired package
   names. Record the source revision, channel generation and resolved build
   inputs needed to trace each publication.
@@ -96,9 +104,6 @@ and [Recipe review](recipe-review.md) for open recipe findings.
   and `difftastic`. Preserve Lua source ordering and jemalloc's address-width,
   hugepage and Rust symbol-prefix settings.
 - Add per-recipe resume support when a single build approaches the job budget.
-  This also makes it possible to revisit Rust from source. Stage-two `rustc`
-  needs a matching LLVM major version and has been estimated at four to six
-  hours.
 - Build Node.js from source after CPython. Measure the test suite and schedule
   it separately if needed to fit the job budget.
 - Enable warnings as errors for channel builds after the CPython migration.
