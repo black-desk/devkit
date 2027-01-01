@@ -1,0 +1,57 @@
+schema_version: 1
+
+context:
+  version: "6.3.0"
+
+package:
+  name: gmp
+  version: ${{ version }}
+
+source:
+  - url: https://ftp.gnu.org/gnu/gmp/gmp-${{ version }}.tar.xz
+    sha256: a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+    env:
+      LIBRARY_VERSION: ${{ version }}
+
+requirements:
+  build:
+    - clang 23.1.*
+    - devkit-clang-env 1.0.*
+    - make 4.4.*
+    - sysroot_linux-64 ==2.28
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+  run:
+    - __glibc >=2.28
+  run_exports:
+    strong:
+      - gmp >=6.3,<7
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+  - package_contents:
+      files:
+        - lib/devkit/include/gmp-6.3.0/gmp.h
+        - lib/devkit/lib/libgmp.so.10
+
+about:
+  homepage: https://www.gnu.org/software/gmp/
+  license: LGPL-3.0-or-later OR GPL-2.0-or-later
+  license_file:
+    - COPYINGv2
+    - COPYINGv3
+    - COPYING.LESSERv3
+  summary: GNU Multiple Precision arithmetic library

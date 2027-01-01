@@ -1,0 +1,56 @@
+schema_version: 1
+
+package:
+  name: coreutils
+  version: "9.9"
+
+source:
+  - url: https://ftp.gnu.org/gnu/coreutils/coreutils-9.9.tar.xz
+    sha256: 19bcb6ca867183c57d77155eae946c5eced88183143b45ca51ad7d26c628ca75
+    patches:
+      - patches/0001-tests-handle-unmapped-supplementary-groups.patch
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+
+requirements:
+  build:
+    - clang 23.1.*
+    - devkit-clang-env 1.0.*
+    - make 4.4.*
+    - pkgconf 3.0.*
+    - sysroot_linux-64 ==2.28
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+  host:
+    - gmp 6.3.*
+  run:
+    - __glibc >=2.28
+    - gmp >=6.3,<7
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+  - package_contents:
+      bin:
+        - cat
+        - cp
+        - factor
+        - install
+        - ls
+        - sort
+
+about:
+  homepage: https://www.gnu.org/software/coreutils/
+  license: GPL-3.0-or-later
+  license_file: COPYING
+  summary: GNU core file, shell and text utilities

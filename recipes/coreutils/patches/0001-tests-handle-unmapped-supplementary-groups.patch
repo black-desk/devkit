@@ -1,0 +1,69 @@
+From 7182e6910010def61e7cb7795d496fd27ef33ccb Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 20:20:41 +0800
+Subject: [PATCH] tests: Handle unmapped supplementary groups in chown tests
+
+In a Linux user namespace, getgroups can report the overflow GID
+for a supplementary group that is outside the namespace mapping.
+The chown, lchown and fchownat tests then try to use that GID for
+ownership changes and abort when the kernel returns EINVAL.
+
+Probe the alternate group and take the existing single-group test
+path when it is unusable. Restore the original group after a
+successful probe so the multi-group assertions run as before.
+---
+ gnulib-tests/test-chown.h  | 13 +++++++++++++
+ gnulib-tests/test-lchown.h | 13 +++++++++++++
+ 2 files changed, 26 insertions(+)
+
+diff --git a/gnulib-tests/test-chown.h b/gnulib-tests/test-chown.h
+index 6af6b6975528..879ddd508885 100644
+--- a/gnulib-tests/test-chown.h
++++ b/gnulib-tests/test-chown.h
+@@ -136,6 +136,19 @@ test_chown (int (*func) (char const *, uid_t, gid_t), bool print)
+      But if we belong to only one group, then we fall back on the
+      other observable effect of chown: the ctime must be updated.  */
+   gids_count = mgetgroups (NULL, st1.st_gid, &gids);
++  /* Linux reports an unmapped supplementary group through getgroups,
++     but rejects that group in chown.  Use the single-group test in
++     that case.  */
++  if (1 < gids_count)
++    {
++      result = func (BASE "dir/file", -1, gids[1]);
++      if (result == 0)
++        ASSERT (func (BASE "dir/file", -1, st1.st_gid) == 0);
++      else if (errno == EINVAL)
++        gids_count = 1;
++      else
++        ASSERT (result == 0);
++    }
+   if (1 < gids_count)
+     {
+       ASSERT (gids[1] != st1.st_gid);
+diff --git a/gnulib-tests/test-lchown.h b/gnulib-tests/test-lchown.h
+index ad06fc9b6c47..e2ea2a8096a0 100644
+--- a/gnulib-tests/test-lchown.h
++++ b/gnulib-tests/test-lchown.h
+@@ -154,6 +154,19 @@ test_lchown (int (*func) (char const *, uid_t, gid_t), bool print)
+      But if we belong to only one group, then we fall back on the
+      other observable effect of lchown: the ctime must be updated.  */
+   gids_count = mgetgroups (NULL, st1.st_gid, &gids);
++  /* Linux reports an unmapped supplementary group through getgroups,
++     but rejects that group in chown.  Use the single-group test in
++     that case.  */
++  if (1 < gids_count)
++    {
++      result = func (BASE "dir/file", -1, gids[1]);
++      if (result == 0)
++        ASSERT (func (BASE "dir/file", -1, st1.st_gid) == 0);
++      else if (errno == EINVAL)
++        gids_count = 1;
++      else
++        ASSERT (result == 0);
++    }
+   if (1 < gids_count)
+     {
+       ASSERT (gids[1] != st1.st_gid);
+-- 
+2.56.0
+

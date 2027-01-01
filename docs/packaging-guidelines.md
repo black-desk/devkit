@@ -4,8 +4,10 @@
   used in multiple places.
 - Fetch sources from upstream. Pin archives with SHA-256 and Git sources with a
   full commit hash. If a pinned commit corresponds to an upstream release,
-  record the release version or tag in a comment beside the pin. Vendor upstream
-  source files only when necessary.
+  record the release version or tag in a comment beside the pin.
+- Package reusable dependencies separately and declare them in recipes. Do not
+  vendor source files or build bundled copies of those dependencies. Explain any
+  unavoidable exception beside the recipe setting.
 - Use numbered `.patch` files in recipe application order, such as
   `0001-fix-install-path.patch`. Use `git format-patch` format with the author,
   date, subject and a commit message explaining the change.

@@ -1,0 +1,58 @@
+schema_version: 1
+
+context:
+  version: "8.3"
+
+package:
+  name: readline
+  version: ${{ version }}
+
+source:
+  - url: https://ftp.gnu.org/gnu/readline/readline-${{ version }}.tar.gz
+    sha256: fe5383204467828cd495ee8d1d3c037a7eba1389c22bc6a041f627976f9061cc
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+    env:
+      LIBRARY_VERSION: ${{ version }}
+
+requirements:
+  build:
+    - clang 23.1.*
+    - devkit-clang-env 1.0.*
+    - make 4.4.*
+    - sysroot_linux-64 ==2.28
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+  host:
+    - ncurses 6.6.*
+  run:
+    - __glibc >=2.28
+    - ncurses >=6.6,<7
+  run_exports:
+    strong:
+      - readline >=8.3,<9
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+  - package_contents:
+      files:
+        - lib/devkit/include/readline-8.3/readline/readline.h
+        - lib/devkit/lib/libreadline.so.8
+        - lib/devkit/lib/libhistory.so.8
+
+about:
+  homepage: https://www.gnu.org/software/readline/
+  license: GPL-3.0-or-later
+  license_file: COPYING
+  summary: GNU command-line editing and history libraries
