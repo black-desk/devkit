@@ -1,0 +1,49 @@
+schema_version: 1
+
+package:
+  name: libsigsegv
+  version: "2.16"
+
+source:
+  - url: https://ftp.gnu.org/gnu/libsigsegv/libsigsegv-2.16.tar.gz
+    sha256: f8b2fac06c091fc29d6474733d118dc163ed7cd6be4783240d31ad7af11efa30
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+
+requirements:
+  build:
+    - clang 23.1.*
+    - devkit-clang-env 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+    - make 4.4.*
+    - sysroot_linux-64 ==2.28
+  run:
+    - __glibc >=2.28
+  run_exports:
+    strong:
+      - libsigsegv >=2.16,<3
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+  - package_contents:
+      files:
+        - lib/devkit/include/libsigsegv-2.16/sigsegv.h
+        - lib/devkit/lib/libsigsegv.so.2
+
+about:
+  homepage: https://www.gnu.org/software/libsigsegv/
+  license: GPL-2.0-or-later
+  license_file: COPYING
+  summary: GNU library for handling memory access faults and stack overflow

@@ -1,0 +1,37 @@
+From d8252e26109eb29102624121ef29e5c3effabb58 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 21:39:44 +0800
+Subject: [PATCH] updatedb: Create the default database directory on first use
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Conda drops empty directories, including localstatedir created by
+make install. On a clean prefix updatedb cannot open locatedb.n.
+
+Create the parent directory for the default database when updatedb
+runs. Leave paths supplied via --output or LOCATE_DB under the
+caller’s control.
+---
+ locate/updatedb.sh | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/locate/updatedb.sh b/locate/updatedb.sh
+index 4014a4bfad66..799be781e5cd 100644
+--- a/locate/updatedb.sh
++++ b/locate/updatedb.sh
+@@ -181,8 +181,12 @@ done
+ test -z "$PRUNEREGEX" &&
+   PRUNEREGEX=`echo $PRUNEPATHS|sed -e 's,^,\\\(^,' -e 's, ,$\\\)\\\|\\\(^,g' -e 's,$,$\\\),'`
+ 
+-# The database file to build.
+-: ${LOCATE_DB=@LOCATE_DB@}
++# The database file to build. A package installer may omit empty
++# directories, so create the default database parent on first use.
++if test "${LOCATE_DB+x}" != x; then
++    LOCATE_DB='@LOCATE_DB@'
++    mkdir -p -- "$(dirname -- "$LOCATE_DB")" || exit 1
++fi
+ 
+ # Directory to hold intermediate files.
+ if test -z "$TMPDIR"; then
