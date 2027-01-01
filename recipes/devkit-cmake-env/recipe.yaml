@@ -9,17 +9,21 @@ source:
   - path: ../../LICENSES/MIT.txt
 
 build:
-  number: 1
+  number: 2
   string: h${{ hash }}_${{ build_number }}
   noarch: generic
   dynamic_linking:
     binary_relocation: false
   script:
-    - install -d -m 0755 "${PREFIX}/lib/devkit/share/devkit"
-    - install -m 0644 "${SRC_DIR}/cmake-env.sh" "${PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
+    - source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+    - devkit_start_install
+    - install -d -m 0755 "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit"
+    - install -m 0644 "${SRC_DIR}/cmake-env.sh" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
+    - devkit_finish_install
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - bash 5.3.*
     - coreutils 9.9.*
 

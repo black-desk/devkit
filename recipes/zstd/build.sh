@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
@@ -18,7 +21,8 @@ devkit_cmake_configure_package -S build/cmake -B devkit-build-tree \
   -DZSTD_BUILD_TESTS=ON
 cmake --build devkit-build-tree --parallel "${CPU_COUNT}"
 ctest --test-dir devkit-build-tree --output-on-failure --parallel "${CPU_COUNT}"
-cmake --install devkit-build-tree
+devkit_cmake_install devkit-build-tree
 make -C contrib/pzstd -j"${CPU_COUNT}" LDFLAGS="${LDFLAGS}" all
-install -m 0755 contrib/pzstd/pzstd "${PREFIX}/bin/pzstd"
-devkit-finalize-elf "${PREFIX}"
+install -m 0755 contrib/pzstd/pzstd "${DEVKIT_INSTALL_PREFIX}/bin/pzstd"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

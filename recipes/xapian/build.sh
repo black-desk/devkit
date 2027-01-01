@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
@@ -16,7 +19,8 @@ LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" ./configure --prefix="${PREFIX}" --li
   --includedir="${PREFIX}/lib/devkit/include/xapian-1.4.32" --datarootdir="${PREFIX}/lib/devkit/share" --disable-static --disable-documentation
 make -j"${CPU_COUNT}"
 # Install xapian-config off PATH while leaving the native CLI tools public.
-make install bin_SCRIPTS=
-make install-binSCRIPTS bindir="${PREFIX}/lib/devkit/libexec/xapian/bin"
+make DESTDIR="${DEVKIT_DESTDIR}" install bin_SCRIPTS=
+make DESTDIR="${DEVKIT_DESTDIR}" install-binSCRIPTS bindir="${PREFIX}/lib/devkit/libexec/xapian/bin"
 
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

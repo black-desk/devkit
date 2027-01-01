@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 install_args=(
@@ -16,5 +19,6 @@ make -j"${CPU_COUNT}" "${install_args[@]}"
 # The full suite needs CUnit and the checkpolicy source tree. Run the CIL
 # regressions that the standalone libsepol release can build independently.
 make -C tests test-conditional-count test-cil-empty-allowx test-cil-permissionx-range
-make "${install_args[@]}" install
-devkit-finalize-elf "${PREFIX}"
+make "${install_args[@]}" DESTDIR="${DEVKIT_DESTDIR}" install
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

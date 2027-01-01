@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -33,7 +36,8 @@ export CPPFLAGS="${CPPFLAGS} -I${PREFIX}/lib/devkit/include/krb5-1.22.2"
 # cd2nroff writes SOURCE_DATE_EPOCH into the installed manual pages.
 export SOURCE_DATE_EPOCH=1788307200 # 2026-09-02 UTC, upstream release archive
 make -j"${CPU_COUNT}"
-make install configbindir="${PREFIX}/lib/devkit/libexec/curl/bin" pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
-rm -rf "${PREFIX}/lib/cmake/CURL"
-rm -f "${PREFIX}/lib/devkit/lib/libcurl.la" "${PREFIX}/bin/wcurl"
-devkit-finalize-elf "${PREFIX}"
+make DESTDIR="${DEVKIT_DESTDIR}" install configbindir="${PREFIX}/lib/devkit/libexec/curl/bin" pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
+rm -rf "${DEVKIT_INSTALL_PREFIX}/lib/cmake/CURL"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/libcurl.la" "${DEVKIT_INSTALL_PREFIX}/bin/wcurl"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

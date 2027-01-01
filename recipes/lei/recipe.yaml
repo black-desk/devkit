@@ -53,6 +53,7 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - patchelf 0.19.*

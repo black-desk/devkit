@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${PERL_VERSION:?rattler-build must provide PERL_VERSION}"
@@ -78,6 +81,7 @@ PATH="${TEST_PATH}" LD_LIBRARY_PATH="${build_library_path}" make test_harness \
 
 # Install the original Config modules. The merged prefix lets rattler-build
 # record their tool paths for normal Conda prefix replacement on installation.
-LD_LIBRARY_PATH="${build_library_path}" make install -j"${CPU_COUNT}"
+LD_LIBRARY_PATH="${build_library_path}" make DESTDIR="${DEVKIT_DESTDIR}" install -j"${CPU_COUNT}"
 
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

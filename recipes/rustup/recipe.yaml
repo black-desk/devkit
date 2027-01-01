@@ -28,6 +28,7 @@ build:
 # patchelf is a packaging tool supplied by the locked Pixi environment.
 requirements:
   build:
+    - devkit-install 1.0.*
     - bash 5.3.*
     - coreutils 9.9.*
   host:

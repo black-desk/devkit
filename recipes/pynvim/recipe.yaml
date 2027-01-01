@@ -32,6 +32,7 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - sysroot_linux-64 ==2.28
@@ -41,7 +42,7 @@ requirements:
     - coreutils 9.9.*
     - findutils 4.11.*
   host:
-    - python 3.14.*
+    - python[version="3.14.*",build_number=">=20"]
     - libcxx 23.1.*
     - llvm-libgcc 23.1.*
   run:

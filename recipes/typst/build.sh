@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
@@ -32,25 +35,26 @@ export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 export GEN_ARTIFACTS="${SRC_DIR}/cli-artifacts"
 
 mkdir -p "${RUSTUP_HOME}" "${CARGO_HOME}" "${CARGO_TARGET_DIR}" \
-	"${PREFIX}/bin" "${PREFIX}/lib/devkit/share/man/man1" \
-	"${PREFIX}/lib/devkit/share/bash-completion/completions" \
-	"${PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
-	"${PREFIX}/lib/devkit/share/zsh/site-functions" \
-	"${PREFIX}/etc/conda/env_vars.d"
+	"${DEVKIT_INSTALL_PREFIX}/bin" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/man/man1" \
+	"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions" \
+	"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
+	"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions" \
+	"${DEVKIT_INSTALL_PREFIX}/etc/conda/env_vars.d"
 devkit_rustup toolchain install "${RUST_TOOLCHAIN}" --profile minimal --no-self-update
 RUSTC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustc)"
 RUSTDOC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustdoc)"
 export RUSTC RUSTDOC
 devkit_rustup run "${RUST_TOOLCHAIN}" cargo build --locked --release --package typst-cli
 
-install -m 0755 "${CARGO_TARGET_DIR}/release/typst" "${PREFIX}/bin/typst"
-install -m 0644 "${GEN_ARTIFACTS}/"*.1 "${PREFIX}/lib/devkit/share/man/man1/"
-"${PREFIX}/bin/typst" completions bash >"${PREFIX}/lib/devkit/share/bash-completion/completions/typst"
-"${PREFIX}/bin/typst" completions fish >"${PREFIX}/lib/devkit/share/fish/vendor_completions.d/typst.fish"
-"${PREFIX}/bin/typst" completions zsh >"${PREFIX}/lib/devkit/share/zsh/site-functions/_typst"
+install -m 0755 "${CARGO_TARGET_DIR}/release/typst" "${DEVKIT_INSTALL_PREFIX}/bin/typst"
+install -m 0644 "${GEN_ARTIFACTS}/"*.1 "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/man/man1/"
+"${DEVKIT_INSTALL_PREFIX}/bin/typst" completions bash >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions/typst"
+"${DEVKIT_INSTALL_PREFIX}/bin/typst" completions fish >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d/typst.fish"
+"${DEVKIT_INSTALL_PREFIX}/bin/typst" completions zsh >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions/_typst"
 # Expose the channel's local package and font directories through Conda's
 # environment-variable metadata.
-cat >"${PREFIX}/etc/conda/env_vars.d/typst.json" <<EOF
+cat >"${DEVKIT_INSTALL_PREFIX}/etc/conda/env_vars.d/typst.json" <<EOF
 {"TYPST_PACKAGE_PATH": "${PREFIX}/lib/devkit/share/typst/packages", "TYPST_FONT_PATHS": "${PREFIX}/lib/devkit/share/fonts"}
 EOF
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

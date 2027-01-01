@@ -16,12 +16,13 @@ build:
     file: build.sh
 requirements:
   build:
+    - devkit-install 1.0.*
     - uv 0.12.*
     - bash 5.3.*
     - coreutils 9.9.*
     - findutils 4.11.*
   host:
-    - python 3.14.*
+    - python[version="3.14.*",build_number=">=20"]
   run:
     - python ==3.14.8
     - __glibc >=2.28

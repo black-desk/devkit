@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -18,7 +21,8 @@ export CPPFLAGS="${CPPFLAGS} -I${PREFIX}/lib/devkit/include/ncurses-6.6 -I${PREF
   --sbindir="${PREFIX}/lib/devkit/sbin" --libdir="${PREFIX}/lib/devkit/lib" --includedir="${PREFIX}/lib/devkit/include/libedit-${LIBRARY_VERSION}" --disable-static
 make -j"${CPU_COUNT}"
 make check
-make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
+make DESTDIR="${DEVKIT_DESTDIR}" install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
 # The seed also avoids the manual-page name shared with readline.
-rm -f "${PREFIX}/lib/devkit/share/man/man3/history.3" "${PREFIX}/lib/devkit/lib/libedit.la"
-devkit-finalize-elf "${PREFIX}"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/man/man3/history.3" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/libedit.la"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

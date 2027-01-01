@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
@@ -18,15 +21,16 @@ export GPGRT_CONFIG="${gpgrt_prefix}/bin/gpgrt-config"
 ./configure --prefix="${PREFIX}" --libdir="${PREFIX}/lib/devkit/lib" \
   --includedir="${PREFIX}/lib/devkit/include/gpgme-1.24.2" --datarootdir="${PREFIX}/lib/devkit/share" --disable-static --enable-languages=cl --disable-gpg-test --disable-gpgsm-test --disable-gpgconf-test --disable-g13-test
 make -j"${CPU_COUNT}"
-make install bindir="${PREFIX}/lib/devkit/libexec/gpgme/bin"
+make DESTDIR="${DEVKIT_DESTDIR}" install bindir="${PREFIX}/lib/devkit/libexec/gpgme/bin"
 # New GPGME defaults to gpgrt-config; GMime 3.2 still uses this generated
 # compatibility helper. Install it through its upstream target off PATH.
-make -C src install-binSCRIPTS bin_SCRIPTS=gpgme-config \
+make -C src DESTDIR="${DEVKIT_DESTDIR}" install-binSCRIPTS bin_SCRIPTS=gpgme-config \
   bindir="${PREFIX}/lib/devkit/libexec/gpgme/bin"
 
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
 
 # The private tools use libgpgme and its channel dependencies.
 for helper in gpgme-json gpgme-tool; do
-  patchelf --set-rpath '$ORIGIN/../../../lib' "${PREFIX}/lib/devkit/libexec/gpgme/bin/${helper}"
+  patchelf --set-rpath '$ORIGIN/../../../lib' "${DEVKIT_INSTALL_PREFIX}/lib/devkit/libexec/gpgme/bin/${helper}"
 done
+devkit_finish_install

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -25,16 +28,17 @@ cd src
   --with-keyutils=yes --without-system-verto --enable-nls
 make -j"${CPU_COUNT}"
 # MIT Makefiles use PKGCONFIG_DIR, unlike Automake's pkgconfigdir.
-make install KRB5_CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/krb5/bin" PKGCONFIG_DIR="${PREFIX}/lib/devkit/lib/pkgconfig"
+make DESTDIR="${DEVKIT_DESTDIR}" install KRB5_CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/krb5/bin" PKGCONFIG_DIR="${PREFIX}/lib/devkit/lib/pkgconfig"
 cd ..
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
 
 # These Kerberos ELF tools need the private libdir. sbin also contains the
 # krb5-send-pr shell script and commands installed by dependencies.
 for tool in gss-server kadmin.local kadmind kdb5_util kprop kpropd kproplog \
   krb5kdc sim_server sserver uuserver; do
-  patchelf --set-rpath '$ORIGIN/../lib' "${PREFIX}/lib/devkit/sbin/${tool}"
+  patchelf --set-rpath '$ORIGIN/../lib' "${DEVKIT_INSTALL_PREFIX}/lib/devkit/sbin/${tool}"
 done
-for plugin in "${PREFIX}/lib/devkit/lib/krb5/plugins/"*/*.so; do
+for plugin in "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/krb5/plugins/"*/*.so; do
   patchelf --set-rpath '$ORIGIN/../../..' "${plugin}"
 done
+devkit_finish_install

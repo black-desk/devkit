@@ -20,6 +20,7 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - gawk 5.4.*
     - coreutils 9.9.*

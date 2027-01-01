@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -29,8 +32,8 @@ mkdir -p \
   "${RUSTUP_HOME}" \
   "${CARGO_HOME}" \
   "${CARGO_TARGET_DIR}" \
-  "${PREFIX}/bin" \
-  "${PREFIX}/lib/devkit/share/man/man1"
+  "${DEVKIT_INSTALL_PREFIX}/bin" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/man/man1"
 
 devkit_rustup toolchain install "${RUST_TOOLCHAIN}" \
   --profile minimal \
@@ -54,6 +57,7 @@ devkit_rustup run "${RUST_TOOLCHAIN}" cargo build \
 
 binary="${CARGO_TARGET_DIR}/release/difft"
 test -x "${binary}"
-install -m 0755 "${binary}" "${PREFIX}/bin/difft"
-install -m 0644 difft.1 "${PREFIX}/lib/devkit/share/man/man1/difft.1"
-devkit-finalize-elf "${PREFIX}"
+install -m 0755 "${binary}" "${DEVKIT_INSTALL_PREFIX}/bin/difft"
+install -m 0644 difft.1 "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/man/man1/difft.1"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

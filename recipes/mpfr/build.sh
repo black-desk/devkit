@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
@@ -17,7 +20,8 @@ make -j"${CPU_COUNT}"
 # The upstream tests load the channel's GMP with the build-tree MPFR.
 LD_LIBRARY_PATH="${gmp_lib}" make -j"${CPU_COUNT}" check
 # Leave the shared Info index to the environment's package manager.
-make install AM_UPDATE_INFO_DIR=no
+make DESTDIR="${DEVKIT_DESTDIR}" install AM_UPDATE_INFO_DIR=no
 # Libtool's archive records the build-time install directory.
-rm -f "${PREFIX}/lib/devkit/lib/libmpfr.la"
-devkit-finalize-elf "${PREFIX}"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/libmpfr.la"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

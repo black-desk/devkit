@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
@@ -19,5 +22,6 @@ devkit_cmake_configure_package -S . -B build \
 # Keep standalone tests enabled without depending on host sshd or Docker.
 cmake --build build --parallel "${CPU_COUNT}"
 ctest --test-dir build --output-on-failure
-cmake --install build
-devkit-finalize-elf "${PREFIX}"
+devkit_cmake_install build
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

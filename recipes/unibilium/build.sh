@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
@@ -14,4 +17,5 @@ devkit_cmake_configure_package -S . -B build \
 	-DBUILD_SHARED_LIBS=ON \
 	'-DTERMINFO_DIRS=/etc/terminfo:/lib/terminfo:/usr/share/terminfo:/usr/lib/terminfo'
 cmake --build build --parallel "${CPU_COUNT}"
-cmake --install build
+devkit_cmake_install build
+devkit_finish_install

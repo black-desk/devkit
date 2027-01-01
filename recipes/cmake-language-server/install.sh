@@ -5,8 +5,8 @@ set -euxo pipefail
 : "${TOOL_COMMANDS:?}"
 export UV_NO_CONFIG=1 UV_PYTHON_DOWNLOADS=never
 export UV_CACHE_DIR="${SRC_DIR}/.uv-cache"
-export UV_TOOL_DIR="${PREFIX}/lib/devkit/share/devkit/python-tools"
-export UV_TOOL_BIN_DIR="${PREFIX}/bin"
+export UV_TOOL_DIR="${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit/python-tools"
+export UV_TOOL_BIN_DIR="${DEVKIT_INSTALL_PREFIX}/bin"
 tool_requirements="${TOOL_REQUIREMENTS:-${RECIPE_DIR}/requirements.lock}"
 "${BUILD_PREFIX}/bin/uv" tool install \
 	--python "${PREFIX}/bin/python" --link-mode copy --no-build \
@@ -20,7 +20,7 @@ tool_requirements="${TOOL_REQUIREMENTS:-${RECIPE_DIR}/requirements.lock}"
 "${BUILD_PREFIX}/bin/uv" pip check --python "${UV_TOOL_DIR}/${TOOL_DISTRIBUTION}/bin/python"
 for command in ${TOOL_COMMANDS}; do
 	ln -sfn "../lib/devkit/share/devkit/python-tools/${TOOL_DISTRIBUTION}/bin/${command}" \
-		"${PREFIX}/bin/${command}"
+		"${DEVKIT_INSTALL_PREFIX}/bin/${command}"
 done
 rm -f "${UV_TOOL_DIR}/.lock" "${UV_TOOL_DIR}/.gitignore"
 mkdir -p "${SRC_DIR}/licenses"

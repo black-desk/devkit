@@ -26,6 +26,7 @@ build:
     binary_relocation: false
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - patchelf 0.19.*
@@ -37,6 +38,9 @@ requirements:
     - coreutils 9.9.*
     - grep 3.12.*
     - sed 4.9.*
+  host:
+    # Rattler-Build requires explicit package paths to resolve, including cert.pem.
+    - ca-certificates >=2026.09.25
   run:
     - ca-certificates >=2026.09.25
   run_exports:

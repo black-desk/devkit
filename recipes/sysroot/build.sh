@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 : "${SYSROOT_TRIPLET:?rattler-build must provide sysroot_triplet}"
 
-SYSROOT="${PREFIX}/${SYSROOT_TRIPLET}/sysroot"
+SYSROOT="${DEVKIT_INSTALL_PREFIX}/${SYSROOT_TRIPLET}/sysroot"
 mkdir -p "${SYSROOT}"
 
 extract_rpm() {
@@ -100,3 +103,4 @@ ln -s usr/lib64 lib64
 # needing NIS should depend on a separately packaged channel libnsl instead.
 # https://github.com/conda-forge/rasterio-feedstock/issues/220
 rm -f usr/include/rpcsvc/yp*
+devkit_finish_install

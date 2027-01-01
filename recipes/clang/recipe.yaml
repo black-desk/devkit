@@ -26,10 +26,11 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - patchelf 0.19.*
-    - devkit-cmake-env 1.0.*
+    - devkit-cmake-env[version="1.0.*",build_number=">=2"]
     - cmake 3.31.*
     - ninja 1.13.*
     - sysroot_linux-64 ==2.28

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -31,6 +34,7 @@ export LDFLAGS="${LDFLAGS} -lgcc_s"
   --disable-static --enable-app --with-zlib --with-openssl --with-libev --with-libcares
 make -j"${CPU_COUNT}"
 make check
-make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
-find "${PREFIX}" -name '*.la' -delete
-devkit-finalize-elf "${PREFIX}"
+make DESTDIR="${DEVKIT_DESTDIR}" install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
+find "${DEVKIT_INSTALL_PREFIX}" -name '*.la' -delete
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

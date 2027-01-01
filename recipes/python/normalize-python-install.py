@@ -9,22 +9,24 @@ recipe differ. uv also stamps the install time into every uv_cache.json.
 
 Called from a build script with the prefix, this compiles the recipe's own .py
 files in place before packaging, so rattler-build finds every .pyc and adds
-none, using the interpreter that will run them so co_filename is the
-installation path. The bytecode uses checked hash invalidation, the mode CPython
-selects for reproducible builds: the header holds the source hash instead of
-the source mtime, so the files stay valid whatever mtimes the installer writes.
+none. With --installed-prefix, co_filename uses the final installation prefix
+and uv-generated paths refer to that prefix as well. The bytecode uses checked
+hash invalidation, the mode CPython selects for reproducible builds: the header
+holds the source hash instead of the source mtime, so the files stay valid
+whatever mtimes the installer writes.
 uv_cache.json timestamps are pinned to the fixed epoch and their RECORD lines
 are updated to match.
 
 Files that installed packages own, as listed under conda-meta, are left alone;
 they belong to their packages and are not part of the new files anyway.
 
-usage: normalize-python-install.py --python PYTHON PREFIX [PREFIX ...]
+usage: normalize-python-install.py --python PYTHON [--installed-prefix PREFIX] ROOT [ROOT ...]
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -58,9 +60,9 @@ def is_own_file(path: Path, prefix: Path, owned: set[str]) -> bool:
     return True
 
 
-def normalize_uv_cache(prefix: Path, owned: set[str]) -> int:
-    """Pin the install time in uv_cache.json files and fix their RECORD lines."""
-    count = 0
+def normalize_uv_cache(prefix: Path, owned: set[str]) -> set[Path]:
+    """Pin the install time in uv_cache.json files."""
+    updated = set()
     for cache in prefix.rglob("uv_cache.json"):
         if cache.parent.suffix != ".dist-info":
             continue
@@ -70,22 +72,62 @@ def normalize_uv_cache(prefix: Path, owned: set[str]) -> int:
         data = SECS.sub(b'"secs_since_epoch":%d' % FIXED_MTIME, data)
         data = NANOS.sub(b'"nanos_since_epoch":0', data)
         cache.write_bytes(data)
-        record = cache.parent / "RECORD"
-        if record.exists():
-            key = f"{cache.parent.name}/uv_cache.json,"
-            digest = urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=")
-            entry = f"{key}sha256={digest.decode()},{len(data)}"
-            lines = record.read_text().splitlines()
-            replaced = False
-            for index, line in enumerate(lines):
-                if line.startswith(key):
-                    lines[index] = entry
-                    replaced = True
-            if not replaced:
-                print(f"warning: no RECORD entry for {cache}", file=sys.stderr)
-            record.write_text("\n".join(lines) + "\n")
-        count += 1
-    return count
+        updated.add(cache)
+    return updated
+
+
+def relocate_uv_paths(prefix: Path, installed_prefix: Path) -> set[Path]:
+    """Fix scripts, receipts and links created by uv in the staged tree."""
+    old = os.fsencode(prefix)
+    new = os.fsencode(installed_prefix)
+    updated = set()
+    for link in prefix.rglob("*"):
+        if not link.is_symlink():
+            continue
+        target = link.readlink()
+        if target.is_relative_to(prefix):
+            link.unlink()
+            link.symlink_to(os.path.relpath(target, link.parent))
+    tools = prefix / "lib/devkit/share/devkit/python-tools"
+    # uv patches standalone CPython's sysconfig data using the extraction
+    # location. Tools installed into virtualenvs also record their location.
+    paths = list(prefix.glob("lib/uv-python/*/lib/python*/_sysconfigdata_*.py"))
+    for tool in tools.glob("*"):
+        paths.extend(
+            [*tool.glob("bin/*"), tool / "uv-receipt.toml", tool / "pyvenv.cfg"]
+        )
+    for path in paths:
+        if path.is_symlink() or not path.is_file():
+            continue
+        data = path.read_bytes()
+        if old not in data:
+            continue
+        # uv emits text metadata, entry points and activators. A binary
+        # executable shipped by a wheel cannot be relocated here.
+        data.decode("utf-8")
+        path.write_bytes(data.replace(old, new))
+        updated.add(path)
+    return updated
+
+
+def update_records(prefix: Path, updated: set[Path]) -> None:
+    """Refresh wheel hashes for rewritten entry points and uv metadata."""
+    updated = {path.absolute() for path in updated}
+    for record in prefix.rglob("*.dist-info/RECORD"):
+        site_packages = record.parent.parent
+        with record.open(newline="") as stream:
+            rows = list(csv.reader(stream))
+        changed = False
+        for row in filter(None, rows):
+            path = Path(os.path.abspath(site_packages / row[0]))
+            if path in updated:
+                data = path.read_bytes()
+                digest = urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=")
+                row[1:] = [f"sha256={digest.decode()}", str(len(data))]
+                changed = True
+        if changed:
+            with record.open("w", newline="") as stream:
+                csv.writer(stream, lineterminator="\n").writerows(rows)
 
 
 def own_sources(prefix: Path, owned: set[str]) -> list[Path]:
@@ -108,7 +150,7 @@ def own_sources(prefix: Path, owned: set[str]) -> list[Path]:
     return sorted(sources)
 
 
-def compile_sources(python: str, prefix: Path, owned: set[str]) -> None:
+def compile_sources(prefix: Path, installed_prefix: Path, owned: set[str]) -> None:
     """Compile the recipe's .py files in place with checked hash invalidation."""
     sources = own_sources(prefix, owned)
     failed = 0
@@ -116,6 +158,7 @@ def compile_sources(python: str, prefix: Path, owned: set[str]) -> None:
         try:
             py_compile.compile(
                 str(path),
+                dfile=str(installed_prefix / path.relative_to(prefix)),
                 doraise=True,
                 optimize=-1,
                 invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH,
@@ -138,6 +181,9 @@ def main() -> None:
     parser.add_argument(
         "--no-compile", action="store_true", help="only pin uv_cache.json"
     )
+    parser.add_argument(
+        "--installed-prefix", type=Path, help="final prefix for staged files"
+    )
     parser.add_argument("prefixes", nargs="+", type=Path)
     args = parser.parse_args()
     # py_compile writes bytecode for the interpreter that runs it, so run with
@@ -148,11 +194,13 @@ def main() -> None:
         )
     for prefix in args.prefixes:
         owned = dependency_files(prefix)
-        count = normalize_uv_cache(prefix, owned)
-        if count:
-            print(f"{prefix}: pinned {count} uv_cache.json")
+        updated = normalize_uv_cache(prefix, owned)
+        if args.installed_prefix is not None:
+            updated.update(relocate_uv_paths(prefix, args.installed_prefix))
+        if updated:
+            update_records(prefix, updated)
         if not args.no_compile:
-            compile_sources(args.python, prefix, owned)
+            compile_sources(prefix, args.installed_prefix or prefix, owned)
 
 
 if __name__ == "__main__":

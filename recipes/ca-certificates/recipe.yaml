@@ -19,11 +19,15 @@ build:
   number: 17
   string: h${{ hash }}_${{ build_number }}
   script:
-    - mkdir -p "${PREFIX}/lib/devkit/etc/ssl/certs"
-    - install -m 0644 "${SRC_DIR}/cacert.pem" "${PREFIX}/lib/devkit/etc/ssl/certs/ca-certificates.crt"
+    - source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+    - devkit_start_install
+    - mkdir -p "${DEVKIT_INSTALL_PREFIX}/lib/devkit/etc/ssl/certs"
+    - install -m 0644 "${SRC_DIR}/cacert.pem" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/etc/ssl/certs/ca-certificates.crt"
+    - devkit_finish_install
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - bash 5.3.*
     - coreutils 9.9.*
 

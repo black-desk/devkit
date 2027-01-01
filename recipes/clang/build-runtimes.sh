@@ -7,14 +7,16 @@ RUNTIME_LINK_FLAGS="--start-no-unused-arguments ${LINK_FLAGS} --end-no-unused-ar
 # The private fuzzer libc++ supplies its own C++ headers. In particular, do
 # not inherit the recipe's clang.cfg, which also adds installed libc++ headers.
 PRIVATE_LIBCXX_FLAGS="--start-no-unused-arguments --no-default-config --sysroot=${SYSROOT} --gcc-toolchain=${PREFIX}/lib/devkit/share/devkit/no-gcc --rtlib=compiler-rt --end-no-unused-arguments -O2 -fPIC"
-# Sanitizer DSOs in lib/linux find the channel unwinder in the parent directory.
+# Find the LLVM configuration just installed into staging. Sanitizer DSOs in
+# lib/linux find the channel unwinder in the parent directory after installation.
 CFLAGS="${RUNTIME_C_FLAGS}" CXXFLAGS="${RUNTIME_C_FLAGS}" \
 ASMFLAGS="${RUNTIME_C_FLAGS}" LDFLAGS="${RUNTIME_LINK_FLAGS}" \
 devkit_cmake_configure -S "${SRC_DIR}/compiler-rt" -B runtime-build \
   '-DCMAKE_INSTALL_RPATH=$ORIGIN/..' \
   -DCMAKE_OBJCOPY="${OBJCOPY}" \
   -DCMAKE_LINKER="${LD}" \
-  -DLLVM_CMAKE_DIR="${PREFIX}/lib/devkit/lib/cmake/llvm" \
+  -DCMAKE_FIND_ROOT_PATH="${DEVKIT_INSTALL_PREFIX};${SYSROOT};${PREFIX}" \
+  -DLLVM_CMAKE_DIR="${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/cmake/llvm" \
   -DPython3_EXECUTABLE="$(command -v python3)" \
   -DCOMPILER_RT_LIBCXX_C_FLAGS="${PRIVATE_LIBCXX_FLAGS}" \
   -DCOMPILER_RT_LIBCXX_CXX_FLAGS="${PRIVATE_LIBCXX_FLAGS}" \
@@ -30,9 +32,9 @@ devkit_cmake_configure -S "${SRC_DIR}/compiler-rt" -B runtime-build \
   -DCOMPILER_RT_INSTALL_DATA_DIR="${PREFIX}/lib/devkit/lib/clang/23/share" \
   -DCOMPILER_RT_INSTALL_BINARY_DIR="${PREFIX}/lib/devkit/libexec/compiler-rt/bin"
 cmake --build runtime-build --parallel "${JOBS}"
-cmake --install runtime-build
+devkit_cmake_install runtime-build
 # llvm-libgcc owns builtins and CRT; do not duplicate those files here.
 for runtime in asan ubsan_standalone tsan profile fuzzer xray; do
-  test -f "${PREFIX}/lib/devkit/lib/linux/libclang_rt.${runtime}-x86_64.a"
+  test -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/linux/libclang_rt.${runtime}-x86_64.a"
 done
-test -f "${PREFIX}/lib/devkit/lib/linux/liborc_rt-x86_64.a"
+test -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/linux/liborc_rt-x86_64.a"

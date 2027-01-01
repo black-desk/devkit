@@ -21,6 +21,7 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - go 1.27.*
     - bash 5.3.*
     - coreutils 9.9.*

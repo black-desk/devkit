@@ -17,11 +17,15 @@ build:
   number: 16
   string: h${{ hash }}_${{ build_number }}
   script:
-    - install -d -m 0755 "${PREFIX}/lib/devkit/share/rust-toolchain"
-    - install -m 0644 "${SRC_DIR}/version" "${PREFIX}/lib/devkit/share/rust-toolchain/version"
+    - source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+    - devkit_start_install
+    - install -d -m 0755 "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/rust-toolchain"
+    - install -m 0644 "${SRC_DIR}/version" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/rust-toolchain/version"
+    - devkit_finish_install
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - bash 5.3.*
     - coreutils 9.9.*
 

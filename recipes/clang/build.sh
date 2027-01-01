@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
@@ -51,21 +54,22 @@ devkit_cmake_configure_package -S "${SRC_DIR}/llvm" -B build \
 # pool still limits concurrent memory-heavy link tasks to two.
 JOBS="${CPU_COUNT}"
 cmake --build build --parallel "${JOBS}"
-cmake --install build
-devkit-finalize-elf "${PREFIX}"
+devkit_cmake_install build
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
 # llvm-config runs from the private tool directory, three levels below lib/devkit.
-patchelf --set-rpath '$ORIGIN/../../../lib' "${PREFIX}/lib/devkit/libexec/llvm/bin/llvm-config"
+patchelf --set-rpath '$ORIGIN/../../../lib' "${DEVKIT_INSTALL_PREFIX}/lib/devkit/libexec/llvm/bin/llvm-config"
 
 # Keep the early bootstrap unwinder minimal; user-facing compiler runtimes
 # are built here, after channel libc++ is available, without a dependency cycle.
 source "${RECIPE_DIR}/build-runtimes.sh"
 
 # Runtime objects are owned by llvm-libgcc, not duplicated in the compiler.
-mkdir -p "${PREFIX}/lib/devkit/lib/clang/23/lib"
-ln -s ../../../linux "${PREFIX}/lib/devkit/lib/clang/23/lib/linux"
+mkdir -p "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/clang/23/lib"
+ln -s ../../../linux "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/clang/23/lib/linux"
 
-install -d "${PREFIX}/lib/devkit/share/devkit"
-install -m 0644 "${RECIPE_DIR}/clang.cfg" "${PREFIX}/lib/devkit/share/devkit/clang.cfg"
+install -d "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit"
+install -m 0644 "${RECIPE_DIR}/clang.cfg" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit/clang.cfg"
 for driver in clang clang++; do
-  install -m 0644 "${RECIPE_DIR}/host.cfg" "${PREFIX}/bin/${driver}.cfg"
+  install -m 0644 "${RECIPE_DIR}/host.cfg" "${DEVKIT_INSTALL_PREFIX}/bin/${driver}.cfg"
 done
+devkit_finish_install

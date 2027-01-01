@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -34,11 +37,12 @@ ICU_CONFIG_CC=clang ICU_CONFIG_CXX=clang++ ICU_CONFIG_CPP='clang -E' \
 # Data generation runs icupkg and pkgdata with the channel's libc++ runtime.
 LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make -j"${CPU_COUNT}"
 # The data install target also runs the build-tree pkgdata against libc++.
-LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make install ICU_CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/icu/bin" \
+LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make DESTDIR="${DEVKIT_DESTDIR}" install ICU_CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/icu/bin" \
   pkglibdir="${PREFIX}/lib/devkit/lib/icu/${LIBRARY_VERSION}"
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
 
 # ICU's administration executables are installed beside the private libdir.
 for tool in escapesrc genccode gencmn gennorm2 gensprep icupkg; do
-  patchelf --set-rpath '$ORIGIN/../lib' "${PREFIX}/lib/devkit/sbin/${tool}"
+  patchelf --set-rpath '$ORIGIN/../lib' "${DEVKIT_INSTALL_PREFIX}/lib/devkit/sbin/${tool}"
 done
+devkit_finish_install

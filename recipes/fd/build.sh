@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -29,11 +32,11 @@ mkdir -p \
   "${RUSTUP_HOME}" \
   "${CARGO_HOME}" \
   "${CARGO_TARGET_DIR}" \
-  "${PREFIX}/bin" \
-  "${PREFIX}/lib/devkit/share/bash-completion/completions" \
-  "${PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
-  "${PREFIX}/lib/devkit/share/man/man1" \
-  "${PREFIX}/lib/devkit/share/zsh/site-functions"
+  "${DEVKIT_INSTALL_PREFIX}/bin" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/man/man1" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions"
 
 devkit_rustup toolchain install "${RUST_TOOLCHAIN}" \
   --profile minimal \
@@ -49,10 +52,11 @@ devkit_rustup run "${RUST_TOOLCHAIN}" cargo build \
 
 binary="${CARGO_TARGET_DIR}/release/fd"
 test -x "${binary}"
-install -m 0755 "${binary}" "${PREFIX}/bin/fd"
+install -m 0755 "${binary}" "${DEVKIT_INSTALL_PREFIX}/bin/fd"
 
-"${PREFIX}/bin/fd" --gen-completions bash >"${PREFIX}/lib/devkit/share/bash-completion/completions/fd"
-"${PREFIX}/bin/fd" --gen-completions fish >"${PREFIX}/lib/devkit/share/fish/vendor_completions.d/fd.fish"
-install -m 0644 contrib/completion/_fd "${PREFIX}/lib/devkit/share/zsh/site-functions/_fd"
-install -m 0644 doc/fd.1 "${PREFIX}/lib/devkit/share/man/man1/fd.1"
-devkit-finalize-elf "${PREFIX}"
+"${DEVKIT_INSTALL_PREFIX}/bin/fd" --gen-completions bash >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions/fd"
+"${DEVKIT_INSTALL_PREFIX}/bin/fd" --gen-completions fish >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d/fd.fish"
+install -m 0644 contrib/completion/_fd "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions/_fd"
+install -m 0644 doc/fd.1 "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/man/man1/fd.1"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

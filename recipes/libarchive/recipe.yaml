@@ -22,10 +22,11 @@ build:
       SYSROOT_TRIPLET: ${{ sysroot_triplet }}
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
-    - devkit-cmake-env 1.0.*
+    - devkit-cmake-env[version="1.0.*",build_number=">=2"]
     - cmake 3.31.*
     - ninja 1.13.*
     - pkgconf[version="3.0.*",build_number=">=18"]

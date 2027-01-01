@@ -20,7 +20,7 @@ source:
   - path: normalize-python-install.py
 
 build:
-  number: 19
+  number: 20
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -34,6 +34,7 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - uv 0.12.*
     - bash 5.3.*
     - coreutils 9.9.*

@@ -34,6 +34,7 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - bash 5.3.*
     - coreutils 9.9.*
 

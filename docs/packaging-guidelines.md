@@ -21,6 +21,11 @@
   [upstream-patches.txt](upstream-patches.txt), one repository-relative path per
   line.
 - Use `install` with an explicit mode when installing files directly.
+- Stage every file-producing output before handing it to Rattler-Build. Keep
+  `PREFIX` as the configured install prefix. Install with `DESTDIR` or write
+  files directly under `DEVKIT_INSTALL_PREFIX`. Make post-install changes in
+  that tree and call `devkit_finish_install` as the last build step. See
+  [Staged installation](development-layout.md#staged-installation).
 - Set `build.dynamic_linking.binary_relocation: false` for every package output,
   including noarch outputs. For ELF files, this disables automatic relinking and
   preserves the configured RUNPATH.

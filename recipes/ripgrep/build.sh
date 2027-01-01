@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -44,11 +47,11 @@ mkdir -p \
   "${RUSTUP_HOME}" \
   "${CARGO_HOME}" \
   "${CARGO_TARGET_DIR}" \
-  "${PREFIX}/bin" \
-  "${PREFIX}/lib/devkit/share/bash-completion/completions" \
-  "${PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
-  "${PREFIX}/lib/devkit/share/man/man1" \
-  "${PREFIX}/lib/devkit/share/zsh/site-functions"
+  "${DEVKIT_INSTALL_PREFIX}/bin" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/man/man1" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions"
 
 devkit_rustup toolchain install "${RUST_TOOLCHAIN}" \
   --profile minimal \
@@ -67,10 +70,11 @@ devkit_rustup run "${RUST_TOOLCHAIN}" cargo build \
 
 binary="${CARGO_TARGET_DIR}/release-lto/rg"
 test -x "${binary}"
-install -m 0755 "${binary}" "${PREFIX}/bin/rg"
+install -m 0755 "${binary}" "${DEVKIT_INSTALL_PREFIX}/bin/rg"
 
-"${PREFIX}/bin/rg" --generate man >"${PREFIX}/lib/devkit/share/man/man1/rg.1"
-"${PREFIX}/bin/rg" --generate complete-bash >"${PREFIX}/lib/devkit/share/bash-completion/completions/rg"
-"${PREFIX}/bin/rg" --generate complete-fish >"${PREFIX}/lib/devkit/share/fish/vendor_completions.d/rg.fish"
-"${PREFIX}/bin/rg" --generate complete-zsh >"${PREFIX}/lib/devkit/share/zsh/site-functions/_rg"
-devkit-finalize-elf "${PREFIX}"
+"${DEVKIT_INSTALL_PREFIX}/bin/rg" --generate man >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/man/man1/rg.1"
+"${DEVKIT_INSTALL_PREFIX}/bin/rg" --generate complete-bash >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions/rg"
+"${DEVKIT_INSTALL_PREFIX}/bin/rg" --generate complete-fish >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d/rg.fish"
+"${DEVKIT_INSTALL_PREFIX}/bin/rg" --generate complete-zsh >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions/_rg"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

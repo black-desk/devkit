@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
@@ -19,12 +22,13 @@ grep -Fx '#define HAVE_LIBREADLINE 1' config.h
 # The upstream tests run the build-tree gawk with channel GMP, MPFR and Readline.
 LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make check
 # Leave the shared Info index to the environment's package manager.
-make install AM_UPDATE_INFO_DIR=no
+make DESTDIR="${DEVKIT_DESTDIR}" install AM_UPDATE_INFO_DIR=no
 # Gawk loads the shared modules directly. Libtool archives carry build paths.
-rm -f "${PREFIX}/lib/devkit/lib/gawk/"*.la
-devkit-finalize-elf "${PREFIX}"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/gawk/"*.la
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
 # Extensions live one level below the private libraries. The MPFR-enabled
 # intdiv and rwarray modules load GMP and MPFR from that parent directory.
-for module in "${PREFIX}/lib/devkit/lib/gawk/"*.so; do
+for module in "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/gawk/"*.so; do
   patchelf --set-rpath '$ORIGIN/..' "${module}"
 done
+devkit_finish_install

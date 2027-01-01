@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -29,8 +32,9 @@ make -j"${CPU_COUNT}"
 # The Libtool wrappers find the new libxml2 in .libs. The library itself
 # needs the channel's libicuuc.so.78 when the test programs load it.
 LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make check
-make install configbindir="${PREFIX}/lib/devkit/libexec/libxml2/bin" \
+make DESTDIR="${DEVKIT_DESTDIR}" install configbindir="${PREFIX}/lib/devkit/libexec/libxml2/bin" \
   pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" \
   cmakedir="${PREFIX}/lib/devkit/lib/cmake/libxml2"
-rm -f "${PREFIX}/lib/devkit/lib/libxml2.la"
-devkit-finalize-elf "${PREFIX}"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/libxml2.la"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

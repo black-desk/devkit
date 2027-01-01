@@ -15,6 +15,7 @@ build:
     file: build.sh
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - sysroot_linux-64 ==2.28

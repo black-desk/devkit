@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
@@ -30,5 +33,6 @@ LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" bash -c '
 '
 # Python and Ruby bindings need SWIG and interpreter-specific build and
 # installation dependencies. The channel does not yet supply SWIG or Ruby.
-make "${install_args[@]}" install
-devkit-finalize-elf "${PREFIX}"
+make "${install_args[@]}" DESTDIR="${DEVKIT_DESTDIR}" install
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

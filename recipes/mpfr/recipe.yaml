@@ -19,6 +19,7 @@ build:
 requirements:
   # MPFR precedes gawk in the initial closure and configures with the runner's awk.
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]

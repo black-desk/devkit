@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
@@ -19,7 +22,8 @@ LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" ./configure --prefix="${PREFIX}" --li
 # The CLI and shared C API are the package interface. lieer builds matching
 # Python CFFI bindings in its own locked tool environment.
 make -j"${CPU_COUNT}" notmuch-shared
-make install-lib
-install -Dm755 notmuch-shared "${PREFIX}/bin/notmuch"
+make DESTDIR="${DEVKIT_DESTDIR}" install-lib
+install -Dm755 notmuch-shared "${DEVKIT_INSTALL_PREFIX}/bin/notmuch"
 
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

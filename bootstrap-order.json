@@ -1,4 +1,5 @@
 [
+  "devkit-install",
   "mpfr",
   "gawk",
   "devkit-check-package",

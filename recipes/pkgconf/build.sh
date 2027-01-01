@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${PKGCONF_VERSION:?rattler-build must provide PKGCONF_VERSION}"
@@ -35,9 +38,10 @@ meson test -C build --print-errorlogs
 
 # This package intentionally exposes the command-line interface only. Keeping
 # libpkgconf private avoids publishing another ordinary C library interface.
-install -d -m 0755 "${PREFIX}/bin"
-install -m 0755 build/pkgconf "${PREFIX}/bin/pkgconf"
-ln -s pkgconf "${PREFIX}/bin/pkg-config"
-install -d -m 0755 "${PREFIX}/lib/devkit/share/devkit"
-install -m 0644 "${SRC_DIR}/pkg-config-env.sh" "${PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
-devkit-finalize-elf "${PREFIX}"
+install -d -m 0755 "${DEVKIT_INSTALL_PREFIX}/bin"
+install -m 0755 build/pkgconf "${DEVKIT_INSTALL_PREFIX}/bin/pkgconf"
+ln -s pkgconf "${DEVKIT_INSTALL_PREFIX}/bin/pkg-config"
+install -d -m 0755 "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit"
+install -m 0644 "${SRC_DIR}/pkg-config-env.sh" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

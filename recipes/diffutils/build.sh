@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 # Use the packaged stack-overflow handler. The configure probe can fall back
@@ -17,5 +20,6 @@ make -j"${CPU_COUNT}"
 # The build-tree comparison tools link to the channel's libsigsegv.
 LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make -j"${CPU_COUNT}" check
 # Conda environments can share this Info directory across packages.
-make install AM_UPDATE_INFO_DIR=no
-devkit-finalize-elf "${PREFIX}"
+make DESTDIR="${DEVKIT_DESTDIR}" install AM_UPDATE_INFO_DIR=no
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

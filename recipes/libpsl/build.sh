@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -25,9 +28,10 @@ test -f tests/psl_ascii.dafsa
 make -j"${CPU_COUNT}"
 # The test programs load the build-tree libpsl, which needs the channel's libicuuc.
 LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make check
-make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
-rm -f "${PREFIX}/lib/devkit/lib/libpsl.la"
+make DESTDIR="${DEVKIT_DESTDIR}" install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/libpsl.la"
 # The seed carrier excludes this Python data-regeneration helper too.
 # Retain the compiled library, built-in data and native psl command.
-rm -f "${PREFIX}/bin/psl-make-dafsa" "${PREFIX}/lib/devkit/share/man/man1/psl-make-dafsa.1"
-devkit-finalize-elf "${PREFIX}"
+rm -f "${DEVKIT_INSTALL_PREFIX}/bin/psl-make-dafsa" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/man/man1/psl-make-dafsa.1"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install
