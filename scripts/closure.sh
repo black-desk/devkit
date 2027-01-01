@@ -117,7 +117,7 @@ verify_channel() {
 variant_args() {
   local recipe="$1"
   case "$recipe" in
-    devkit-finalize-elf | patchelf | sysroot | llvm-libgcc | libcxx | clang | make | libxcrypt | perl | pkgconf | openssl | ninja | cmake | libuv | rhash | c-ares | keyutils | libev | libedit | bzip2 | zlib | zstd | ncurses | libiconv | liblzma | icu | gettext | krb5 | libssh2 | libnghttp2 | curl | expat | lzo | lz4-c | libarchive | jsoncpp | cppdap | libpsl | libxml2 | bash | coreutils | diffutils | findutils | gmp | go | grep | libacl | libattr | libcap | libselinux | libsepol | libsigsegv | pcre2 | python | readline | rustup | sed | uv)
+    devkit-finalize-elf | patchelf | sysroot | llvm-libgcc | libcxx | clang | make | libxcrypt | perl | pkgconf | openssl | ninja | cmake | libuv | rhash | c-ares | keyutils | libev | libedit | bzip2 | zlib | zstd | ncurses | libiconv | liblzma | icu | gettext | krb5 | libssh2 | libnghttp2 | curl | expat | lzo | lz4-c | libarchive | jsoncpp | cppdap | libpsl | libxml2 | bash | coreutils | diffutils | findutils | gmp | go | grep | libacl | libattr | libcap | libselinux | libsepol | libsigsegv | pcre2 | python | readline | rustup | sed | uv | gawk | mpfr)
       printf -- '--variant-config\n%s\n' "$ROOT/variants.yaml"
       ;;
   esac

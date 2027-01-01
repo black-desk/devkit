@@ -23,6 +23,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - gawk 5.4.*
     - devkit-clang-env 1.0.*
     - patchelf 0.19.*
     - make 4.4.*
@@ -53,6 +54,7 @@ requirements:
     # The installed shell utilities invoke these commands.
     - coreutils >=9.9,<10
     - sed >=4.9,<5
+    - gawk >=5.4,<6
 
 tests:
   - script: bash test.sh

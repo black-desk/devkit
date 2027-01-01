@@ -1,0 +1,38 @@
+From d9938130ce48ec34b8ea137f2e053ce7e50a4eb7 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 22:32:27 +0800
+Subject: [PATCH] tests: Avoid DNS lookups in the nonfatal socket test
+
+The malformed numeric-looking hostname 1.2.3.4.5 can still be
+queried as a DNS name. In the package build the test returned 0
+for ERRNO != "" instead of reporting invalid remote address
+information. Use a numeric loopback address and an invalid service
+name to exercise the same getaddrinfo error path without DNS.
+
+Assisted-by: LLM
+---
+ test/nonfatal1.awk | 4 ++--
+ test/nonfatal1.ok  | 2 +-
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/test/nonfatal1.awk b/test/nonfatal1.awk
+index 55883d66a613..ad40cddab9cc 100644
+--- a/test/nonfatal1.awk
++++ b/test/nonfatal1.awk
+@@ -1,6 +1,6 @@
+ BEGIN {
+ 	PROCINFO["NONFATAL"]
+-	# note the bad characters in the hostname
+-	print |& "/inet/tcp/0/1.2.3.4.5/25"
++	# use a numeric host and an invalid service name
++	print |& "/inet/tcp/0/127.0.0.1/gawk-nonfatal-invalid-service"
+ 	print (ERRNO != "")
+ }
+diff --git a/test/nonfatal1.ok b/test/nonfatal1.ok
+index be8dcc95f567..f98f883f2376 100644
+--- a/test/nonfatal1.ok
++++ b/test/nonfatal1.ok
+@@ -1,2 +1,2 @@
+-gawk: nonfatal1.awk:4: warning: remote host and port information (1.2.3.4.5, 25) invalid
++gawk: nonfatal1.awk:4: warning: remote host and port information (127.0.0.1, gawk-nonfatal-invalid-service) invalid
+ 1

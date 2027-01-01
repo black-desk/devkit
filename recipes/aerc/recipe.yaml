@@ -10,6 +10,7 @@ source:
     patches:
       - patches/relative-resource-dirs.patch
       - patches/desktop-install-dir.patch
+      - patches/0003-find-awk-on-path-for-filters.patch
 
 build:
   number: 18
@@ -42,6 +43,8 @@ requirements:
     # The installed HTML filter uses basename, head and grep.
     - coreutils >=9.9,<10
     - grep >=3.12,<4
+    # The calendar, hldiff and plaintext filters invoke awk.
+    - gawk >=5.4,<6
 
 tests:
   - script: bash test.sh audit

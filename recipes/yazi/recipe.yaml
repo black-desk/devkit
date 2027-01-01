@@ -34,6 +34,7 @@ requirements:
     - rustup 1.29.*
     - rust-toolchain-lock 1.98.*
     - bash 5.3.*
+    - gawk 5.4.*
     - coreutils 9.9.*
   run:
     - __glibc >=2.28

@@ -19,7 +19,7 @@ source:
     target_directory: .
 
 build:
-  number: 25
+  number: 26
   string: h${{ hash }}_${{ build_number }}
   # Native builds record compiler and library paths under one relocatable prefix.
   merge_build_and_host_envs: true
@@ -34,6 +34,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - gawk 5.4.*
     - devkit-clang-env 1.0.*
     - make 4.4.*
     - sysroot_linux-64 ==2.28
@@ -47,6 +48,9 @@ requirements:
   run:
     - libxcrypt >=4.4.38,<5
     - __glibc >=2.28
+    # h2ph parses the compiler's include directory listing.
+    - gawk >=5.4,<6
+    - grep >=3.12,<4
 
 tests:
   - script: bash test.sh audit

@@ -1,0 +1,46 @@
+From cf406656c798ce8aaf10dae48101ca6eb8e65818 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 22:34:09 +0800
+Subject: [PATCH] filters: Find awk from the active environment
+
+Resolve awk through PATH so an installed filter can use its packaged
+interpreter. Keep the -f argument that tells awk to read the filter
+program from the script file.
+
+Assisted-by: LLM
+---
+ filters/calendar  | 2 +-
+ filters/hldiff    | 2 +-
+ filters/plaintext | 2 +-
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/filters/calendar b/filters/calendar
+index 623f8b21f6bd..3fbf9940758a 100755
+--- a/filters/calendar
++++ b/filters/calendar
+@@ -1,4 +1,4 @@
+-#!/usr/bin/awk -f
++#!/usr/bin/env -S awk -f
+ # ex: ft=awk
+ #
+ # awk filter for aerc to parse text/calendar mime-types
+diff --git a/filters/hldiff b/filters/hldiff
+index dc8c727fd14b..00edca6463a2 100755
+--- a/filters/hldiff
++++ b/filters/hldiff
+@@ -1,4 +1,4 @@
+-#!/usr/bin/awk -f
++#!/usr/bin/env -S awk -f
+ 
+ BEGIN {
+ 	bright = "\x1B[1m"
+diff --git a/filters/plaintext b/filters/plaintext
+index aa22eb701d7a..2040eed197bd 100755
+--- a/filters/plaintext
++++ b/filters/plaintext
+@@ -1,4 +1,4 @@
+-#!/usr/bin/awk -f
++#!/usr/bin/env -S awk -f
+ 
+ BEGIN {
+ 	dim = "\033[2m"

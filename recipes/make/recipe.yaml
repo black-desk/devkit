@@ -25,6 +25,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - gawk 5.4.*
     - devkit-clang-env 1.0.*
     - sysroot_linux-64
     - bash 5.3.*

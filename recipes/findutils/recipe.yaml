@@ -21,6 +21,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - gawk 5.4.*
     - coreutils 9.9.*
     - devkit-clang-env 1.0.*
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]

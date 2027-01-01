@@ -19,6 +19,7 @@ build:
 requirements:
   build:
     - clang 23.1.*
+    - gawk 5.4.*
     - devkit-clang-env 1.0.*
     - make 4.4.*
     - pkgconf 3.0.*

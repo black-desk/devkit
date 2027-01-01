@@ -1,4 +1,6 @@
 [
+  "mpfr",
+  "gawk",
   "devkit-check-package",
   "gnuconfig",
   "sysroot",

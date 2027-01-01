@@ -10,8 +10,8 @@ and [Recipe review](recipe-review.md) for open recipe findings.
   tool packages have been published. Check the closure's convergence and use the
   archive comparison to identify build-number bumps caused by changes in
   generated files.
-- Package an awk implementation that provides `awk` and declare it where builds
-  and installed-package tests use it.
+- After GNU awk is published, declare it for MPFR and GNU awk themselves and
+  migrate the CI tooling environment to it.
 - Package Meson with the existing channel Python and use it to build pkgconf and
   GLib. This can start before the CPython source build.
 - Package `rattler-build` for channel builds and installed-package tests.

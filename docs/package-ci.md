@@ -68,10 +68,14 @@ the closure driver and dependency graph so both use the root `variants.yaml`.
 The reproducibility audit derives this selection from the bootstrap order.
 
 The first round using channel shell utilities needs their initial packages in
-the published channel. In later rounds the tools and their consumers use the
-working generation. The order builds supporting libraries and language
-toolchains before the GNU tools that need them, and refreshes the tools before
-the compiler and the remaining higher-level packages.
+the published channel, or an earlier recipe that builds them in that round. MPFR
+and GNU awk build first against the published toolchain and use the runner's awk
+for their configure scripts until the first GNU awk package is published. The
+following recipes can then declare the newly built GNU awk. In later rounds the
+tools and their consumers use the working generation.
+
+The closure smoke check verifies that the requested tools, including `awk`,
+install with their runtime dependencies from the sealed closure channel.
 
 - `scripts/closure-state.py` records progress and the previous round's
   signatures within the job. Each new CI slot starts with round one and

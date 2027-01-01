@@ -1,0 +1,26 @@
+From 2f2c8ce31d2a978f2ea6124b0d3d8d92aa1f5b68 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 22:28:23 +0800
+Subject: [PATCH] Let gawkbug prefer the caller environment
+
+Use the active environment for the utilities that prepare a bug
+report. Keep the system directories as fallbacks.
+
+Assisted-by: LLM
+---
+ gawkbug.in | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/gawkbug.in b/gawkbug.in
+index 6f6fd7593855..c163a4303f1c 100644
+--- a/gawkbug.in
++++ b/gawkbug.in
+@@ -31,7 +31,7 @@ CFLAGS="@CFLAGS@"
+ VERSION="@PACKAGE_VERSION@"
+ MACHTYPE="@host@"
+ 
+-PATH=/bin:/usr/bin:/usr/local/bin:$PATH
++PATH=${PATH:+"${PATH}:"}/bin:/usr/bin:/usr/local/bin
+ export PATH
+ 
+ # Check if TMPDIR is set, default to /tmp

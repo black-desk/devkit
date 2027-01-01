@@ -1,0 +1,76 @@
+schema_version: 1
+
+package:
+  name: gawk
+  version: "5.4.2"
+
+source:
+  - url: https://ftp.gnu.org/gnu/gawk/gawk-5.4.2.tar.xz
+    sha256: b95e4909533b5f988c6b5e5539b3b3ddf76e7d7df02ca2e5b5b7d6f62db78e6a
+    patches:
+      - patches/0001-preserve-path-priority-in-gawkbug.patch
+      - patches/0002-make-nonfatal-socket-test-independent-of-dns.patch
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+
+requirements:
+  # The first closure round builds gawk before any gawk package is available.
+  # Its generated configure script uses the runner's awk during this transition.
+  build:
+    - clang 23.1.*
+    - devkit-clang-env 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+    - gettext 0.25.*
+    - make 4.4.*
+    - patchelf 0.19.*
+    - pkgconf 3.0.*
+    - sysroot_linux-64 ==2.28
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - diffutils 3.12.*
+    - grep 3.12.*
+    - sed 4.9.*
+  host:
+    - gmp 6.3.*
+    - mpfr 4.2.*
+    - readline 8.3.*
+  run:
+    - __glibc >=2.28
+    - gmp >=6.3,<7
+    - mpfr >=4.2.2,<5
+    - readline >=8.3,<9
+    # The installed gawkbug script uses these utilities to prepare reports.
+    - coreutils >=9.9,<10
+    - diffutils >=3.12,<4
+    - grep >=3.12,<4
+    - sed >=4.9,<5
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
+  - package_contents:
+      bin:
+        - awk
+        - gawk
+        - gawkbug
+      files:
+        - lib/devkit/include/gawk-5.4.2/gawkapi.h
+        - lib/devkit/lib/gawk/filefuncs.so
+
+about:
+  homepage: https://www.gnu.org/software/gawk/
+  license: GPL-3.0-or-later
+  license_file: COPYING
+  summary: GNU implementation of the Awk pattern scanning and processing language
