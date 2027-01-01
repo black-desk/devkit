@@ -6,13 +6,13 @@ and [Recipe review](recipe-review.md) for open recipe findings.
 
 ## Package build and test tools
 
-- Adopt the packaged Bash, coreutils, grep and sed in builds and tests that use
-  them. Patch upstream Bash shebangs that hardcode the interpreter to use
-  `#!/usr/bin/env bash`, and review explicit interpreter calls separately. Allow
-  the host's `/usr/bin/env` and put the channel's Bash on the build and test
-  `PATH`.
-- Package findutils, diffutils and an awk implementation that provides `awk`.
-  Declare the tools where builds and installed-package tests use them.
+- Adopt the packaged Bash, coreutils, grep, sed, findutils and diffutils in
+  builds and tests that use them. Patch upstream Bash shebangs that hardcode the
+  interpreter to use `#!/usr/bin/env bash`, and review explicit interpreter
+  calls separately. Allow the host's `/usr/bin/env` and put the channel's Bash
+  on the build and test `PATH`.
+- Package an awk implementation that provides `awk` and declare it where builds
+  and installed-package tests use it.
 - Package Meson with the existing channel Python and use it to build pkgconf and
   GLib. This can start before the CPython source build.
 - Package `rattler-build` for channel builds and installed-package tests.

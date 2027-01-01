@@ -1,0 +1,59 @@
+schema_version: 1
+
+package:
+  name: findutils
+  version: "4.11.0"
+
+source:
+  - url: https://ftp.gnu.org/gnu/findutils/findutils-4.11.0.tar.xz
+    sha256: bfd19cb06cc71f3352d567e90284d8cdac02ac89774bbeadf0b533b0c11432fd
+    patches:
+      - patches/0001-create-default-database-directory.patch
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+
+requirements:
+  build:
+    - clang 23.1.*
+    - coreutils 9.9.*
+    - devkit-clang-env 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+    - make 4.4.*
+    - python 3.14.*
+    - sed 4.9.*
+    - sysroot_linux-64 ==2.28
+  run:
+    - __glibc >=2.28
+    - coreutils >=9.9,<10
+    - sed >=4.9,<5
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+  - package_contents:
+      bin:
+        - find
+        - locate
+        - updatedb
+        - xargs
+      files:
+        - lib/devkit/libexec/findutils/frcode
+        - lib/devkit/share/man/man1/find.1
+        - lib/devkit/share/man/man1/updatedb.1
+
+about:
+  homepage: https://www.gnu.org/software/findutils/
+  license: GPL-3.0-or-later
+  license_file: COPYING
+  summary: GNU filesystem search and command batching tools
