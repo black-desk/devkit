@@ -24,6 +24,7 @@ requirements:
     - make 4.4.*
     - pkgconf[version="3.0.*",build_number=">=18"]
     - python 3.14.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
   run:
     - __glibc >=2.28
 

@@ -17,3 +17,5 @@ python buildtools/bin/waf configure --prefix="${PREFIX}" \
   --disable-python --without-gettext
 python buildtools/bin/waf build -j"${CPU_COUNT}"
 python buildtools/bin/waf install
+# Waf embeds the absolute installation libdir in libtalloc's RUNPATH.
+devkit-finalize-elf "${PREFIX}"
