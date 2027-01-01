@@ -10,15 +10,21 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 : "${BUILD_PREFIX:?}"
 : "${PREFIX:?}"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
+# CMake finds libacl through the linker but uses its pkg-config entry only
+# for the version. Supply the versioned include path for the ACL probes and
+# for bsdtar, which includes acl/libacl.h when the library is detected.
+acl_cflags="$("${PKG_CONFIG}" --cflags libacl)"
 # Find programs on the build PATH without re-rooting it. Give the CMake find
 # modules explicit header paths because the channel isolates them by version.
+CFLAGS="${CFLAGS} ${acl_cflags}" \
 devkit_cmake_configure_package -S . -B build \
   -DCMAKE_INSTALL_INCLUDEDIR="lib/devkit/include/libarchive-${LIBRARY_VERSION}" \
   -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER \
   -DENABLE_TEST=ON -DENABLE_LZO=ON -DENABLE_LZ4=ON -DENABLE_LZMA=ON \
   -DENABLE_ZSTD=ON -DENABLE_ZLIB=ON -DENABLE_BZip2=ON -DENABLE_OPENSSL=ON \
   -DENABLE_LIBXML2=ON -DENABLE_EXPAT=OFF -DENABLE_NETTLE=OFF -DENABLE_CNG=OFF \
-  -DENABLE_ICONV=ON \
+  -DENABLE_ICONV=ON -DENABLE_ACL=ON \
+  -DACL_LIBRARY="${PREFIX}/lib/devkit/lib/libacl.so" \
   -DICONV_INCLUDE_DIR="${PREFIX}/lib/devkit/include/libiconv-1.18" -DLIBICONV_PATH="${PREFIX}/lib/devkit/lib/libiconv.so" \
   -DZLIB_INCLUDE_DIR="${PREFIX}/lib/devkit/include/zlib-1.3.2" -DZLIB_LIBRARY="${PREFIX}/lib/devkit/lib/libz.so" \
   -DBZIP2_INCLUDE_DIR="${PREFIX}/lib/devkit/include/bzip2-1.0.8" -DBZIP2_LIBRARY_RELEASE="${PREFIX}/lib/devkit/lib/libbz2.so" \
@@ -32,7 +38,7 @@ devkit_cmake_configure_package -S . -B build \
 # CMake requires iconv for the libxml2 backend, unlike the forge Autotools
 # configuration. Use the existing channel libiconv to preserve XML support.
 # Expat and Nettle remain disabled as in forge; retain the GPL/LZO backends.
-for feature in HAVE_LIBLZO2 HAVE_LIBLZ4 HAVE_LIBLZMA HAVE_LIBZSTD HAVE_LIBZ HAVE_LIBBZ2 HAVE_LIBXML2; do
+for feature in HAVE_LIBLZO2 HAVE_LIBLZ4 HAVE_LIBLZMA HAVE_LIBZSTD HAVE_LIBZ HAVE_LIBBZ2 HAVE_LIBXML2 ARCHIVE_ACL_LIBACL; do
   grep -q "^#define ${feature} 1" build/config.h
 done
 cmake --build build --parallel "${CPU_COUNT}"
