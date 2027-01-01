@@ -1,0 +1,34 @@
+From 078c562b42bc9d9f8a620d6bbcda065d1e3c85a1 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 20:34:51 +0800
+Subject: [PATCH] Use INCDIR for pkg-config header paths
+
+The install targets already honor INCDIR, including a command-line
+override. Use that same directory when generating libcap.pc and
+libpsx.pc so consumers can find the installed headers.
+---
+ libcap/Makefile | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/libcap/Makefile b/libcap/Makefile
+index e90a95070329..60c4f0858be5 100644
+--- a/libcap/Makefile
++++ b/libcap/Makefile
+@@ -65,7 +65,7 @@ $(LIBTITLE).pc: $(LIBTITLE).pc.in
+ 	$(BUILD_SED) -e 's,@prefix@,$(prefix),' \
+ 		-e 's,@exec_prefix@,$(exec_prefix),' \
+ 		-e 's,@libdir@,$(LIBDIR),' \
+-		-e 's,@includedir@,$(inc_prefix)/include,' \
++		-e 's,@includedir@,$(INCDIR),' \
+ 		-e 's,@VERSION@,$(VERSION).$(MINOR),' \
+ 		-e 's,@deps@,$(DEPS),' \
+ 		$< >$@
+@@ -74,7 +74,7 @@ $(PSXTITLE).pc: $(PSXTITLE).pc.in
+ 	$(BUILD_SED) -e 's,@prefix@,$(prefix),' \
+ 		-e 's,@exec_prefix@,$(exec_prefix),' \
+ 		-e 's,@libdir@,$(LIBDIR),' \
+-		-e 's,@includedir@,$(inc_prefix)/include,' \
++		-e 's,@includedir@,$(INCDIR),' \
+ 		-e 's,@VERSION@,$(VERSION).$(MINOR),' \
+ 		-e 's,@deps@,$(DEPS),' \
+ 		$< >$@

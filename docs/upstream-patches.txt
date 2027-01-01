@@ -4,3 +4,4 @@ recipes/patchelf/patches/0001-tests-Honor-compiler-flags-for-libbig-dynstr.so.pa
 recipes/patchelf/patches/0002-tests-Use-the-configured-toolchain-for-property-rewrites.patch
 recipes/libuv/patches/0001-tests-Accept-EINVAL-for-unmapped-uid-and-gid-0.patch
 recipes/coreutils/patches/0001-tests-handle-unmapped-supplementary-groups.patch
+recipes/libcap/patches/0001-use-incdir-in-pkg-config-metadata.patch
