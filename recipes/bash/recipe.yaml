@@ -1,0 +1,54 @@
+schema_version: 1
+
+context:
+  version: "5.3"
+
+package:
+  name: bash
+  version: ${{ version }}
+
+source:
+  - url: https://ftp.gnu.org/gnu/bash/bash-${{ version }}.tar.gz
+    sha256: 0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+
+requirements:
+  build:
+    - clang 23.1.*
+    - devkit-clang-env 1.0.*
+    - make 4.4.*
+    - pkgconf 3.0.*
+    - sysroot_linux-64 ==2.28
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+  host:
+    - readline 8.3.*
+    - ncurses 6.6.*
+  run:
+    - __glibc >=2.28
+    - readline >=8.3,<9
+    - ncurses >=6.6,<7
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+  - package_contents:
+      bin:
+        - bash
+
+about:
+  homepage: https://www.gnu.org/software/bash/
+  license: GPL-3.0-or-later
+  license_file: COPYING
+  summary: GNU Bourne Again Shell
