@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build the ordinary recipes the plan selected, in dependency levels, then
-# seal the channel and test the installed packages.
+# Build the selected ordinary recipes, seal the channel and test the result.
 #
-# A level takes an archive instead of building it when the planned inputs
+# A worker takes an archive instead of building it when the planned inputs
 # match a published archive (scripts/dependency-graph/dependency_graph/
 # fingerprints.py). What it builds is compared with the published archive:
 # a bumped package must differ, an unbumped one must be equal. An unbumped
 # package that differs stays in the channel for this run, so that its
-# consumers can be verified too, and fails the level at its end.
+# consumers can be verified too, and fails the stage before sealing.
 
 ROOT="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 DEVKIT_CHANNEL="${DEVKIT_CHANNEL:-https://prefix.dev/black-desk}"
@@ -26,7 +25,7 @@ PACKAGE_MAP="$CHANNEL/recipe-packages.txt"
 PUBLISHED="$ROOT/.build-output/published"
 GRAPH="$ROOT/scripts/dependency-graph/graph"
 usage() {
-  echo 'usage: ordinary.sh level N | seal | reproduce RECIPE | test RECIPE...' >&2
+  echo 'usage: ordinary.sh build | reproduce RECIPE | test RECIPE...' >&2
   [[ $# == 0 ]] || echo "error: $1" >&2
   exit 2
 }
@@ -77,7 +76,7 @@ plan_items() {
 fingerprint_tables() {
   local -a tables=()
   [[ -z "$DEVKIT_FINGERPRINTS" ]] || tables+=("$DEVKIT_FINGERPRINTS")
-  tables+=("$CHANNEL")
+  tables+=("$1")
   [[ "$BOOTSTRAP_REQUIRED" != true ]] || tables+=("$ROOT/channels/closure")
   printf '%s\n' "${tables[@]}"
 }
@@ -206,57 +205,50 @@ compare_published() {
   done < <(plan_items "$recipe" | jq -c '.[]')
 }
 
-build_level() {
-  local level="$1" count recipe decision
-  count="$(jq '.ordinary_levels | length' "$PLAN_FILE")"
-  [[ "$level" =~ ^[0-9]+$ ]] && ((level < count)) ||
-    { echo "error: no ordinary level $level (plan has $count)" >&2; exit 1; }
-  verify_closure
-  index_channel
-  touch "$MANIFEST" "$TAKEN" "$FAILURES"
-  local -a channel_args=() tables=() sidecar_args=()
-  mapfile -t tables < <(fingerprint_tables)
+build_recipe() {
+  local recipe="$1" overlay="$2" decision channel table
+  local output="$ROOT/output/$recipe"
+  local -a channel_args=(--channel "$overlay") tables=() sidecar_args=() options=()
+  mapfile -t tables < <(fingerprint_tables "$overlay")
   for table in "${tables[@]}"; do sidecar_args+=(--fingerprint-table "$table"); done
   while IFS= read -r channel; do
     channel_args+=(--channel "$channel")
-  done < <(channels)
-  while IFS= read -r recipe; do
-    local -a variant_args
-    mapfile -t variant_args < <(variant_args "$recipe")
-    # The take-or-build decision needs the solve the build will do; the
-    # caches of this run and of earlier runs are among its tables.
-    decision="$(bash "$GRAPH" fingerprints decide \
-      --recipe-dir "$ROOT/recipes/$recipe" "${variant_args[@]}" "${channel_args[@]}" \
-      --published-channel "$DEVKIT_CHANNEL" --destination "$CHANNEL" \
-      ${DEVKIT_ORDINARY_CACHE:+--cache-dir "$DEVKIT_ORDINARY_CACHE"} \
-      --tables "${tables[@]}" </dev/null)" || {
-      echo "error: cannot plan recipes/$recipe against the channel" >&2
-      exit 1
-    }
-    if [[ "$(jq -r .decision <<<"$decision")" == skip ]]; then
-      while IFS= read -r archive; do
-        record_archive "$recipe" "$(basename "$(dirname "$archive")")" "$archive" candidate
-      done < <(jq -r '.archives[]' <<<"$decision")
-      printf 'Taking recipes/%s (level %s): inputs match an existing archive\n' "$recipe" "$level"
-    else
-      printf 'Building recipes/%s (level %s): %s\n' "$recipe" "$level" "$(jq -r .reason <<<"$decision")"
-      bash "$ROOT/scripts/build-package.sh" --recipe "$recipe" \
-        --output-dir "$ROOT/output/$recipe" "${variant_args[@]}" "${sidecar_args[@]}" \
-        -- "${channel_args[@]}"
-      if [[ -n "${DEVKIT_CACHE_OUTPUT:-}" ]]; then
-        python3 "$ROOT/scripts/package-build-cache.py" store "$ROOT/output/$recipe" \
-          "$DEVKIT_CACHE_OUTPUT"
-      fi
-      publish_recipe "$recipe"
-    fi
-    compare_published "$recipe"
-    index_channel
-  done < <(jq -r ".ordinary_levels[$level][]" "$PLAN_FILE")
+  done < <(dependency_channels)
+  mapfile -t options < <(variant_args "$recipe")
+  python3 "$ROOT/scripts/clean-build-outputs.py" "$output"
+
+  # Use the same read-only provider channel for the cache decision, build
+  # and sidecar render, even when another worker finishes in the meantime.
+  decision="$(DEVKIT_RENDER_DIR="$overlay/../render" bash "$GRAPH" fingerprints decide \
+    --recipe-dir "$ROOT/recipes/$recipe" "${options[@]}" "${channel_args[@]}" \
+    --published-channel "$DEVKIT_CHANNEL" --destination "$output" \
+    ${DEVKIT_ORDINARY_CACHE:+--cache-dir "$DEVKIT_ORDINARY_CACHE"} \
+    --tables "${tables[@]}" </dev/null)"
+  if [[ "$(jq -r .decision <<<"$decision")" == skip ]]; then
+    printf 'Taking recipes/%s: inputs match an existing archive\n' "$recipe"
+    return
+  fi
+  printf 'Building recipes/%s: %s\n' "$recipe" "$(jq -r .reason <<<"$decision")"
+  bash "$ROOT/scripts/build-package.sh" --recipe "$recipe" \
+    --output-dir "$output" "${options[@]}" "${sidecar_args[@]}" -- "${channel_args[@]}"
+  if [[ -n "${DEVKIT_CACHE_OUTPUT:-}" ]]; then
+    python3 "$ROOT/scripts/package-build-cache.py" store "$output" "$DEVKIT_CACHE_OUTPUT"
+  fi
+}
+
+build_channel() {
+  verify_closure
+  rm -rf -- "$CHANNEL"
+  mkdir -p "$CHANNEL/linux-64" "$CHANNEL/noarch"
+  touch "$MANIFEST" "$TAKEN" "$FAILURES"
+  python3 "$ROOT/scripts/package-build-cache.py" schedule --plan "$PLAN_FILE" \
+    --channel "$CHANNEL" --work "$ROOT/.build-output/ordinary-views"
   if [[ -s "$FAILURES" ]]; then
     cat "$FAILURES" >&2
-    echo "error: level $level built packages that fail verification; see $FAILURES" >&2
+    echo "error: ordinary packages failed verification; see $FAILURES" >&2
     exit 1
   fi
+  seal_channel
 }
 
 reproduce_recipe() {
@@ -273,7 +265,7 @@ reproduce_recipe() {
     options+=(--local-table "$ROOT/channels/closure")
   fi
   # The Python driver supplies the reconstructed ordinary overlay first.
-  # Keep the same closure and published channel priority as the level build.
+  # Keep the same closure and published channel priority as the first build.
   local channel
   while IFS= read -r channel; do
     options+=(--channel-input "$channel")
@@ -287,15 +279,17 @@ reproduce_recipe() {
 
 seal_channel() {
   local recipe archive
-  index_channel
-  touch "$MANIFEST" "$TAKEN"
-  awk '!seen[$0]++' "$MANIFEST" >"$MANIFEST.tmp"
-  mv "$MANIFEST.tmp" "$MANIFEST"
   # Recipes a change reaches only through their tests are not rebuilt: the
   # published archive the plan names is placed in the channel and tested.
   while IFS= read -r recipe; do
     take_published "$recipe"
   done < <(jq -r '.retest_recipes[]' "$PLAN_FILE")
+  # Worker completion order varies across attempts.
+  LC_ALL=C sort -u -o "$MANIFEST" "$MANIFEST"
+  LC_ALL=C sort -u -o "$TAKEN" "$TAKEN"
+  if [[ -f "$PACKAGE_MAP" ]]; then
+    LC_ALL=C sort -u -o "$PACKAGE_MAP" "$PACKAGE_MAP"
+  fi
   index_channel
   while IFS= read -r archive; do
     [[ -f "$CHANNEL/$archive" ]] || {
@@ -319,7 +313,7 @@ test_recipes() {
   (($#)) || usage "test needs at least one recipe"
   local recipe archive channel
   local -a channel_args=()
-  index_channel
+  # The sealed channel already has indexes. Re-indexing can change its seal.
   while IFS= read -r channel; do
     channel_args+=(--channel "$channel")
   done < <(channels)
@@ -338,8 +332,10 @@ test_recipes() {
 }
 
 case "$MODE" in
-  level) (($# == 1)) || usage "level takes one number"; build_level "$1" ;;
-  seal) (($# == 0)) || usage "seal takes no argument"; seal_channel ;;
+  build) (($# == 0)) || usage "build takes no argument"; build_channel ;;
+  # Internal scheduler entry points. Only the scheduler writes the final channel.
+  worker) (($# == 2)) || usage "worker needs a recipe and an input channel"; build_recipe "$@" ;;
+  collect) (($# == 1)) || usage "collect needs a recipe"; publish_recipe "$1"; compare_published "$1" ;;
   reproduce) (($# == 1)) || usage "reproduce takes one recipe"; reproduce_recipe "$1" ;;
   test) test_recipes "$@" ;;
   *) usage "unknown command: $MODE" ;;

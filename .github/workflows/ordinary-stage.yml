@@ -1,0 +1,80 @@
+# Each slot rebuilds the ready queue and reuses matching archives from earlier
+# slots. Only a completed slot uploads the sealed ordinary channel.
+name: Ordinary stage
+
+on:
+  workflow_call:
+    inputs:
+      closure-artifact:
+        type: string
+        default: ""
+    outputs:
+      reproduce-recipes:
+        description: Recipe names with new build fingerprints in the sealed ordinary channel
+        value: ${{ jobs.status.outputs.reproduce-recipes }}
+
+jobs:
+  slot-1:
+    uses: ./.github/workflows/package-job.yml
+    with:
+      command: pixi run bash scripts/ordinary.sh build
+      budget-minutes: 320
+      channel-artifact: ${{ inputs.closure-artifact }}
+      artifact-name: ordinary-channel
+      archive-dir: ordinary
+      cache-id: ordinary-1
+      cache-group: ordinary
+      reproduce-stage: ordinary
+      retention-days: 14
+
+  slot-2:
+    needs: [slot-1]
+    if: needs.slot-1.outputs.status == 'incomplete'
+    uses: ./.github/workflows/package-job.yml
+    with:
+      command: pixi run bash scripts/ordinary.sh build
+      budget-minutes: 320
+      channel-artifact: ${{ inputs.closure-artifact }}
+      artifact-name: ordinary-channel
+      archive-dir: ordinary
+      cache-id: ordinary-2
+      cache-group: ordinary
+      reproduce-stage: ordinary
+      retention-days: 14
+
+  slot-3:
+    needs: [slot-2]
+    if: needs.slot-2.outputs.status == 'incomplete'
+    uses: ./.github/workflows/package-job.yml
+    with:
+      command: pixi run bash scripts/ordinary.sh build
+      budget-minutes: 320
+      channel-artifact: ${{ inputs.closure-artifact }}
+      artifact-name: ordinary-channel
+      archive-dir: ordinary
+      cache-id: ordinary-3
+      cache-group: ordinary
+      reproduce-stage: ordinary
+      retention-days: 14
+
+  status:
+    needs: [slot-1, slot-2, slot-3]
+    if: "!cancelled()"
+    runs-on: ubuntu-latest
+    outputs:
+      reproduce-recipes: ${{ steps.status.outputs.reproduce-recipes }}
+    steps:
+      - name: Check that a slot sealed the channel
+        id: status
+        env:
+          SLOT_1: ${{ needs.slot-1.result == 'success' && needs.slot-1.outputs.status || 'failed' }}
+          SLOT_2: ${{ needs.slot-2.result == 'success' && needs.slot-2.outputs.status || 'failed' }}
+          SLOT_3: ${{ needs.slot-3.result == 'success' && needs.slot-3.outputs.status || 'failed' }}
+          RECIPES: ${{ needs.slot-1.outputs.reproduce-recipes || needs.slot-2.outputs.reproduce-recipes || needs.slot-3.outputs.reproduce-recipes }}
+        run: |
+          if [[ "$SLOT_1" == complete || "$SLOT_2" == complete || "$SLOT_3" == complete ]]; then
+            echo "reproduce-recipes=$RECIPES" >> "$GITHUB_OUTPUT"
+          else
+            echo "error: no ordinary slot sealed the channel" >&2
+            exit 1
+          fi

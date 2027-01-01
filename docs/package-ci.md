@@ -3,16 +3,14 @@
 Packages uses one revision-checked plan and schedules the execution work as jobs
 that share one reusable job definition, `package-job.yml`: checkout, Pixi, plan,
 channel artifacts, one command, and an exit-code status. The plan job has a
-90-minute limit. Every bootstrap slot, the smoke job and each ordinary level
-have a 360-minute limit.
+90-minute limit. Every build slot and the smoke job have a 360-minute limit.
 
 | Job                 | Input                                                         | Work                                                                                                 | Output                                        |
 | ------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | plan                | Checkout and published baseline                               | Check revisions, order recipes and fetch fingerprints and cached archives from earlier runs          | build-plan, level-inputs, verification-inputs |
 | closure             | Plan, level inputs                                            | Iterate the closure against the published channel, three rounds; take, build and compare each member | closure-channel, build cache contributions    |
 | smoke               | Plan and closure-channel                                      | Independent package tests, compiler/runtime policy and glibc baseline checks                         | Job success; input artifact unchanged         |
-| Build level N       | Plan, level inputs, previous level, optional closure          | Take or build the recipes of one dependency level and compare what was built                         | ordinary-level-N                              |
-| Assemble            | Plan, final ordinary level, optional closure                  | Place the published builds of retest recipes, complete the manifest and seal                         | ordinary-channel                              |
+| Ordinary build      | Plan, level inputs, optional closure                          | Take or build ready recipes, compare their outputs, add retest packages and seal                     | ordinary-channel, build cache contributions   |
 | Reproduce closure R | Plan, closure-channel, verification inputs                    | Independently rebuild a closure recipe with changed inputs against the converged channel             | Build cache verification record               |
 | Test R              | Plan, ordinary-channel, optional closure                      | Installed-package tests of one recipe, built or taken                                                | Job success                                   |
 | Reproduce R         | Plan, ordinary-channel, optional closure, verification inputs | Independently rebuild an ordinary recipe with changed inputs and compare every output                | Build cache verification record               |
@@ -75,20 +73,25 @@ resulting channel regardless of the order chosen.
 
 ## Ordinary build and tests
 
-The planner writes `ordinary_levels` into the plan: the selected ordinary
-recipes grouped so that a recipe never depends on a recipe of its own or a later
-level. Every dependency kind counts, as in the serial order. Unselected
-providers resolve from the public channel.
+The planner writes `ordinary_dependencies`, a recipe-to-provider graph for the
+selected ordinary builds. The scheduler runs a recipe once its selected
+providers have completed all their outputs. It also accounts for runtime
+dependencies pulled in through installed build and host requirements. Unselected
+providers resolve from the published channel.
 
-- One job per level, chained with `needs`. A level runs only after the previous
-  level reported `complete`, so a failed or skipped level blocks every later
-  level and no recipe resolves against a provider that this run failed to
-  rebuild. packages.yml chains nine level jobs; the plan job fails a deeper
-  graph instead of dropping levels.
-- `scripts/ordinary.sh level N` builds the level with
-  `scripts/build-package.sh`, which is the single place that calls
-  `rattler-build build`. Package tests (`tests:` sections) are always skipped
-  during the build; source build-tree tests stay with the build.
+- `ordinary-stage.yml` has three sequential slots. A slot keeps its working
+  channel on one runner. By default, two local workers share the runner's CPUs.
+  Set `DEVKIT_ORDINARY_WORKERS=1` for a serial local build. The scheduler
+  divides the available CPUs through `CPU_COUNT` when recipes can run
+  concurrently. A lone ready recipe can use the whole runner.
+- Each worker uses `scripts/build-package.sh` and installs a fresh build and
+  host environment. The scheduler prepares its local dependency view by
+  hardlinking the archives and sidecars of its selected providers. The worker
+  uses that view for the cache decision, the build and the fingerprint render.
+  Source build-tree tests stay with the build. The `tests:` sections run later.
+- After a worker completes, the scheduler records and compares its archives
+  before releasing its consumers. Only the scheduler writes the ordinary channel
+  manifest.
 - Rattler-build activation adds the build environment's `bin` to `PATH` before
   running recipe scripts. Recipes can adjust the search order when a build needs
   a specific tool from the host environment.
@@ -102,22 +105,24 @@ providers resolve from the public channel.
   so file permission checks behave normally. Only the calling uid is mapped, so
   `setuid`/`chown` to uid 0 fail with `EINVAL` instead of `EPERM`; libuv's tests
   are patched to accept that.
-- Each level uploads a cumulative channel. The next level takes that artifact
-  after the preceding job succeeds. Assemble takes the final planned level,
-  re-indexes, completes `stage-packages.txt` and seals the channel. A plan with
-  only retests starts Assemble with an empty ordinary channel.
-- Assemble selects a Reproduce job for each built recipe with a fingerprint that
-  differs from the published table or has no published entry. This includes
-  builds whose payload and runtime dependencies remain equal. For example, an
-  updated runtime dependency of a build tool changes the fingerprint of a
-  package that installs the tool during its build, even if the tool's payload
-  matches the published build. A retest-only recipe has no build to verify.
-- Reproduce reconstructs the first build's provider overlay and uses the same
-  channel priority: that overlay, the closure if selected, then the published
-  channel. It builds the whole recipe, including its source-tree tests, and
-  requires matching input fingerprints, package identities, payloads and run
-  dependencies for all outputs. A cached verification applies to the same input
-  fingerprints and output signatures. Install tests always run.
+- A slot has a 320-minute command budget. When it expires, the job uploads the
+  completed package cache so the next slot can take matching archives. Builds
+  interrupted before their archive and fingerprint are saved are retried. The
+  stage fails if a build errors or all slots exhaust their budget.
+- The completed slot adds the published builds of retest recipes and seals and
+  uploads `ordinary-channel`. It selects a Reproduce job for each built recipe
+  with a fingerprint that differs from the published table or has no published
+  entry. This includes builds whose payload and runtime dependencies remain
+  equal. For example, an updated runtime dependency of a build tool changes the
+  fingerprint of a package that installs the tool during its build, even if the
+  tool's payload matches the published build. A retest-only recipe has no build
+  to verify.
+- Reproduce reconstructs the same provider view and uses the same channel
+  priority: that overlay, the closure if selected, then the published channel.
+  It builds the whole recipe, including its source-tree tests, and requires
+  matching input fingerprints, package identities, payloads and run dependencies
+  for all outputs. A cached verification applies to the same input fingerprints
+  and output signatures. Install tests always run.
 - `recipe-packages.txt` maps recipes to their archives, whose names carry a hash
   that the plan does not know. It selects the archives of a recipe for tests and
   is not part of the sealed state.
@@ -150,11 +155,9 @@ build-time, runtime and constraint consumers. Providers build before consumers
 and sibling outputs build together. Selecting one closure member selects the
 full closure and its ordinary consumers.
 
-The plan also carries `ordinary_levels`, a partition of the ordinary recipes
-into dependency levels for parallel scheduling (see
-[Ordinary build and tests](#ordinary-build-and-tests)). Consumers only check
-that the levels partition the ordinary recipe list; respecting the edges is the
-planner's responsibility.
+The plan's `ordinary_dependencies` graph covers exactly the ordinary build
+recipes. Plan validation checks that all provider nodes are present and that the
+graph is acyclic.
 
 The Git-based path classifier distinguishes package inputs from documentation
 and scheduling tools:
@@ -214,7 +217,7 @@ through its test environment. The build environment is the consumer's build and
 host requirements and the run requirements of what they install. The test
 environment is its run and test requirements and their run closures.
 
-A level decides each recipe before building it
+A worker decides each recipe before building it
 (`scripts/dependency-graph/dependency_graph/fingerprints.py`). It renders the
 recipe the way the build will, with the solved dependencies, and compares the
 fingerprint of the inputs with the published archive of the same identity: the
@@ -233,9 +236,10 @@ the output still matches and independent verification and tests pass.
 Publication keeps the original archive and updates its recorded input
 fingerprint in `devkit-manifest`.
 
-An unbumped build with a changed output stays in the working channel during the
-level. The level then fails and reports the packages that need bumps.
-`scripts/bump-build-numbers.py` applies the reported bumps for the next run.
+An unbumped build with a changed output stays in the working channel so its
+consumers can be verified. The ordinary stage reports the packages that need
+bumps before sealing. `scripts/bump-build-numbers.py` applies the reported bumps
+for the next run.
 
 The `h<hash>` part of a build string identifies variant parameters, rather than
 source contents or the complete resolved dependency set; the fingerprint above
@@ -290,15 +294,14 @@ runner absolute paths are not transferred. Artifacts belong to the current
 workflow run and transfer the working channels between jobs of that run.
 
 closure-channel contains channels/closure. Ordinary consumes it read-only and
-publishes only its own new packages into channels/ordinary. The level artifacts
-`ordinary-level-N` are partial, unsealed copies of channels/ordinary; only the
-Assemble job seals and the merge step accepts ordinary-channel. Publishing
-verifies and merges those applicable artifacts into channels/result, rejects
-colliding archive names and recreates indexes. It leaves an existing archive in
-place if the payload and runtime dependencies match. An existing archive with
-different contents fails the publish. The uploader sends only missing archives
-and waits until repodata lists every archive in the publish manifest. A retry of
-a timed-out publication continues from its artifacts.
+assembles its outputs in channels/ordinary and uploads the sealed
+`ordinary-channel` after the build. Publishing verifies and merges those
+applicable artifacts into channels/result, rejects colliding archive names and
+recreates indexes. It leaves an existing archive in place if the payload and
+runtime dependencies match. An existing archive with different contents fails
+the publish. The uploader sends only missing archives and waits until repodata
+lists every archive in the publish manifest. A retry of a timed-out publication
+continues from its artifacts.
 
 The publish job also publishes the channel's fingerprint table as the noarch
 package `devkit-manifest`, version `0.<run id>`. Its
@@ -427,7 +430,7 @@ pixi run bash scripts/closure.sh --resume --deadline "$(date -u -d '+4 hours' +%
 ```
 
 Without `--resume`, a round starts from scratch and replaces any earlier state.
-The local ordinary command runs the levels and installed-package tests. For a
+The local ordinary command runs the scheduler and installed-package tests. For a
 local independent rebuild, run
 `pixi run bash scripts/ordinary.sh reproduce RECIPE` or
 `pixi run bash scripts/closure.sh reproduce RECIPE` after sealing the respective
@@ -443,7 +446,7 @@ ordinary-only and closure-plus-ordinary paths, publication assembly, mixed stage
 attempts, planning outputs and failure/cancellation/skip propagation. For the
 closure iteration it covers the round state, taking an archive from an earlier
 round, the deadline exit code and rejecting a foreign plan. For the ordinary
-jobs it covers per-level builds, the recipe-to-archive map and tests run
+jobs it covers ready-queue scheduling, the recipe-to-archive map and tests run
 separately from the build. It also checks the take/build/compare decisions and
 the publication merge. Checks also runs the existing dependency graph tests;
 actionlint validates workflow syntax and expressions. These checks establish

@@ -61,7 +61,6 @@ bash "$ROOT/scripts/dependency-graph/graph" plan --root "$ROOT" \
 jq --arg head "$HEAD_SHA" --arg base "$BASE_SHA" '
   # The empty-selection report of the planner has no scheduling fields.
   . + {
-    ordinary_levels: (.ordinary_levels // []),
     # A report from before the classification exists publishes all it selects.
     retest_recipes: (.retest_recipes // []),
     ordinary_recipes: (
@@ -86,11 +85,6 @@ if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     printf 'ordinary_required=%s\n' "$(jq -r '(.ordinary_recipes + .retest_recipes) | length > 0' "$PLAN_FILE")"
     printf 'build_required=%s\n' "$(jq -r '.selected | length > 0' "$PLAN_FILE")"
     # Compact JSON, one line per job output; the workflow reads them with fromJson.
-    printf 'ordinary_levels=%s\n' "$(jq -c '.ordinary_levels' "$PLAN_FILE")"
-    printf 'ordinary_level_count=%s\n' "$(jq '.ordinary_levels | length' "$PLAN_FILE")"
-    printf 'ordinary_last_artifact=%s\n' "$(jq -r '
-      .ordinary_levels | length | if . > 0 then "ordinary-level-\(. - 1)" else "" end
-    ' "$PLAN_FILE")"
     printf 'ordinary_recipes=%s\n' "$(jq -c '.ordinary_recipes' "$PLAN_FILE")"
     printf 'retest_recipes=%s\n' "$(jq -c '.retest_recipes' "$PLAN_FILE")"
     printf 'test_recipes=%s\n' "$(jq -c '(.ordinary_recipes + .retest_recipes) | unique' "$PLAN_FILE")"

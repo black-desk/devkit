@@ -32,12 +32,6 @@ jobs:
       ordinary_required: ${{ steps.plan.outputs.ordinary_required || 'false' }}
       build_required: ${{ steps.plan.outputs.build_required || 'false' }}
       promotion: ${{ steps.promotion.outputs.result }}
-      # Compact JSON for "fromJson": the ordinary dependency levels and the
-      # test matrix, one recipe per job.
-      ordinary_levels: ${{ steps.plan.outputs.ordinary_levels || '[]' }}
-      ordinary_level_count: ${{ steps.plan.outputs.ordinary_level_count }}
-      ordinary_last_artifact: ${{ steps.plan.outputs.ordinary_last_artifact }}
-      # Built and retested recipes together: every selected package is tested.
       test_recipes: ${{ steps.plan.outputs.test_recipes || '[]' }}
     steps:
       - name: Check out repository
@@ -227,7 +221,7 @@ jobs:
             }
           fi
           # The table is also what a publish merges into; the cache serves the
-          # ordinary levels and the closure iteration.
+          # ordinary build and the closure iteration.
           if [[ "$ORDINARY_REQUIRED" != true && "$BOOTSTRAP_REQUIRED" != true ]]; then
             echo 'No ordinary or closure recipes selected; no earlier archives collected.' \
               >>"$GITHUB_STEP_SUMMARY"
@@ -283,18 +277,6 @@ jobs:
               fi
             fi
           done
-
-      # packages.yml has one job per level below. A deeper graph must extend
-      # the chain here; it must not silently drop levels.
-      - name: Check ordinary level slots
-        if: steps.promotion.outputs.result == ''
-        run: |
-          levels=$(jq '.ordinary_levels | length' "$PLAN_FILE")
-          if ((levels > 9)); then
-            echo "error: plan has $levels ordinary levels, packages.yml chains 9" >&2
-            exit 1
-          fi
-          echo "Ordinary dependency levels: $levels" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the level inputs
         if: steps.plan.outputs.build_required == 'true'
@@ -408,263 +390,18 @@ jobs:
           DEVKIT_FINGERPRINTS: ${{ github.workspace }}/.build-output/level-inputs/fingerprints.json
         run: pixi run bash scripts/closure.sh test
 
-  # The ordinary build fans out by dependency level (plan field
-  # ordinary_levels), then one job assembles and seals the channel and one job
-  # per recipe runs the installed-package tests.
-  # One job per dependency level. A level runs only after the level before it
-  # completed: a failed or skipped level blocks every later level, so no recipe
-  # resolves against a provider that this run failed to rebuild.
-  ordinary-level-0:
-    name: Build level 0
+  ordinary:
+    name: Ordinary build
     needs: [plan, smoke]
     if: >-
       !cancelled() && needs.plan.result == 'success' &&
       needs.plan.outputs.ordinary_required == 'true' &&
-      (needs.plan.outputs.bootstrap_required == 'false' || needs.smoke.result == 'success') &&
-      0 < fromJSON(needs.plan.outputs.ordinary_level_count)
-    uses: ./.github/workflows/package-job.yml
+      (needs.plan.outputs.bootstrap_required == 'false' || needs.smoke.result == 'success')
+    uses: ./.github/workflows/ordinary-stage.yml
     permissions:
       contents: read
     with:
-      command: pixi run bash scripts/ordinary.sh level 0
-      cache-id: ordinary-0
-      budget-minutes: 320
-      # The tested closure channel is needed only when the plan selected bootstrap.
-      channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
-      artifact-name: ordinary-level-0
-      archive-dir: ordinary
-
-  # One job per dependency level. A level runs only after the level before it
-  # completed: a failed or skipped level blocks every later level, so no recipe
-  # resolves against a provider that this run failed to rebuild.
-  ordinary-level-1:
-    name: Build level 1
-    needs: [plan, smoke, ordinary-level-0]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-0.result == 'success' &&
-      needs.ordinary-level-0.outputs.status == 'complete' &&
-      1 < fromJSON(needs.plan.outputs.ordinary_level_count)
-    uses: ./.github/workflows/package-job.yml
-    permissions:
-      contents: read
-    with:
-      command: pixi run bash scripts/ordinary.sh level 1
-      cache-id: ordinary-1
-      budget-minutes: 320
-      channel-artifact: ordinary-level-0
-      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
-      artifact-name: ordinary-level-1
-      archive-dir: ordinary
-
-  # One job per dependency level. A level runs only after the level before it
-  # completed: a failed or skipped level blocks every later level, so no recipe
-  # resolves against a provider that this run failed to rebuild.
-  ordinary-level-2:
-    name: Build level 2
-    needs: [plan, smoke, ordinary-level-1]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-1.result == 'success' &&
-      needs.ordinary-level-1.outputs.status == 'complete' &&
-      2 < fromJSON(needs.plan.outputs.ordinary_level_count)
-    uses: ./.github/workflows/package-job.yml
-    permissions:
-      contents: read
-    with:
-      command: pixi run bash scripts/ordinary.sh level 2
-      cache-id: ordinary-2
-      budget-minutes: 320
-      channel-artifact: ordinary-level-1
-      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
-      artifact-name: ordinary-level-2
-      archive-dir: ordinary
-
-  # One job per dependency level. A level runs only after the level before it
-  # completed: a failed or skipped level blocks every later level, so no recipe
-  # resolves against a provider that this run failed to rebuild.
-  ordinary-level-3:
-    name: Build level 3
-    needs: [plan, smoke, ordinary-level-2]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-2.result == 'success' &&
-      needs.ordinary-level-2.outputs.status == 'complete' &&
-      3 < fromJSON(needs.plan.outputs.ordinary_level_count)
-    uses: ./.github/workflows/package-job.yml
-    permissions:
-      contents: read
-    with:
-      command: pixi run bash scripts/ordinary.sh level 3
-      cache-id: ordinary-3
-      budget-minutes: 320
-      channel-artifact: ordinary-level-2
-      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
-      artifact-name: ordinary-level-3
-      archive-dir: ordinary
-
-  # One job per dependency level. A level runs only after the level before it
-  # completed: a failed or skipped level blocks every later level, so no recipe
-  # resolves against a provider that this run failed to rebuild.
-  ordinary-level-4:
-    name: Build level 4
-    needs: [plan, smoke, ordinary-level-3]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-3.result == 'success' &&
-      needs.ordinary-level-3.outputs.status == 'complete' &&
-      4 < fromJSON(needs.plan.outputs.ordinary_level_count)
-    uses: ./.github/workflows/package-job.yml
-    permissions:
-      contents: read
-    with:
-      command: pixi run bash scripts/ordinary.sh level 4
-      cache-id: ordinary-4
-      budget-minutes: 320
-      channel-artifact: ordinary-level-3
-      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
-      artifact-name: ordinary-level-4
-      archive-dir: ordinary
-
-  # One job per dependency level. A level runs only after the level before it
-  # completed: a failed or skipped level blocks every later level, so no recipe
-  # resolves against a provider that this run failed to rebuild.
-  ordinary-level-5:
-    name: Build level 5
-    needs: [plan, smoke, ordinary-level-4]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-4.result == 'success' &&
-      needs.ordinary-level-4.outputs.status == 'complete' &&
-      5 < fromJSON(needs.plan.outputs.ordinary_level_count)
-    uses: ./.github/workflows/package-job.yml
-    permissions:
-      contents: read
-    with:
-      command: pixi run bash scripts/ordinary.sh level 5
-      cache-id: ordinary-5
-      budget-minutes: 320
-      channel-artifact: ordinary-level-4
-      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
-      artifact-name: ordinary-level-5
-      archive-dir: ordinary
-
-  # One job per dependency level. A level runs only after the level before it
-  # completed: a failed or skipped level blocks every later level, so no recipe
-  # resolves against a provider that this run failed to rebuild.
-  ordinary-level-6:
-    name: Build level 6
-    needs: [plan, smoke, ordinary-level-5]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-5.result == 'success' &&
-      needs.ordinary-level-5.outputs.status == 'complete' &&
-      6 < fromJSON(needs.plan.outputs.ordinary_level_count)
-    uses: ./.github/workflows/package-job.yml
-    permissions:
-      contents: read
-    with:
-      command: pixi run bash scripts/ordinary.sh level 6
-      cache-id: ordinary-6
-      budget-minutes: 320
-      channel-artifact: ordinary-level-5
-      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
-      artifact-name: ordinary-level-6
-      archive-dir: ordinary
-
-  # One job per dependency level. A level runs only after the level before it
-  # completed: a failed or skipped level blocks every later level, so no recipe
-  # resolves against a provider that this run failed to rebuild.
-  ordinary-level-7:
-    name: Build level 7
-    needs: [plan, smoke, ordinary-level-6]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-6.result == 'success' &&
-      needs.ordinary-level-6.outputs.status == 'complete' &&
-      7 < fromJSON(needs.plan.outputs.ordinary_level_count)
-    uses: ./.github/workflows/package-job.yml
-    permissions:
-      contents: read
-    with:
-      command: pixi run bash scripts/ordinary.sh level 7
-      cache-id: ordinary-7
-      budget-minutes: 320
-      channel-artifact: ordinary-level-6
-      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
-      artifact-name: ordinary-level-7
-      archive-dir: ordinary
-
-  # One job per dependency level. A level runs only after the level before it
-  # completed: a failed or skipped level blocks every later level, so no recipe
-  # resolves against a provider that this run failed to rebuild.
-  ordinary-level-8:
-    name: Build level 8
-    needs: [plan, smoke, ordinary-level-7]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      needs.plan.outputs.ordinary_required == 'true' &&
-      needs.ordinary-level-7.result == 'success' &&
-      needs.ordinary-level-7.outputs.status == 'complete' &&
-      8 < fromJSON(needs.plan.outputs.ordinary_level_count)
-    uses: ./.github/workflows/package-job.yml
-    permissions:
-      contents: read
-    with:
-      command: pixi run bash scripts/ordinary.sh level 8
-      cache-id: ordinary-8
-      budget-minutes: 320
-      channel-artifact: ordinary-level-7
-      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
-      artifact-name: ordinary-level-8
-      archive-dir: ordinary
-
-  # The final level contains every earlier level. Check the job before using
-  # its artifact because a full rerun can still see artifacts from an earlier attempt.
-  ordinary:
-    name: Assemble
-    needs:
-      [
-        plan,
-        smoke,
-        ordinary-level-0,
-        ordinary-level-1,
-        ordinary-level-2,
-        ordinary-level-3,
-        ordinary-level-4,
-        ordinary-level-5,
-        ordinary-level-6,
-        ordinary-level-7,
-        ordinary-level-8,
-      ]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      needs.plan.outputs.ordinary_required == 'true' &&
-      (needs.plan.outputs.bootstrap_required == 'false' || needs.smoke.result == 'success') &&
-      (needs.plan.outputs.ordinary_last_artifact == '' ||
-       (needs[needs.plan.outputs.ordinary_last_artifact].result == 'success' &&
-        needs[needs.plan.outputs.ordinary_last_artifact].outputs.status == 'complete'))
-    uses: ./.github/workflows/package-job.yml
-    permissions:
-      contents: read
-    with:
-      command: pixi run bash scripts/ordinary.sh seal
-      timeout-minutes: 30
-      # The seal verifies the closure channel's binding to the table.
-      file-artifact: verification-inputs
-      channel-artifact: ${{ needs.plan.outputs.ordinary_last_artifact }}
-      extra-channel-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
-      artifact-name: ordinary-channel
-      archive-dir: ordinary
-      retention-days: 14
-      reproduce-stage: ordinary
+      closure-artifact: ${{ needs.plan.outputs.bootstrap_required == 'true' && 'closure-channel' || '' }}
 
   # Installed-package tests, one recipe per job, against the sealed channel.
   ordinary-test:

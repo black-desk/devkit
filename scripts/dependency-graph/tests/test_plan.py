@@ -17,7 +17,7 @@ from dependency_graph.plan import (
     calculate_plan,
     channel_plan,
     classify_changes,
-    ordinary_levels,
+    ordinary_dependencies,
     repository_plan,
 )
 from dependency_graph.rattler import RenderError, _requirements, build_graph
@@ -93,7 +93,9 @@ class PlanTests(unittest.TestCase):
             actions(report),
             {"compiler": "verify", "provider": "publish", "consumer": "verify"},
         )
-        self.assertEqual(report["ordinary_levels"], [["provider"], ["consumer"]])
+        self.assertEqual(
+            report["ordinary_dependencies"], {"provider": [], "consumer": ["provider"]}
+        )
         revision = next(
             item for item in report["selected"] if item["package"] == "provider"
         )
@@ -118,7 +120,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(actions(report), {"a": "publish", "b": "retest"})
         self.assertEqual(report["ordinary_recipes"], ["a"])
         self.assertEqual(report["retest_recipes"], ["b"])
-        self.assertEqual(report["ordinary_levels"], [["a"]])
+        self.assertEqual(report["ordinary_dependencies"], {"a": []})
 
     def test_actions_follow_build_and_test_environments(self):
         lib = output("lib")
@@ -588,7 +590,7 @@ class PlanTests(unittest.TestCase):
                 {"devkit-plan-lib": "publish", "devkit-plan-tool": "publish"},
             )
 
-    def test_ordinary_levels_follow_selected_dependencies(self):
+    def test_ordinary_dependencies_follow_selected_dependencies(self):
         a = output("a")
         b = output("b", requirements={"host": ["a"]})
         c = output("c", requirements={"run": ["b"]})
@@ -599,19 +601,30 @@ class PlanTests(unittest.TestCase):
         report = calculate_plan(
             graph, graph, {"recipes/a", "recipes/d", "recipes/f"}, False, ["e"]
         )
-        # Bootstrap outputs are channels, not levels; every dependency kind
-        # orders the level, and unrelated recipes share a level.
+        # Bootstrap providers come from the sealed closure channel.
         # c reaches the change only through b's run requirement, so its
         # published archive is tested again instead of being rebuilt.
-        self.assertEqual(report["ordinary_levels"], [["a", "d", "f"], ["b"]])
+        self.assertEqual(
+            report["ordinary_dependencies"], {"a": [], "b": ["a"], "d": [], "f": []}
+        )
         self.assertEqual(report["retest_recipes"], ["c"])
         self.assertEqual(actions(report)["c"], "retest")
         with self.assertRaisesRegex(RenderError, "cycle"):
-            ordinary_levels(
+            ordinary_dependencies(
                 build_graph([a, replace(b, requirements={"host": ["a", "c"]}), c]),
                 {"a", "b", "c"},
                 set(),
             )
+
+    def test_ordinary_dependencies_include_runtime_of_a_published_build_tool(self):
+        library = output("library")
+        tool = output("tool", requirements={"run": ["library"]})
+        consumer = output("consumer", requirements={"build": ["tool"]})
+        graph = build_graph([library, tool, consumer])
+        self.assertEqual(
+            ordinary_dependencies(graph, {"library", "consumer"}, set()),
+            {"library": [], "consumer": ["library"]},
+        )
 
     def test_only_the_build_driver_is_a_global_script_input(self):
         with tempfile.TemporaryDirectory() as directory:

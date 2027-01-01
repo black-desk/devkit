@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -74,7 +75,7 @@ def validate_plan(path, *, expected_head=None):
         for item in selected
         if not item["bootstrap"]
     ]
-    # The levels build the outputs whose action is publish or verify; the
+    # The workers build the outputs whose action is publish or verify; the
     # others only have their published archives tested again. A plan written
     # before the field existed publishes everything it selects.
     build = list(
@@ -94,21 +95,35 @@ def validate_plan(path, *, expected_head=None):
         or plan.get("retest_recipes", []) != retest
     ):
         raise ValueError("plan control fields disagree with selected packages")
-    # Levels partition the ordinary recipes for parallel scheduling. Whether
-    # they respect the dependency edges is the planner's responsibility.
-    levels = plan.get("ordinary_levels")
-    flat = (
-        [recipe for level in levels for recipe in level]
-        if isinstance(levels, list) and all(isinstance(level, list) for level in levels)
-        else None
-    )
-    if (
-        flat is None
-        or any(not level for level in levels)
-        or len(flat) != len(set(flat))
-        or sorted(flat) != sorted(build)
-    ):
-        raise ValueError("plan levels do not partition the ordinary recipes")
+    if "ordinary_dependencies" in plan:
+        dependencies = plan["ordinary_dependencies"]
+        if (
+            not isinstance(dependencies, dict)
+            or set(dependencies) != set(build)
+            or any(
+                not isinstance(providers, list)
+                or any(
+                    not isinstance(provider, str) or provider not in dependencies
+                    for provider in providers
+                )
+                or len(set(providers)) != len(providers)
+                for providers in dependencies.values()
+            )
+        ):
+            raise ValueError("invalid ordinary dependency graph in plan")
+        try:
+            tuple(TopologicalSorter(dependencies).static_order())
+        except CycleError as exc:
+            raise ValueError("ordinary dependency graph contains a cycle") from exc
+    else:
+        # Plans in previously sealed channels still use dependency levels.
+        levels = plan.get("ordinary_levels")
+        if (
+            not isinstance(levels, list)
+            or any(not isinstance(level, list) or not level for level in levels)
+            or sorted(recipe for level in levels for recipe in level) != sorted(build)
+        ):
+            raise ValueError("plan levels do not partition the ordinary recipes")
     for recipe in ordinary_recipes:
         if "/" in recipe or not (ROOT / "recipes" / recipe / "recipe.yaml").is_file():
             raise ValueError(f"invalid recipe in plan: {recipe}")
