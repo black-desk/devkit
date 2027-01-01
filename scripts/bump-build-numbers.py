@@ -53,7 +53,7 @@ def main() -> int:
         type=Path,
         nargs="*",
         default=[],
-        help="verify-failures files of the ordinary levels",
+        help="verify-failures files from the ordinary build stage",
     )
     parser.add_argument("--recipe", nargs="*", default=[], help="recipe names")
     args = parser.parse_args()

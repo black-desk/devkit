@@ -27,7 +27,7 @@ jobs:
       artifact-name: ${{ inputs.output-artifact }}
       archive-dir: closure
       cache-id: closure-1
-      closure-cache: true
+      cache-group: closure
       reproduce-stage: closure
       retention-days: 14
 
@@ -43,7 +43,7 @@ jobs:
       artifact-name: ${{ inputs.output-artifact }}
       archive-dir: closure
       cache-id: closure-2
-      closure-cache: true
+      cache-group: closure
       reproduce-stage: closure
       retention-days: 14
 
@@ -59,7 +59,7 @@ jobs:
       artifact-name: ${{ inputs.output-artifact }}
       archive-dir: closure
       cache-id: closure-3
-      closure-cache: true
+      cache-group: closure
       reproduce-stage: closure
       retention-days: 14
 

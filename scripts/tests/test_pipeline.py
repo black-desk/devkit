@@ -36,7 +36,7 @@ class ArtifactTests(unittest.TestCase):
                     "selected": [{"recipe": "recipes/compiler", "bootstrap": True}],
                     "bootstrap_required": True,
                     "ordinary_recipes": [],
-                    "ordinary_levels": [],
+                    "ordinary_dependencies": {},
                 }
             )
         )
@@ -65,7 +65,7 @@ class ArtifactTests(unittest.TestCase):
             bootstrap_required=True,
             ordinary_recipes=list(recipes),
             retest_recipes=[],
-            ordinary_levels=[list(recipes)],
+            ordinary_dependencies={recipe: [] for recipe in recipes},
             selected=[
                 {"recipe": "recipes/compiler", "bootstrap": True},
                 *(
@@ -264,7 +264,7 @@ with open(os.environ['PIPELINE_LOG'], 'a') as stream:
 sub = args[1] if args[0] == 'fingerprints' else args[0]
 if sub == 'plan':
     print(json.dumps({'schema': 'devkit-affected-build-plan-v2', 'retired': [],
-                      'changed_recipes': [], 'selected': [{'recipe': 'recipes/cmake', 'bootstrap': True}], 'ordinary_levels': [],
+                      'changed_recipes': [], 'selected': [{'recipe': 'recipes/cmake', 'bootstrap': True}], 'ordinary_dependencies': {},
                       'valid': True, 'global_change': False}))
 elif sub == 'decide':
     destination = Path(args[args.index('--destination') + 1])
@@ -282,6 +282,7 @@ elif sub == 'decide':
         for archive in sorted(cache.glob(f'*/*/{recipe}-*.conda')):
             target = destination / archive.parent.name / archive.name
             if not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(archive, target)
                 shutil.copy2(
                     archive.with_suffix('.conda.fingerprint.json'),
@@ -325,7 +326,7 @@ PY
         )
         (self.root / "scripts" / "dependency-graph" / "graph").chmod(0o755)
         (self.root / "bootstrap-order.json").write_text('["llvm-libgcc", "cmake"]')
-        for name in ("llvm-libgcc", "cmake", "first", "second"):
+        for name in ("llvm-libgcc", "cmake", "first", "second", "third"):
             path = self.root / "recipes" / name
             path.mkdir(parents=True)
             (path / "recipe.yaml").touch()
@@ -345,7 +346,7 @@ PY
         self.write_script(
             self.bin / "rattler-build",
             """#!/usr/bin/env python3
-import io, json, os, sys, tarfile, zipfile
+import io, json, os, sys, tarfile, time, zipfile
 from pathlib import Path
 import compression.zstd
 args=sys.argv[1:]
@@ -356,6 +357,19 @@ if args[0]=='test':
 recipe=Path(args[args.index('--recipe')+1]).parent.name
 if args[0]=='build' and os.environ.get('FAIL_BUILD')==recipe:
  sys.exit(1)
+if os.environ.get('PIPELINE_DAG_TEST'):
+ root=Path(os.environ['PIPELINE_ROOT'])
+ marker=root/'third-started'
+ if recipe=='second':
+  deadline=time.monotonic()+8
+  while not marker.exists() and time.monotonic()<deadline:
+   time.sleep(0.02)
+  assert marker.exists(), 'unrelated recipe blocked an eligible consumer'
+ if recipe=='third':
+  inputs=Path(args[args.index('--channel')+1])/'linux-64'
+  assert sorted(path.name for path in inputs.glob('*.conda'))==['first-1.0-h1_0.conda']
+  assert (inputs/'first-1.0-h1_0.conda.fingerprint.json').is_file()
+  marker.touch()
 output=Path(args[args.index('--output-dir')+1])/'linux-64'
 output.mkdir(parents=True,exist_ok=True)
 plan=json.loads(Path(os.environ['PLAN_FILE']).read_text())
@@ -434,7 +448,7 @@ PY
             capture_output=True,
         )
 
-    def set_plan(self, bootstrap, ordinary, levels=None, fields=None):
+    def set_plan(self, bootstrap, ordinary, dependencies=None, fields=None):
         selected = (
             [
                 {
@@ -470,9 +484,10 @@ PY
                     "closure_iteration": True,
                     "ordinary_recipes": ordinary,
                     "retest_recipes": [],
-                    "ordinary_levels": (
-                        [ordinary] if (levels is None and ordinary) else (levels or [])
-                    ),
+                    "ordinary_dependencies": {
+                        recipe: (dependencies or {}).get(recipe, [])
+                        for recipe in ordinary
+                    },
                     "selected": selected,
                 }
             )
@@ -750,7 +765,7 @@ PY
             (self.root / "channels/ordinary/taken-packages.txt").read_text(),
         )
 
-    def test_bumped_rebuild_that_is_equal_fails_the_level(self):
+    def test_bumped_rebuild_that_is_equal_fails_the_stage(self):
         self.set_plan(
             True,
             ["first"],
@@ -770,7 +785,6 @@ PY
         self.set_plan(
             False,
             ["first", "second"],
-            levels=[["first", "second"]],
             fields={
                 "first": {
                     "build_number": 1,
@@ -790,7 +804,7 @@ PY
                 "PIPELINE_COMPARE_EQUAL": "false",
             },
         )
-        self.assertEqual(self.builds(), ["first", "second"])
+        self.assertCountEqual(self.builds(), ["first", "second"])
         manifest = self.root / "channels/ordinary/stage-packages.txt"
         self.assertIn(
             "linux-64/first-1.0-h1_1.conda", manifest.read_text().splitlines()
@@ -800,11 +814,15 @@ PY
         self.set_plan(False, ["first"], fields={"first": {"action": "publish"}})
         self.ordinary()
         self.assertEqual(self.builds(), ["first"])
-        args = [c for c in self.calls() if c["tool"] == "rattler-build"][-1]["args"]
+        args = next(
+            call["args"]
+            for call in self.calls()
+            if call["tool"] == "rattler-build" and call["args"][0] == "build"
+        )
         self.assertEqual(
             [args[j + 1] for j, a in enumerate(args) if a == "--channel"],
             [
-                str(self.root / "channels/ordinary"),
+                str(self.root / ".build-output/ordinary-views/first/ordinary"),
                 "https://prefix.dev/black-desk",
             ],
         )
@@ -863,10 +881,46 @@ PY
             for args in builds[-2:]
         ]
         self.assertEqual(
-            first, [str(self.root / "channels/ordinary"), *expected_dependencies]
+            first,
+            [
+                str(self.root / ".build-output/ordinary-views/first/ordinary"),
+                *expected_dependencies,
+            ],
         )
         overlay = self.root / ".build-output/reproduce/first/ordinary"
         self.assertEqual(rebuilt, [str(overlay), *expected_dependencies])
+
+    def test_ready_consumer_builds_while_unrelated_recipe_is_running(self):
+        recipes = ["first", "second", "third"]
+        self.set_plan(
+            False,
+            recipes,
+            dependencies={"third": ["first"]},
+            fields={recipe: {"action": "publish"} for recipe in recipes},
+        )
+        self.ordinary(check=True, extra={"PIPELINE_DAG_TEST": "1"})
+        self.assertCountEqual(self.builds(), recipes)
+        self.run_cmd(
+            ["bash", "scripts/ordinary.sh", "reproduce", "third"],
+            extra={"PIPELINE_DAG_TEST": "1"},
+        )
+
+    def test_ordinary_retry_reuses_a_completed_provider(self):
+        recipes = ["first", "second"]
+        self.set_plan(
+            False,
+            recipes,
+            dependencies={"second": ["first"]},
+            fields={recipe: {"action": "publish"} for recipe in recipes},
+        )
+        cache = self.root / "build-cache"
+        failed = self.ordinary(
+            extra={"FAIL_BUILD": "second", "DEVKIT_CACHE_OUTPUT": str(cache)}
+        )
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertFalse((self.root / "channels/ordinary/stage-state.json").exists())
+        self.ordinary(check=True, extra={"DEVKIT_ORDINARY_CACHE": str(cache)})
+        self.assertEqual(self.builds(), ["first", "second", "second"])
 
     def test_package_test_failure_propagates(self):
         self.set_plan(False, ["first"], fields={"first": {"action": "publish"}})
@@ -898,8 +952,6 @@ PY
         for line in (
             "bootstrap_required=true",
             "ordinary_required=false",
-            "ordinary_levels=[]",
-            "ordinary_last_artifact=",
             "ordinary_recipes=[]",
             "retest_recipes=[]",
             "test_recipes=[]",

@@ -4,6 +4,7 @@ import json
 import subprocess
 import tempfile
 from dataclasses import replace
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Any
 
@@ -160,51 +161,35 @@ def classify_action(
     return "retest"
 
 
-def ordinary_levels(
+def ordinary_dependencies(
     graph: DependencyGraph, selected: set[str], bootstrap: set[str]
-) -> list[list[str]]:
-    """Group selected ordinary recipes into levels for parallel scheduling.
-
-    A recipe lands in the level after the highest level of the selected
-    ordinary recipes it depends on, so every recipe can build as soon as the
-    levels before it are published. Bootstrap outputs are channels, not
-    levels, and unselected recipes resolve from the public channel. All
-    dependency kinds count, exactly as in the serial schedule.
-    """
-
-    recipes = {
-        node.output.recipe
+) -> dict[str, list[str]]:
+    """Map ordinary recipes to the selected recipes they need before building."""
+    recipe_by_output = {
+        name: node.output.recipe.removeprefix("recipes/")
         for name, node in graph.nodes.items()
         if name in selected and name not in bootstrap
     }
-    providers: dict[str, set[str]] = {recipe: set() for recipe in recipes}
-    for edge in graph.edges:
-        if edge.provider not in selected or edge.consumer not in selected:
-            continue
-        provider = graph.nodes[edge.provider].output.recipe
-        consumer = graph.nodes[edge.consumer].output.recipe
-        if provider != consumer and provider in recipes and consumer in recipes:
-            providers[consumer].add(provider)
-    levels: list[list[str]] = []
-    depth: dict[str, int] = {}
-    pending = set(recipes)
-    while pending:
-        ready = sorted(
-            recipe for recipe in pending if providers[recipe] <= depth.keys()
+    providers: dict[str, set[str]] = {
+        recipe: set() for recipe in sorted(set(recipe_by_output.values()))
+    }
+    for name, recipe in recipe_by_output.items():
+        required = {edge.provider for edge in graph.edges if edge.consumer == name}
+        # A published build tool can pull a newly built runtime dependency
+        # into this environment even when the tool itself is only retested.
+        required.update(environment_members(graph, name, BUILD_ENV_FIRST))
+        providers[recipe].update(
+            recipe_by_output[provider]
+            for provider in required
+            if provider in recipe_by_output and recipe_by_output[provider] != recipe
         )
-        if not ready:
-            raise RenderError("non-bootstrap dependency cycle among ordinary recipes")
-        for recipe in ready:
-            depth[recipe] = (
-                max(depth[provider] for provider in providers[recipe]) + 1
-                if providers[recipe]
-                else 0
-            )
-            while len(levels) <= depth[recipe]:
-                levels.append([])
-            levels[depth[recipe]].append(recipe.rsplit("/", 1)[-1])
-            pending.remove(recipe)
-    return levels
+    try:
+        tuple(TopologicalSorter(providers).static_order())
+    except CycleError as exc:
+        raise RenderError(
+            "non-bootstrap dependency cycle among ordinary recipes"
+        ) from exc
+    return {recipe: sorted(dependencies) for recipe, dependencies in providers.items()}
 
 
 def calculate_plan(
@@ -312,11 +297,11 @@ def calculate_plan(
         "global_change": full,
         "changed_recipes": sorted(changed),
         "selected": items,
-        # ordinary_recipes are built in the levels; retest_recipes only have
+        # ordinary_recipes are built by the workers; retest_recipes only have
         # their published archives tested again.
         "ordinary_recipes": build_recipes,
         "retest_recipes": retest_recipes,
-        "ordinary_levels": ordinary_levels(
+        "ordinary_dependencies": ordinary_dependencies(
             current,
             {
                 name
@@ -346,7 +331,7 @@ def repository_plan(options: RenderOptions, base: str) -> dict[str, Any]:
             "changed_recipes": [],
             "roots": [],
             "selected": [],
-            "ordinary_levels": [],
+            "ordinary_dependencies": {},
             "valid": True,
         }
     # Compare missing recipes against baseline outputs below, where the

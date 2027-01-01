@@ -43,10 +43,10 @@ on:
         description: Identifier for build cache contributions from this job
         type: string
         default: ""
-      closure-cache:
-        description: Restore cache contributions from earlier closure slots
-        type: boolean
-        default: false
+      cache-group:
+        description: Restore cache contributions from earlier slots in this stage
+        type: string
+        default: ""
       reproduce-stage:
         description: Emit the reproducibility matrix for a sealed ordinary or closure channel
         type: string
@@ -137,14 +137,14 @@ jobs:
           path: .build-output/channels
 
       - name: Download earlier build cache contributions
-        if: inputs.cache-id != '' && (inputs.closure-cache || github.run_attempt > 1)
+        if: inputs.cache-id != '' && (inputs.cache-group != '' || github.run_attempt > 1)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: ${{ inputs.closure-cache && 'build-cache-closure-*' || format('build-cache-{0}-*', inputs.cache-id) }}
+          pattern: ${{ format('build-cache-{0}-*', inputs.cache-group || inputs.cache-id) }}
           path: .build-output/earlier-cache
 
       - name: Restore earlier build cache contributions
-        if: inputs.cache-id != '' && (inputs.closure-cache || github.run_attempt > 1)
+        if: inputs.cache-id != '' && (inputs.cache-group != '' || github.run_attempt > 1)
         run: |
           mkdir -p "$DEVKIT_ORDINARY_CACHE"
           shopt -s nullglob
@@ -167,7 +167,7 @@ jobs:
         env:
           BUILD_COMMAND: ${{ inputs.command }}
           BUDGET_MINUTES: ${{ inputs.budget-minutes }}
-          CLOSURE_CACHE: ${{ inputs.closure-cache }}
+          RESUMABLE: ${{ inputs.cache-group != '' }}
         run: |
           set +e
           if [[ "$BUDGET_MINUTES" != 0 ]]; then
@@ -178,11 +178,11 @@ jobs:
             bash -e -o pipefail -c "$BUILD_COMMAND"
           fi
           code=$?
-          if [[ "$code" == 124 && "$CLOSURE_CACHE" == true ]]; then code=75; fi
+          if [[ "$code" == 124 && "$RESUMABLE" == true ]]; then code=75; fi
           case "$code" in
             0) echo "status=complete" >> "$GITHUB_OUTPUT" ;;
             75)
-              if [[ "$CLOSURE_CACHE" == true ]]; then
+              if [[ "$RESUMABLE" == true ]]; then
                 echo "status=incomplete" >> "$GITHUB_OUTPUT"
               else
                 echo "status=failed" >> "$GITHUB_OUTPUT"
