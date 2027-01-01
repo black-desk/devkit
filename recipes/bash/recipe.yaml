@@ -10,9 +10,11 @@ package:
 source:
   - url: https://ftp.gnu.org/gnu/bash/bash-${{ version }}.tar.gz
     sha256: 0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba
+    patches:
+      - patches/0001-preserve-path-priority-in-bashbug.patch
 
 build:
-  number: 0
+  number: 1
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -27,6 +29,11 @@ requirements:
     - pkgconf 3.0.*
     - sysroot_linux-64 ==2.28
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - diffutils 3.12.*
+    - grep 3.12.*
+    - sed 4.9.*
   host:
     - readline 8.3.*
     - ncurses 6.6.*
@@ -34,6 +41,11 @@ requirements:
     - __glibc >=2.28
     - readline >=8.3,<9
     - ncurses >=6.6,<7
+    # bashbug uses these utilities to assemble and submit reports.
+    - coreutils >=9.9,<10
+    - diffutils >=3.12,<4
+    - grep >=3.12,<4
+    - sed >=4.9,<5
 
 tests:
   - script: bash test.sh

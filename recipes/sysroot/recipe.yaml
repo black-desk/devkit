@@ -32,6 +32,11 @@ build:
     env:
       SYSROOT_TRIPLET: "${{ sysroot_triplet }}"
 
+requirements:
+  build:
+    - bash 5.3.*
+    - coreutils 9.9.*
+
 tests:
   - script:
       content: bash test.sh
@@ -40,6 +45,11 @@ tests:
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - findutils 4.11.*
 
 about:
   homepage: https://www.rockylinux.org/

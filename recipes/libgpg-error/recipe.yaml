@@ -11,7 +11,7 @@ source:
       - patches/clang-driver-link-policy.patch
 
 build:
-  number: 17
+  number: 18
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -26,8 +26,16 @@ requirements:
     - sysroot_linux-64 ==2.28
     - make 4.4.*
     - pkgconf[version="3.0.*",build_number=">=18"]
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - grep 3.12.*
+    - sed 4.9.*
   run:
     - __glibc >=2.28
+    # gpgrt-config invokes these utilities.
+    - coreutils >=9.9,<10
+    - grep >=3.12,<4
+    - sed >=4.9,<5
 
 tests:
   - script: bash test.sh
@@ -37,6 +45,8 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
+
 about:
   homepage: https://www.gnupg.org/software/libgpg-error/
   license: LGPL-2.1-or-later

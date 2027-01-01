@@ -18,9 +18,13 @@ build:
   script:
     file: build.sh
 requirements:
+  build:
+    - bash 5.3.*
+    - coreutils 9.9.*
   run:
     - curl >=8.22.0
     - ca-certificates
+
 tests:
   - script: bash test.sh audit
     files:
@@ -29,6 +33,7 @@ tests:
     requirements:
       run:
         - devkit-check-package 1.0.*
+        - bash 5.3.*
   - package_contents:
       bin:
         - ghcup
@@ -37,6 +42,13 @@ tests:
       recipe:
         - test.sh
         - tests/
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - findutils 4.11.*
+        - grep 3.12.*
+
 about:
   homepage: https://github.com/haskell/ghcup-hs
   repository: https://github.com/haskell/ghcup-hs

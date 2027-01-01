@@ -28,6 +28,8 @@ requirements:
     - pkgconf[version="3.0.*",build_number=">=18"]
     - rustup 1.29.*
     - rust-toolchain-lock 1.98.*
+    - bash 5.3.*
+    - coreutils 9.9.*
   host:
     - llvm-libgcc 23.1.*
     - openssl 3.5.*
@@ -43,6 +45,7 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       bin:
         - typst
@@ -57,10 +60,19 @@ tests:
       recipe:
         - test.sh
         - tests/
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - grep 3.12.*
   - script: bash test.sh runtime
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
+        - grep 3.12.*
 
 about:
   homepage: https://typst.app/

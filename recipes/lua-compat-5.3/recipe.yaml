@@ -13,12 +13,17 @@ build:
   script:
     file: build.sh
   noarch: generic
-requirements: {}
+requirements:
+  build:
+    - bash 5.3.*
+    - coreutils 9.9.*
+
 tests:
   - package_contents:
       files:
         - lib/devkit/include/lua-compat-5.3-0.13/c-api/compat-5.3.h
         - lib/devkit/include/lua-compat-5.3-0.13/c-api/compat-5.3.c
+
 about:
   homepage: https://github.com/lunarmodules/lua-compat-5.3
   license: MIT

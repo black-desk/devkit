@@ -137,8 +137,8 @@ environments record which versions they use.
   supplies no variant value. The default flags load the channel Clang
   configuration, and `LDFLAGS` adds the host dependency library paths. Recipes
   that need a different Clang configuration set their own flags after sourcing
-  the helper. The helper has no package dependencies, so the closure can build
-  it before its first consumer, `llvm-libgcc`.
+  the helper. The closure installs the helper before its first consumer,
+  `llvm-libgcc`, using the preceding generation's shell utilities.
 - `devkit-cmake-env` provides CMake configure functions. Source `cmake-env.sh`
   from the same directory after `clang-env.sh`. The configure function uses
   CMake's environment variables for the generator, build type and install

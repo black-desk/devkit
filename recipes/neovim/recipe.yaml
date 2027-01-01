@@ -31,6 +31,7 @@ requirements:
     - pkgconf[version="3.0.*",build_number=">=18"]
     - gettext-tools 0.25.*
     - luajit 2.1.*
+    - bash 5.3.*
   host:
     - llvm-libgcc 23.1.*
     - libuv 1.52.*
@@ -58,6 +59,7 @@ requirements:
     - tree-sitter-vimdoc ==4.1.0
     - tree-sitter-query ==0.8.0
     - tree-sitter-markdown ==0.5.3
+
 tests:
   - package_contents:
       bin:
@@ -73,11 +75,19 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - script: bash test.sh smoke
     files:
       recipe:
         - test.sh
         - tests/
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - diffutils 3.12.*
+        - grep 3.12.*
+
 about:
   homepage: https://neovim.io/
   repository: https://github.com/neovim/neovim

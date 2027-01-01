@@ -27,6 +27,9 @@ build:
 
 # patchelf is a packaging tool supplied by the locked Pixi environment.
 requirements:
+  build:
+    - bash 5.3.*
+    - coreutils 9.9.*
   host:
     - llvm-libgcc 23.1.*
   run:
@@ -42,6 +45,7 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       bin:
         - rustup
@@ -54,6 +58,11 @@ tests:
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - grep 3.12.*
 
 about:
   homepage: https://rustup.rs/

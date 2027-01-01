@@ -41,6 +41,10 @@ outputs:
         - make 4.4.*
         - sysroot_linux-64 ==2.28
         - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - grep 3.12.*
+        - sed 4.9.*
       host:
         - libcxx 23.1.*
         - llvm-libgcc 23.1.*
@@ -58,6 +62,7 @@ outputs:
         requirements:
           run:
             - devkit-check-package[version="1.0.*",build_number=">=4"]
+            - bash 5.3.*
       - package_contents:
           bin:
             - xmlwf
@@ -77,7 +82,10 @@ outputs:
         files:
           recipe:
             - test.sh
-
+        requirements:
+          run:
+            - bash 5.3.*
+            - grep 3.12.*
   - package:
       # The expat output owns the native files. This name selects that
       # exact build as a compatibility dependency.
@@ -97,6 +105,10 @@ outputs:
         files:
           recipe:
             - libexpat-test.sh
+        requirements:
+          run:
+            - bash 5.3.*
+            - grep 3.12.*
 
 about:
   homepage: https://github.com/libexpat/libexpat

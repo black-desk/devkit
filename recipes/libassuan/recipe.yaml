@@ -26,6 +26,10 @@ requirements:
     - make 4.4.*
     - pkgconf[version="3.0.*",build_number=">=18"]
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - grep 3.12.*
+    - sed 4.9.*
   host:
     - libgpg-error 1.*
   run:
@@ -40,6 +44,8 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
+
 about:
   homepage: https://www.gnupg.org/software/libassuan/
   license: LGPL-2.1-or-later

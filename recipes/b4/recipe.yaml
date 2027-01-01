@@ -82,6 +82,9 @@ build:
 requirements:
   build:
     - uv 0.12.*
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - findutils 4.11.*
   host:
     - python 3.14.*
   run:
@@ -98,6 +101,7 @@ tests:
     requirements:
       run:
         - devkit-check-package 1.0.*
+        - bash 5.3.*
   - package_contents:
       bin:
         - b4
@@ -108,6 +112,9 @@ tests:
     requirements:
       run:
         - uv ==0.12.22
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - grep 3.12.*
     files:
       recipe:
         - test.sh

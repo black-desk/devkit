@@ -37,6 +37,9 @@ requirements:
     - sysroot_linux-64 ==2.28
     - python 3.14.*
     - uv 0.12.*
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - findutils 4.11.*
   host:
     - python 3.14.*
     - libcxx 23.1.*
@@ -55,6 +58,7 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       bin:
         - pynvim-python
@@ -65,6 +69,9 @@ tests:
     requirements:
       run:
         - neovim >=0.12.6,<0.13
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - grep 3.12.*
     files:
       recipe:
         - test.sh

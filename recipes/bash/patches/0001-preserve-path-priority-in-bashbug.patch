@@ -1,0 +1,25 @@
+From 19e22fd259c31d8e023938cb86a49fc67bf94f2d Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 21:57:53 +0800
+Subject: [PATCH] Let bashbug prefer tools from the caller environment
+
+bashbug runs utilities such as sed, cmp, and uname. Appending the
+default search directories lets the caller select their versions
+through PATH while retaining the defaults as fallbacks.
+---
+ support/bashbug.sh.in | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/support/bashbug.sh.in b/support/bashbug.sh.in
+index 4f558a546c0c..a0c14108fa70 100644
+--- a/support/bashbug.sh.in
++++ b/support/bashbug.sh.in
+@@ -35,7 +35,7 @@ PATCHLEVEL="!PATCHLEVEL!"
+ RELSTATUS="@RELSTATUS@"
+ MACHTYPE="@host@"
+ 
+-PATH=/bin:/usr/bin:/usr/local/bin:$PATH
++PATH=${PATH:+"${PATH}:"}/bin:/usr/bin:/usr/local/bin
+ export PATH
+ 
+ # Check if TMPDIR is set, default to /tmp

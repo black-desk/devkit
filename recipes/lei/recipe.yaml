@@ -60,6 +60,10 @@ requirements:
     - make 4.4.*
     - pkgconf[version="3.0.*",build_number=">=18"]
     - perl 5.44.*
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - findutils 4.11.*
+    - sed 4.9.*
   host:
     - xapian 1.4.*
   run:
@@ -79,11 +83,17 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - script: bash test.sh smoke
     files:
       recipe:
         - test.sh
         - tests/smoke.sh
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - grep 3.12.*
 
 about:
   homepage: https://public-inbox.org/lei.html

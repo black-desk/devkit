@@ -6,11 +6,10 @@ and [Recipe review](recipe-review.md) for open recipe findings.
 
 ## Package build and test tools
 
-- Adopt the packaged Bash, coreutils, grep, sed, findutils and diffutils in
-  builds and tests that use them. Patch upstream Bash shebangs that hardcode the
-  interpreter to use `#!/usr/bin/env bash`, and review explicit interpreter
-  calls separately. Allow the host's `/usr/bin/env` and put the channel's Bash
-  on the build and test `PATH`.
+- Verify the first rebuild with the packaged shell utilities after the initial
+  tool packages have been published. Check the closure's convergence and use the
+  archive comparison to identify build-number bumps caused by changes in
+  generated files.
 - Package an awk implementation that provides `awk` and declare it where builds
   and installed-package tests use it.
 - Package Meson with the existing channel Python and use it to build pkgconf and
@@ -60,6 +59,12 @@ and [Recipe review](recipe-review.md) for open recipe findings.
   [rattler-build PR #3055](https://github.com/prefix-dev/rattler-build/pull/3055)
   once available. Fingerprint the tested archive, installed test dependencies
   and test definitions before reusing a previous result.
+- Preserve changes to archived test requirements when publishing. A rebuilt
+  candidate carries them in `info/tests/tests.yaml`. Publication retains the
+  previous archive when its installed files and runtime dependencies match, so
+  that archive can retain older test requirements. Include the test definitions
+  in publication comparison before relying on them in a sandbox that tests
+  directly from the published channel.
 
 ## Migrate CI tools after the packages are available
 

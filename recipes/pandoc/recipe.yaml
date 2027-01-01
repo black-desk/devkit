@@ -16,7 +16,11 @@ build:
     binary_relocation: false
   script:
     file: build.sh
-requirements: {}
+requirements:
+  build:
+    - bash 5.3.*
+    - coreutils 9.9.*
+
 tests:
   - script: bash test.sh audit
     files:
@@ -25,6 +29,7 @@ tests:
     requirements:
       run:
         - devkit-check-package 1.0.*
+        - bash 5.3.*
   - package_contents:
       bin:
         - pandoc
@@ -36,6 +41,10 @@ tests:
     requirements:
       run:
         - typst ==0.15.1
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - grep 3.12.*
+
 about:
   homepage: https://github.com/jgm/pandoc
   repository: https://github.com/jgm/pandoc

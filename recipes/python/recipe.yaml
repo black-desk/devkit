@@ -35,6 +35,8 @@ build:
 requirements:
   build:
     - uv 0.12.*
+    - bash 5.3.*
+    - coreutils 9.9.*
 
 tests:
   # Imported upstream binaries retain their own runtime search-path policy.
@@ -45,6 +47,7 @@ tests:
     requirements:
       run:
         - devkit-check-package 1.0.*
+        - bash 5.3.*
   - package_contents:
       bin:
         - python
@@ -66,11 +69,15 @@ tests:
       recipe:
         - test.sh
         - tests/runtime.py
-
+    requirements:
+      run:
+        - bash 5.3.*
   - script: bash test.sh uv-tools
     requirements:
       run:
         - uv ==0.12.22
+        - bash 5.3.*
+        - coreutils 9.9.*
     files:
       recipe:
         - test.sh

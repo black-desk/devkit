@@ -145,6 +145,9 @@ requirements:
     - pkgconf[version="3.0.*",build_number=">=18"]
     - python 3.14.*
     - uv 0.12.*
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - findutils 4.11.*
   host:
     - python 3.14.*
     - notmuch ==0.39
@@ -161,12 +164,17 @@ tests:
     requirements:
       run:
         - devkit-check-package 1.0.*
+        - bash 5.3.*
   - script: bash test.sh smoke
     files:
       recipe:
         - test.sh
         - tests/smoke.sh
         - tests/runtime.py
+    requirements:
+      run:
+        - bash 5.3.*
+        - grep 3.12.*
 
 about:
   homepage: https://github.com/gauteh/lieer

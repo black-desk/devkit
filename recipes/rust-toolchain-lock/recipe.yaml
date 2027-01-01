@@ -20,7 +20,10 @@ build:
     - install -d -m 0755 "${PREFIX}/lib/devkit/share/rust-toolchain"
     - install -m 0644 "${SRC_DIR}/version" "${PREFIX}/lib/devkit/share/rust-toolchain/version"
 
-requirements: {}
+requirements:
+  build:
+    - bash 5.3.*
+    - coreutils 9.9.*
 
 tests:
   - package_contents:
@@ -31,6 +34,10 @@ tests:
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
 
 about:
   homepage: https://rust-lang.org/

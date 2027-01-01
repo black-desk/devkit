@@ -21,6 +21,9 @@ build:
 # The audit uses the closure's Perl and reads the ELF dynamic section itself.
 # This keeps Python and binutils out of the common package test dependencies.
 requirements:
+  build:
+    - bash 5.3.*
+    - coreutils 9.9.*
   run:
     - perl
 
@@ -29,6 +32,9 @@ tests:
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
 
 about:
   homepage: https://github.com/black-desk/devkit

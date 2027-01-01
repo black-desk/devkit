@@ -1,0 +1,26 @@
+From f4d20c87bb1fb5f4626015b9fe8598d6bfc5b001 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 22:13:54 +0800
+Subject: [PATCH] diff: Support finding the pagination program on PATH
+
+The fork-based pagination code executes the pr path found by
+configure. That can point inside a temporary build environment.
+Use execvp so distributors can configure a command name and
+resolve it in the active installation. Absolute paths still work.
+---
+ src/util.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/util.c b/src/util.c
+index a3dc315ce657..cde85dcb8bf7 100644
+--- a/src/util.c
++++ b/src/util.c
+@@ -846,7 +846,7 @@ begin_output (void)
+ 	      close (pipes[0]);
+ 	    }
+ 
+-	  execv (pr_program, (char **) argv);
++	  execvp (pr_program, (char **) argv);
+ 	  _exit (errno == ENOENT ? 127 : 126);
+ 	}
+       else

@@ -21,7 +21,10 @@ build:
     env:
       GO_VERSION: ${{ version }}
 
-requirements: {}
+requirements:
+  build:
+    - bash 5.3.*
+    - coreutils 9.9.*
 
 tests:
   # Imported upstream binaries retain their runtime search-path policy.
@@ -32,6 +35,7 @@ tests:
     requirements:
       run:
         - devkit-check-package 1.0.*
+        - bash 5.3.*
   - package_contents:
       bin:
         - go
@@ -45,6 +49,10 @@ tests:
       recipe:
         - test.sh
         - tests/
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
 
 about:
   homepage: https://go.dev/

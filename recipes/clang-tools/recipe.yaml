@@ -34,6 +34,8 @@ outputs:
         - sysroot_linux-64 ==2.28
         - cmake 3.31.*
         - ninja 1.13.*
+        - bash 5.3.*
+        - coreutils 9.9.*
       host:
         - clang ==${{ version }}
 
@@ -46,11 +48,13 @@ outputs:
         - bin/clangd
     requirements:
       # The render-only solve omits staging dependencies. Record the helpers
-      # in each output's build environment so their payloads enter the cache key.
+      # and shell tools here so their payloads enter the cache key.
       build:
         - ${{ clang_env }}
         - ${{ cmake_env }}
         - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+        - bash 5.3.*
+        - coreutils 9.9.*
       run:
         - clang ==${{ version }}
         - __glibc >=2.28
@@ -62,6 +66,7 @@ outputs:
         requirements:
           run:
             - devkit-check-package[version="1.0.*",build_number=">=4"]
+            - bash 5.3.*
       - package_contents:
           bin:
             - clangd
@@ -70,6 +75,9 @@ outputs:
           recipe:
             - test.sh
             - tests/clangd.py
+        requirements:
+          run:
+            - bash 5.3.*
     about:
       homepage: https://clangd.llvm.org/
       summary: C and C++ language server with indexing, completion and clang-tidy checks
@@ -89,6 +97,8 @@ outputs:
         - ${{ clang_env }}
         - ${{ cmake_env }}
         - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+        - bash 5.3.*
+        - coreutils 9.9.*
       run:
         - clang ==${{ version }}
         - python ==3.14.8
@@ -101,6 +111,7 @@ outputs:
         requirements:
           run:
             - devkit-check-package[version="1.0.*",build_number=">=4"]
+            - bash 5.3.*
       - package_contents:
           bin:
             - clang-tidy
@@ -113,6 +124,11 @@ outputs:
           recipe:
             - clang-tidy-test.sh
             - tests/tidy.sh
+        requirements:
+          run:
+            - bash 5.3.*
+            - coreutils 9.9.*
+            - grep 3.12.*
     about:
       homepage: https://clang.llvm.org/extra/clang-tidy/
       summary: Clang-based C and C++ linter with static analysis and automatic fixes
