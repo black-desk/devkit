@@ -75,7 +75,7 @@ environments:
       - conda: https://prefix.dev/conda-forge/linux-64/patchelf-0.19.1-hee9eb32_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/popt-1.19-hcfc3c73_2.conda
       - conda: https://prefix.dev/conda-forge/linux-64/python-3.14.7-hcd007b5_106_cp314.conda
-      - conda: https://prefix.dev/conda-forge/linux-64/rattler-build-0.75.0-hf01adef_0.conda
+      - conda: https://prefix.dev/conda-forge/linux-64/rattler-build-0.82.0-hf01adef_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/rattler-index-0.31.5-h10a7753_0.conda
       - conda: https://prefix.dev/conda-forge/linux-64/readline-8.3-hd6e31c0_1.conda
       - conda: https://prefix.dev/conda-forge/linux-64/reproc-14.2.8.post0-hee9eb32_0.conda
@@ -1021,22 +1021,22 @@ packages:
   size: 26484459
   timestamp: 1788383955577
   python_site_packages_path: lib/python3.14/site-packages
-- conda: https://prefix.dev/conda-forge/linux-64/rattler-build-0.75.0-hf01adef_0.conda
-  sha256: 304df89e62a43f0c303b199da73b7f0f80d279bbe6995579abe892f6eea116a9
-  md5: 21ddb2e506f2c6c6645108e8b7d29fd3
+- conda: https://prefix.dev/conda-forge/linux-64/rattler-build-0.82.0-hf01adef_0.conda
+  sha256: 0c39a93cae5fc0bdf9d4ab4194bed00bf56f2785dc9c3ae4fdd07affd9224953
+  md5: 4937596611170ec0c1aed19f9e406534
   depends:
   - patchelf
-  - __glibc >=2.17,<3.0.a0
-  - libstdcxx >=15
   - libgcc >=15
-  - openssl >=3.5.8,<4.0a0
+  - libstdcxx >=15
+  - __glibc >=2.17,<3.0.a0
+  - openssl >=3.5.10,<4.0a0
   constrains:
   - __glibc >=2.17
   license: BSD-3-Clause
   license_family: BSD
   run_exports: {}
-  size: 20001197
-  timestamp: 1787768626015
+  size: 23977034
+  timestamp: 1797885246417
 - conda: https://prefix.dev/conda-forge/linux-64/rattler-index-0.31.5-h10a7753_0.conda
   sha256: 09cc437c855086dacc5eb079e0ef4e803ad1481a01e2d1888a61aee0997acc4a
   md5: a7095c222125caa80758999f633e1fca

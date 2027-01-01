@@ -73,6 +73,10 @@ A per-build work directory backs the bind mount, so concurrent builds of the
 same recipe do not collide. The workflow enables the namespace on Ubuntu 24.04
 with `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
+The Rattler-Build release locked in Pixi runs Git maintenance in the foreground
+when fetching sources. Maintenance finishes before the subsequent local clone
+hard-links files from the cache.
+
 The namespace maps the calling user to itself, not to root. The capabilities
 kept for the bind mounts are dropped before the build command runs, so file
 permission checks behave as they do outside the namespace. Only the calling uid
@@ -94,7 +98,7 @@ Configure the project with `PREFIX` so generated metadata refers to its
 installed location.
 
 At the end of the build, `devkit_finish_install` copies the staged files into
-`PREFIX` and gives Rattler-Build an explicit file list. Rattler-Build 0.75 reads
+`PREFIX` and gives Rattler-Build an explicit file list. Rattler-Build reads
 package files from the host prefix and normally omits paths owned by installed
 dependencies. The explicit list includes the newly built files when an older
 build of the same package supplied part of the bootstrap environment. The
