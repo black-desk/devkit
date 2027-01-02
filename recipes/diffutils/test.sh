@@ -10,6 +10,13 @@ status=0
 test "${status}" = 1
 grep -Fx -- '-before' changes
 grep -Fx -- '+after' changes
+
+# A relocated diff must find pr in the installed environment for -l.
+status=0
+PATH="${PREFIX}/bin" "${PREFIX}/bin/diff" -l base changed >paginated || status=$?
+test "${status}" = 1
+grep -Fx '1c1' paginated
+
 "${PREFIX}/bin/cmp" -s base base
 "${PREFIX}/bin/diff3" -m changed base base >merged
 "${PREFIX}/bin/cmp" -s changed merged

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euxo pipefail
+
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
 export UV_NO_CONFIG=1 UV_PYTHON_DOWNLOADS=never
 export UV_CACHE_DIR="${SRC_DIR}/.uv-cache"
 # The release wheel caps Python below 3.14. Rebuild the source with an explicit
@@ -31,4 +34,5 @@ bash "${RECIPE_DIR}/install.sh"
 # current time and a random path in the bytecode. Compile the tree here with
 # checked hash invalidation so packaging finds every .pyc and adds none.
 "${PREFIX}/bin/devkit-normalize-python-install" \
-  --python "${PREFIX}/bin/python" "${PREFIX}"
+  --python "${PREFIX}/bin/python" --installed-prefix "${PREFIX}" "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

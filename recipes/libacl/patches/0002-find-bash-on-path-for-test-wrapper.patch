@@ -1,0 +1,21 @@
+From ee8aaaf3f24c56510cb228fcf25fa928d95ae5fc Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 21:57:54 +0800
+Subject: [PATCH] tests: Find Bash on PATH for runwrapper
+
+Select the Bash supplied by the test build environment when launching
+the wrapper. This also works on systems that install Bash outside /bin.
+---
+ test/runwrapper | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/test/runwrapper b/test/runwrapper
+index 4d955c84ed0a..b6e3ff932792 100755
+--- a/test/runwrapper
++++ b/test/runwrapper
+@@ -1,4 +1,4 @@
+-#!/bin/bash
++#!/usr/bin/env bash
+ 
+ cleanup() {
+ 	# remove the temporary location

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
@@ -18,11 +21,12 @@ make -j"${CPU_COUNT}"
 "${READELF}" -d bash | grep -F '[libreadline.so.8]'
 # The new Bash needs Readline and tinfo before finalization.
 LD_LIBRARY_PATH="${PREFIX}/lib/devkit/lib" make check
-make install
+make DESTDIR="${DEVKIT_DESTDIR}" install
 # Upstream updates the shared Info index when install-info is available.
-rm -f "${PREFIX}/lib/devkit/share/info/dir"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/info/dir"
 # The loadable builtin examples' Makefiles refer to the build tree and its
 # compiler. Keep the installed modules and headers without those examples.
-rm -f "${PREFIX}/lib/devkit/lib/bash/Makefile.inc" \
-  "${PREFIX}/lib/devkit/lib/bash/Makefile.sample"
-devkit-finalize-elf "${PREFIX}"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/bash/Makefile.inc" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/bash/Makefile.sample"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

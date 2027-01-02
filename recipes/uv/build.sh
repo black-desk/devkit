@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -32,10 +35,10 @@ mkdir -p \
   "${RUSTUP_HOME}" \
   "${CARGO_HOME}" \
   "${CARGO_TARGET_DIR}" \
-  "${PREFIX}/bin" \
-  "${PREFIX}/lib/devkit/share/bash-completion/completions" \
-  "${PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
-  "${PREFIX}/lib/devkit/share/zsh/site-functions"
+  "${DEVKIT_INSTALL_PREFIX}/bin" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions"
 
 devkit_rustup toolchain install "${RUST_TOOLCHAIN}" \
   --profile minimal \
@@ -65,9 +68,10 @@ devkit_rustup run "${RUST_TOOLCHAIN}" cargo build \
   --features performance
 
 for binary in uv uvx; do
-  install -m 0755 "${CARGO_TARGET_DIR}/release/${binary}" "${PREFIX}/bin/${binary}"
-  "${PREFIX}/bin/${binary}" --generate-shell-completion bash >"${PREFIX}/lib/devkit/share/bash-completion/completions/${binary}"
-  "${PREFIX}/bin/${binary}" --generate-shell-completion fish >"${PREFIX}/lib/devkit/share/fish/vendor_completions.d/${binary}.fish"
-  "${PREFIX}/bin/${binary}" --generate-shell-completion zsh >"${PREFIX}/lib/devkit/share/zsh/site-functions/_${binary}"
+  install -m 0755 "${CARGO_TARGET_DIR}/release/${binary}" "${DEVKIT_INSTALL_PREFIX}/bin/${binary}"
+  "${DEVKIT_INSTALL_PREFIX}/bin/${binary}" --generate-shell-completion bash >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions/${binary}"
+  "${DEVKIT_INSTALL_PREFIX}/bin/${binary}" --generate-shell-completion fish >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d/${binary}.fish"
+  "${DEVKIT_INSTALL_PREFIX}/bin/${binary}" --generate-shell-completion zsh >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions/_${binary}"
 done
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

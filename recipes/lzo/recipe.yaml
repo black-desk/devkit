@@ -22,17 +22,20 @@ build:
       SYSROOT_TRIPLET: ${{ sysroot_triplet }}
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
-    - devkit-cmake-env 1.0.*
+    - devkit-cmake-env[version="1.0.*",build_number=">=2"]
     - cmake 3.31.*
     - ninja 1.13.*
     - sysroot_linux-64 ==2.28
+    - bash 5.3.*
   run_exports:
     strong:
       - lzo >=2.10,<3
   run:
     - __glibc >=2.28
+
 tests:
   - script: bash test.sh
     files:
@@ -41,12 +44,14 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       files:
         - lib/devkit/include/lzo-${{ version }}/lzo/*.h
         - lib/devkit/lib/liblzo2.so
         - lib/devkit/lib/liblzo2.so.*
         - lib/devkit/lib/liblzo2.a
+
 about:
   homepage: https://www.oberhumer.com/opensource/lzo/
   license: GPL-2.0-or-later

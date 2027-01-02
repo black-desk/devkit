@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -21,5 +24,6 @@ test -x "${PERL}"
   --enable-obsolete-api=no --disable-failure-tokens
 make -j"${CPU_COUNT}"
 make check -j"${CPU_COUNT}"
-make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" -j"${CPU_COUNT}"
-rm -f "${PREFIX}/lib/devkit/lib/libcrypt.la"
+make DESTDIR="${DEVKIT_DESTDIR}" install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" -j"${CPU_COUNT}"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/libcrypt.la"
+devkit_finish_install

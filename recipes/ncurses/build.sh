@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -38,7 +41,8 @@ for mode in narrow wide; do
     --with-termlib --with-versioned-syms --enable-mixed-case \
     --enable-relative-terminfo "${wide_option}"
   make -j"${CPU_COUNT}"
-  make install CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/ncurses/bin"
+  make DESTDIR="${DEVKIT_DESTDIR}" install CONFIG_BINDIR="${PREFIX}/lib/devkit/libexec/ncurses/bin"
   make distclean
 done
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

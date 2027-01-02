@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
@@ -50,6 +53,7 @@ done
 cmake --build build --parallel "${CPU_COUNT}"
 # Match the forge smoke subset; broader tests exercise absent developer tools.
 ctest --test-dir build --output-on-failure --parallel "${CPU_COUNT}" -R 'CTestTestParallel|DOWNLOAD'
-cmake --install build
-"${STRIP}" --strip-unneeded "${PREFIX}/bin/"{cmake,ctest,cpack,ccmake}
-devkit-finalize-elf "${PREFIX}"
+devkit_cmake_install build
+"${STRIP}" --strip-unneeded "${DEVKIT_INSTALL_PREFIX}/bin/"{cmake,ctest,cpack,ccmake}
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

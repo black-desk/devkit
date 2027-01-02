@@ -11,7 +11,7 @@ source:
       - patches/0001-create-default-database-directory.patch
 
 build:
-  number: 0
+  number: 1
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -20,17 +20,26 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
+    - gawk 5.4.*
     - coreutils 9.9.*
     - devkit-clang-env 1.0.*
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - make 4.4.*
+    - pkgconf 3.0.*
     - python 3.14.*
     - sed 4.9.*
     - sysroot_linux-64 ==2.28
+    - bash 5.3.*
+    - diffutils 3.12.*
+    - grep 3.12.*
+  host:
+    - libselinux 3.12.*
   run:
     - __glibc >=2.28
     - coreutils >=9.9,<10
+    - libselinux >=3.12.2,<4
     - sed >=4.9,<5
 
 tests:
@@ -41,6 +50,7 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       bin:
         - find

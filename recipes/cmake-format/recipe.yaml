@@ -16,12 +16,17 @@ build:
     file: build.sh
 requirements:
   build:
+    - devkit-install 1.0.*
     - uv 0.12.*
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - findutils 4.11.*
   host:
-    - python 3.14.*
+    - python[version="3.14.*",build_number=">=20"]
   run:
     - python ==3.14.8
     - __glibc >=2.28
+
 tests:
   - script: bash test.sh audit
     files:
@@ -30,6 +35,7 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       bin:
         - cmake-format
@@ -45,6 +51,11 @@ tests:
         - test.sh
         - tests/
         - requirements.lock
+    requirements:
+      run:
+        - bash 5.3.*
+        - grep 3.12.*
+
 about:
   homepage: https://cmake-format.readthedocs.io/
   license: GPL-3.0-only

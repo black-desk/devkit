@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -35,10 +38,10 @@ mkdir -p \
   "${RUSTUP_HOME}" \
   "${CARGO_HOME}" \
   "${CARGO_TARGET_DIR}" \
-  "${PREFIX}/bin" \
-  "${PREFIX}/lib/devkit/share/bash-completion/completions" \
-  "${PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
-  "${PREFIX}/lib/devkit/share/zsh/site-functions"
+  "${DEVKIT_INSTALL_PREFIX}/bin" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions"
 
 devkit_rustup toolchain install "${RUST_TOOLCHAIN}" \
   --profile minimal \
@@ -53,8 +56,9 @@ export RUSTDOC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustdoc)"
 devkit_rustup run "${RUST_TOOLCHAIN}" cargo build \
   --locked --release --package tree-sitter-cli --bin tree-sitter
 
-install -m 0755 "${CARGO_TARGET_DIR}/release/tree-sitter" "${PREFIX}/bin/tree-sitter"
-"${PREFIX}/bin/tree-sitter" complete --shell bash >"${PREFIX}/lib/devkit/share/bash-completion/completions/tree-sitter"
-"${PREFIX}/bin/tree-sitter" complete --shell fish >"${PREFIX}/lib/devkit/share/fish/vendor_completions.d/tree-sitter.fish"
-"${PREFIX}/bin/tree-sitter" complete --shell zsh >"${PREFIX}/lib/devkit/share/zsh/site-functions/_tree-sitter"
-devkit-finalize-elf "${PREFIX}"
+install -m 0755 "${CARGO_TARGET_DIR}/release/tree-sitter" "${DEVKIT_INSTALL_PREFIX}/bin/tree-sitter"
+"${DEVKIT_INSTALL_PREFIX}/bin/tree-sitter" complete --shell bash >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions/tree-sitter"
+"${DEVKIT_INSTALL_PREFIX}/bin/tree-sitter" complete --shell fish >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d/tree-sitter.fish"
+"${DEVKIT_INSTALL_PREFIX}/bin/tree-sitter" complete --shell zsh >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions/_tree-sitter"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

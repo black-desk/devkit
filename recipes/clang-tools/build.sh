@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
@@ -45,6 +48,11 @@ devkit_cmake_configure -S "${SRC_DIR}/clang" -B build \
 cmake --build build --parallel "${CPU_COUNT}" \
 	--target clangd clang-tidy clang-apply-replacements
 for component in clangd clang-tidy clang-apply-replacements; do
-	cmake --install build --component "${component}"
+	devkit_cmake_install build --component "${component}"
 done
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+
+# Rattler-Build saves the work directory for inheriting outputs. Keep the
+# completed install tree there until each package submits its own file list.
+rm -rf -- "${SRC_DIR}/devkit-clang-tools-install"
+mv -T "${DEVKIT_INSTALL_PREFIX}" "${SRC_DIR}/devkit-clang-tools-install"

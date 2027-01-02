@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -130,20 +133,21 @@ rustup_run_make -j"${CPU_COUNT}" \
   EXPAT_LIBEXPAT="${EXPAT_LIBEXPAT}" \
   OPENSSL_LIBSSL="${OPENSSL_LIBSSL}" \
   LIB_4_CRYPTO="${LIB_4_CRYPTO}"
-rustup_run_make install INSTALL_STRIP=-s \
+rustup_run_make DESTDIR="${DEVKIT_DESTDIR}" install INSTALL_STRIP=-s \
   EXTLIBS="${EXTERNAL_LIBS}" \
   EXPAT_LIBEXPAT="${EXPAT_LIBEXPAT}" \
   OPENSSL_LIBSSL="${OPENSSL_LIBSSL}" \
   LIB_4_CRYPTO="${LIB_4_CRYPTO}"
 # The top-level install omits git-subtree. Install it as a Git subcommand
 # in the same private exec path Git searches for its other helpers.
-make -C contrib/subtree -j"${CPU_COUNT}" install \
+make -C contrib/subtree -j"${CPU_COUNT}" DESTDIR="${DEVKIT_DESTDIR}" install \
   gitexecdir="${PREFIX}/lib/devkit/libexec/git-core"
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
 
 # These compiled helpers live two directories below lib/devkit. Public Git
 # aliases and the Perl and shell scripts in git-core need no separate RUNPATH.
 for helper in git-daemon git-http-backend git-http-fetch git-http-push \
   git-imap-send git-remote-http git-sh-i18n--envsubst; do
-  patchelf --set-rpath '$ORIGIN/../../lib' "${PREFIX}/lib/devkit/libexec/git-core/${helper}"
+  patchelf --set-rpath '$ORIGIN/../../lib' "${DEVKIT_INSTALL_PREFIX}/lib/devkit/libexec/git-core/${helper}"
 done
+devkit_finish_install

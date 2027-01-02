@@ -46,8 +46,15 @@ outputs in the same round. The driver refreshes the index before the next recipe
 and reindexes the affected platform when an archive changes under the same
 filename. Round three must reproduce round two's archive identities, payloads
 and `depends`. Its archives are compared with the published channel before it is
-sealed as `channels/closure`. Each slot reconstructs this channel from the
-published generation and the package cache.
+sealed as `channels/closure`.
+
+Each closure build slot downloads the published channel once and verifies the
+archives against its indexes. The snapshot must match the generation recorded by
+Plan and the index digest when Plan records one. All three rounds share this
+read-only local fallback for dependency resolution, archive reuse and
+comparison. The working channel takes priority. Slots download their own
+snapshot and reconstruct the working channel with their package cache. The
+snapshot is discarded at the end of the slot.
 
 The sealed channel also provides the Reproduce matrix. It compares round three's
 fingerprints with the published table and selects recipes with a new input
@@ -62,6 +69,20 @@ starting point. For example, placing an updated compiler before a library bumped
 because of that compiler lets the compiler use the published library first. Its
 build requirements must still allow that version. The third round checks the
 resulting channel regardless of the order chosen.
+
+When adding a native recipe to the closure, include it in variant selection in
+the closure driver and dependency graph so both use the root `variants.yaml`.
+The reproducibility audit derives this selection from the bootstrap order.
+
+The first round using channel shell utilities needs their initial packages in
+the published channel, or an earlier recipe that builds them in that round. MPFR
+and GNU awk build first against the published toolchain and use the runner's awk
+for their configure scripts until the first GNU awk package is published. The
+following recipes can then declare the newly built GNU awk. In later rounds the
+tools and their consumers use the working generation.
+
+The closure smoke check verifies that the requested tools, including `awk`,
+install with their runtime dependencies from the sealed closure channel.
 
 - `scripts/closure-state.py` records progress and the previous round's
   signatures within the job. Each new CI slot starts with round one and

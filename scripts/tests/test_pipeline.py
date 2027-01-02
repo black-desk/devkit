@@ -232,6 +232,8 @@ class PipelineTests(unittest.TestCase):
             "build-ordinary.sh",
             "affected-plan.sh",
             "channel-artifact.py",
+            "channel-generation.py",
+            "channel-snapshot.py",
             "clean-build-outputs.py",
             "normalize-timestamps.py",
             "stage-state.py",
@@ -619,23 +621,98 @@ PY
         self.assertEqual(self.reproduction_matrix("closure", previous), ["cmake"])
 
     def test_fresh_closure_slot_replays_completed_packages_from_cache(self):
+        import compression.zstd
+        from urllib.parse import unquote, urlsplit
+
+        # Exercise the real snapshot tool against a local published channel.
+        curl = self.bin / "curl"
+        curl.unlink()
+        curl.symlink_to(shutil.which("curl", path=os.environ["PATH"]))
+        published = self.root / "published"
+        path = published / "noarch/devkit-manifest-0.1-noarch.conda"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"published manifest")
+        indexes = {
+            "linux-64": {"packages.conda": {}},
+            "noarch": {
+                "packages.conda": {
+                    path.name: {
+                        "name": "devkit-manifest",
+                        "version": "0.1",
+                        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                    }
+                }
+            },
+        }
+        for subdir, index in indexes.items():
+            directory = published / subdir
+            directory.mkdir(exist_ok=True)
+            metadata = json.dumps(index).encode()
+            (directory / "repodata.json").write_bytes(metadata)
+            (directory / "repodata.json.zst").write_bytes(
+                compression.zstd.compress(metadata)
+            )
+        (published / "notices.json").write_text("{}")
+        digest = self.run_cmd(
+            [
+                "python3",
+                "scripts/channel-generation.py",
+                published.as_uri(),
+                "--index-digest",
+            ]
+        ).stdout.strip()
+        plan = json.loads(self.plan.read_text())
+        plan.update(published_generation="0.1", published_index_sha256="0" * 64)
+        self.plan.write_text(json.dumps(plan))
         cache = self.root / "build-cache"
         options = {
             "DEVKIT_CACHE_OUTPUT": str(self.root / "contribution"),
             "DEVKIT_ORDINARY_CACHE": str(cache),
+            "DEVKIT_CHANNEL": published.as_uri(),
+            "DEVKIT_DEADLINE": "2100-01-01 00:00:00 UTC",
         }
+        replay = ["bash", "scripts/replay-closure.sh"]
+        mismatch = self.run_cmd(replay, check=False, extra=options)
+        self.assertNotEqual(mismatch.returncode, 0)
+        self.assertIn("Published index differs from Plan", mismatch.stderr)
+        self.assertFalse(self.log.exists())
+
+        plan["published_index_sha256"] = digest
+        self.plan.write_text(json.dumps(plan))
         stopped = self.closure(extra={**options, "FAIL_BUILD": "cmake"})
         self.assertNotEqual(stopped.returncode, 0)
         self.assertEqual(len(list(cache.glob("*/*/*.conda"))), 1)
         shutil.rmtree(self.root / ".build-output/stage-work")
         shutil.rmtree(self.root / "channels/closure")
-        result = self.run_cmd(
-            ["bash", "scripts/replay-closure.sh"],
-            extra={**options, "DEVKIT_DEADLINE": "2100-01-01 00:00:00 UTC"},
-        )
+        before = len(self.calls())
+        result = self.run_cmd(replay, extra=options)
+        self.assertEqual(result.stdout.count("Verified 1 package archives"), 1)
         self.assertIn("Taking recipes/llvm-libgcc", result.stdout)
         self.assertIn("Closure converged in round 3", result.stdout)
         self.assertEqual(self.builds(), ["llvm-libgcc", "cmake", "cmake"])
+        calls = self.calls()[before:]
+        decisions = [
+            call["args"]
+            for call in calls
+            if call["args"][:2] == ["fingerprints", "decide"]
+        ]
+        self.assertEqual(len(decisions), 6)
+        fallback = decisions[0][decisions[0].index("--published-channel") + 1]
+        snapshot = Path(unquote(urlsplit(fallback).path))
+        self.assertEqual(urlsplit(fallback).scheme, "file")
+        self.assertNotEqual(snapshot, published)
+        self.assertFalse(snapshot.parent.exists())
+        expected_channels = [str(self.root / "channels/closure"), fallback]
+        build = next(
+            call["args"]
+            for call in calls
+            if call["tool"] == "rattler-build" and call["args"][0] == "build"
+        )
+        for args in [*decisions, build]:
+            channels = [args[i + 1] for i, arg in enumerate(args) if arg == "--channel"]
+            self.assertEqual(channels, expected_channels)
+        for args in decisions:
+            self.assertEqual(args[args.index("--published-channel") + 1], fallback)
 
     def test_closure_takes_an_archive_from_an_earlier_round(self):
         self.assertEqual(self.closure().returncode, 75)

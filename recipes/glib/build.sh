@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
@@ -21,12 +24,13 @@ meson setup build --prefix="${PREFIX}" --libdir=lib/devkit/lib \
   -Dselinux=disabled -Dlibmount=disabled -Ddtrace=disabled \
   -Dsystemtap=disabled -Dsysprof=disabled
 meson compile -C build -j "${CPU_COUNT}"
-meson install -C build
+DESTDIR="${DEVKIT_DESTDIR}" meson install -C build
 
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
 
 # rattler-build compiles unpackaged .py files on a temporary copy with the
 # current time and a random path in the bytecode. Compile the tree here with
 # checked hash invalidation so packaging finds every .pyc and adds none.
 "${PREFIX}/bin/devkit-normalize-python-install" \
-  --python "${PREFIX}/bin/python" "${PREFIX}"
+  --python "${PREFIX}/bin/python" --installed-prefix "${PREFIX}" "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

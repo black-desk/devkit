@@ -24,9 +24,17 @@ build:
     binary_relocation: false
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
+    - gawk 5.4.*
     - devkit-clang-env 1.0.*
     - sysroot_linux-64
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - diffutils 3.12.*
+    - grep 3.12.*
+    - sed 4.9.*
+
 tests:
   - script: bash test.sh audit
     files:
@@ -35,6 +43,7 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       bin:
         - make
@@ -46,6 +55,9 @@ tests:
       recipe:
         - test.sh
         - tests/
+    requirements:
+      run:
+        - bash 5.3.*
 
 about:
   homepage: https://www.gnu.org/software/make/

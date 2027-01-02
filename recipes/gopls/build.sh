@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 export GOPATH="${SRC_DIR}/.go-path"
 export GOMODCACHE="${SRC_DIR}/.go-mod-cache"
 export GOCACHE="${SRC_DIR}/.go-build-cache"
@@ -13,7 +16,7 @@ export GOTELEMETRY=off
 export CGO_ENABLED=0
 export GOFLAGS="-mod=readonly"
 
-mkdir -p "${GOPATH}" "${GOMODCACHE}" "${GOCACHE}" "${GOTMPDIR}" "${PREFIX}/bin"
+mkdir -p "${GOPATH}" "${GOMODCACHE}" "${GOCACHE}" "${GOTMPDIR}" "${DEVKIT_INSTALL_PREFIX}/bin"
 test -x "${BUILD_PREFIX}/bin/go"
 cd gopls
 "${BUILD_PREFIX}/bin/go" mod download
@@ -25,5 +28,6 @@ cd gopls
   -trimpath \
   -buildvcs=false \
   -ldflags "-s -w -X main.version=v${PKG_VERSION}" \
-  -o "${PREFIX}/bin/gopls" \
+  -o "${DEVKIT_INSTALL_PREFIX}/bin/gopls" \
   .
+devkit_finish_install

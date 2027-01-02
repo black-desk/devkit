@@ -10,9 +10,10 @@ source:
     patches:
       - patches/relative-resource-dirs.patch
       - patches/desktop-install-dir.patch
+      - patches/0003-find-awk-on-path-for-filters.patch
 
 build:
-  number: 17
+  number: 18
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -21,6 +22,7 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - sysroot_linux-64 ==2.28
@@ -30,12 +32,20 @@ requirements:
     - go 1.27.*
     - scdoc 1.11.*
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - findutils 4.11.*
   host:
     - notmuch ==0.39
   run:
     - python ==3.14.8
     - notmuch >=0.39,<0.40
     - __glibc >=2.28
+    # The installed HTML filter uses basename, head and grep.
+    - coreutils >=9.9,<10
+    - grep >=3.12,<4
+    # The calendar, hldiff and plaintext filters invoke awk.
+    - gawk >=5.4,<6
 
 tests:
   - script: bash test.sh audit
@@ -45,12 +55,17 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - script: bash test.sh smoke
     files:
       recipe:
         - test.sh
         - tests/smoke.sh
         - tests/notmuch.py
+    requirements:
+      run:
+        - bash 5.3.*
+        - diffutils 3.12.*
 
 about:
   homepage: https://aerc-mail.org/

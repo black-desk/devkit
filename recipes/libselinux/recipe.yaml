@@ -21,12 +21,17 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - make 4.4.*
     - sysroot_linux-64 ==2.28
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - pkgconf 3.0.*
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - grep 3.12.*
+    - sed 4.9.*
   host:
     - libsepol 3.12.*
     - llvm-libgcc 23.1.*
@@ -50,6 +55,7 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       bin:
         - getenforce

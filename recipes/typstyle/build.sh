@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 
@@ -25,16 +28,17 @@ export SOURCE_DATE_EPOCH=315532800
 # Use ThinLTO and cap Cargo concurrency to bound build memory use.
 export CARGO_PROFILE_RELEASE_LTO=thin
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
-mkdir -p "${RUSTUP_HOME}" "${CARGO_HOME}" "${CARGO_TARGET_DIR}" "${PREFIX}/bin"
+mkdir -p "${RUSTUP_HOME}" "${CARGO_HOME}" "${CARGO_TARGET_DIR}" "${DEVKIT_INSTALL_PREFIX}/bin"
 devkit_rustup toolchain install "${RUST_TOOLCHAIN}" --profile minimal --no-self-update
 export RUSTC RUSTDOC
 RUSTC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustc)"
 RUSTDOC="$(devkit_rustup which --toolchain "${RUST_TOOLCHAIN}" rustdoc)"
 devkit_rustup run "${RUST_TOOLCHAIN}" cargo build --locked --release --package typstyle
-install -m 0755 "${CARGO_TARGET_DIR}/release/typstyle" "${PREFIX}/bin/typstyle"
-mkdir -p "${PREFIX}/lib/devkit/share/bash-completion/completions" \
-	"${PREFIX}/lib/devkit/share/fish/vendor_completions.d" "${PREFIX}/lib/devkit/share/zsh/site-functions"
-"${PREFIX}/bin/typstyle" completions bash >"${PREFIX}/lib/devkit/share/bash-completion/completions/typstyle"
-"${PREFIX}/bin/typstyle" completions fish >"${PREFIX}/lib/devkit/share/fish/vendor_completions.d/typstyle.fish"
-"${PREFIX}/bin/typstyle" completions zsh >"${PREFIX}/lib/devkit/share/zsh/site-functions/_typstyle"
-devkit-finalize-elf "${PREFIX}"
+install -m 0755 "${CARGO_TARGET_DIR}/release/typstyle" "${DEVKIT_INSTALL_PREFIX}/bin/typstyle"
+mkdir -p "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions" \
+	"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions"
+"${DEVKIT_INSTALL_PREFIX}/bin/typstyle" completions bash >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions/typstyle"
+"${DEVKIT_INSTALL_PREFIX}/bin/typstyle" completions fish >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d/typstyle.fish"
+"${DEVKIT_INSTALL_PREFIX}/bin/typstyle" completions zsh >"${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions/_typstyle"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

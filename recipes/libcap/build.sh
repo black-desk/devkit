@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 # PAM modules must match the host's login stack and module lookup path.
@@ -27,7 +30,7 @@ GOPATH="${SRC_DIR}/.go-path" GOCACHE="${SRC_DIR}/.go-build-cache" \
   make -C go "${build_args[@]}" CGO_REQUIRED=0 \
   GO_BUILD_FLAGS='-trimpath -buildvcs=false' PSXGOPACKAGE captree
 # Upstream skips the system ldconfig when installing to a staging root.
-# Using / as the staging root leaves the absolute installation paths intact.
-make "${native_args[@]}" DESTDIR=/ install
-install -m 0755 go/captree "${PREFIX}/bin/captree"
-devkit-finalize-elf "${PREFIX}"
+make "${native_args[@]}" DESTDIR="${DEVKIT_DESTDIR}" install
+install -m 0755 go/captree "${DEVKIT_INSTALL_PREFIX}/bin/captree"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

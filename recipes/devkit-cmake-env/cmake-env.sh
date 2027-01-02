@@ -40,3 +40,7 @@ devkit_cmake_configure_package() {
     -DCMAKE_INSTALL_DATAROOTDIR=lib/devkit/share \
     "$@"
 }
+
+devkit_cmake_install() {
+  DESTDIR="${DEVKIT_DESTDIR:?}" command cmake --install "$@"
+}

@@ -15,12 +15,19 @@ build:
   number: 4
   string: h${{ hash }}_${{ build_number }}
   script:
-    - install -d -m 0755 "${PREFIX}/bin"
-    - install -m 0755 "${SRC_DIR}/check-package.pl" "${PREFIX}/bin/devkit-check-package"
+    - source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+    - devkit_start_install
+    - install -d -m 0755 "${DEVKIT_INSTALL_PREFIX}/bin"
+    - install -m 0755 "${SRC_DIR}/check-package.pl" "${DEVKIT_INSTALL_PREFIX}/bin/devkit-check-package"
+    - devkit_finish_install
 
 # The audit uses the closure's Perl and reads the ELF dynamic section itself.
 # This keeps Python and binutils out of the common package test dependencies.
 requirements:
+  build:
+    - devkit-install 1.0.*
+    - bash 5.3.*
+    - coreutils 9.9.*
   run:
     - perl
 
@@ -29,6 +36,9 @@ tests:
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
 
 about:
   homepage: https://github.com/black-desk/devkit

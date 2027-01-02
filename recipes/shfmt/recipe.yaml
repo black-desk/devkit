@@ -15,8 +15,13 @@ build:
     file: build.sh
 requirements:
   build:
+    - devkit-install 1.0.*
     - go 1.27.*
     - scdoc 1.11.*
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - sed 4.9.*
+
 tests:
   - script: bash test.sh audit
     files:
@@ -25,6 +30,7 @@ tests:
     requirements:
       run:
         - devkit-check-package 1.0.*
+        - bash 5.3.*
   - package_contents:
       bin:
         - shfmt
@@ -34,6 +40,11 @@ tests:
       recipe:
         - test.sh
         - tests/
+    requirements:
+      run:
+        - bash 5.3.*
+        - grep 3.12.*
+
 about:
   homepage: https://github.com/mvdan/sh
   repository: https://github.com/mvdan/sh

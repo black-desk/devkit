@@ -1,0 +1,32 @@
+From 30842294e9463fcf0fc5fc19df61603d58e880e8 Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 21:57:54 +0800
+Subject: [PATCH] build: Find Bash on PATH for build scripts
+
+Resolve Bash in the active build environment when generating capsh
+documentation and probing Go syscall support.
+---
+ go/cgo-required.sh  | 2 +-
+ progs/mkcapshdoc.sh | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/go/cgo-required.sh b/go/cgo-required.sh
+index f9afa5273394..22c275da49fe 100755
+--- a/go/cgo-required.sh
++++ b/go/cgo-required.sh
+@@ -1,4 +1,4 @@
+-#!/bin/bash
++#!/usr/bin/env bash
+ #
+ # Runtime check for whether or not syscall.AllThreadsSyscall is
+ # available to the working go runtime or not. If it isn't we always
+diff --git a/progs/mkcapshdoc.sh b/progs/mkcapshdoc.sh
+index d2ee4bd6315c..c7afa30ffcd8 100755
+--- a/progs/mkcapshdoc.sh
++++ b/progs/mkcapshdoc.sh
+@@ -1,4 +1,4 @@
+-#!/bin/bash
++#!/usr/bin/env bash
+ # This script generates some C code for inclusion in the capsh binary.
+ # The Makefile generally only generates the .c code and compares it
+ # with the checked in code in the progs directory.

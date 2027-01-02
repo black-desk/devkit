@@ -26,6 +26,7 @@ build:
     binary_relocation: false
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - patchelf 0.19.*
@@ -33,6 +34,13 @@ requirements:
     - perl 5.44.*
     - sysroot_linux-64 ==2.28
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - grep 3.12.*
+    - sed 4.9.*
+  host:
+    # Rattler-Build requires explicit package paths to resolve, including cert.pem.
+    - ca-certificates >=2026.09.25
   run:
     - ca-certificates >=2026.09.25
   run_exports:
@@ -47,6 +55,7 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       files:
         - bin/openssl
@@ -68,6 +77,11 @@ tests:
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - grep 3.12.*
 
 about:
   homepage: https://openssl-library.org/

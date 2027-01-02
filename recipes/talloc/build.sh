@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
@@ -16,6 +19,7 @@ python buildtools/bin/waf configure --prefix="${PREFIX}" \
   --includedir="${PREFIX}/lib/devkit/include/talloc-${PKG_VERSION}" \
   --disable-python --without-gettext
 python buildtools/bin/waf build -j"${CPU_COUNT}"
-python buildtools/bin/waf install
+DESTDIR="${DEVKIT_DESTDIR}" python buildtools/bin/waf install
 # Waf embeds the absolute installation libdir in libtalloc's RUNPATH.
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

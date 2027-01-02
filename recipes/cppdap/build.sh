@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
@@ -24,7 +27,7 @@ devkit_cmake_configure_package -S . -B build \
   -DGTest_DIR="${SRC_DIR}/gtest-install/lib/cmake/GTest"
 cmake --build build --parallel "${CPU_COUNT}"
 ctest --test-dir build --output-on-failure
-cmake --install build
+devkit_cmake_install build
 # Upstream exports one CMake target for either linkage. Install the shared
 # target's metadata and copy only the archive from the second build.
 devkit_cmake_configure_package -S . -B static-build \
@@ -32,5 +35,6 @@ devkit_cmake_configure_package -S . -B static-build \
   -DBUILD_SHARED_LIBS=OFF -DCPPDAP_USE_EXTERNAL_JSONCPP_PACKAGE=ON \
   -Djsoncpp_DIR="${PREFIX}/lib/devkit/lib/cmake/jsoncpp"
 cmake --build static-build --parallel "${CPU_COUNT}"
-install -m644 static-build/libcppdap.a "${PREFIX}/lib/devkit/lib/libcppdap.a"
-devkit-finalize-elf "${PREFIX}"
+install -m644 static-build/libcppdap.a "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/libcppdap.a"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

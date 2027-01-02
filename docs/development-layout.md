@@ -25,8 +25,7 @@ When an upstream interface is insufficient, add a focused source patch for its
 installation rules or metadata templates and pass the new option from the
 recipe. Do not move headers/helpers or rewrite installed pkg-config/CMake files
 to compensate. Keep patches recipe-owned, retain upstream defaults and record
-upstreaming TODOs and generator versions. Do not introduce a shared staging
-abstraction before channel coverage is complete.
+upstreaming TODOs and generator versions.
 
 Header directories retain upstream internal hierarchy beneath their versioned
 root. Consumers obtain the exact include path from generated metadata rather
@@ -74,6 +73,10 @@ A per-build work directory backs the bind mount, so concurrent builds of the
 same recipe do not collide. The workflow enables the namespace on Ubuntu 24.04
 with `sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
 
+The Rattler-Build release locked in Pixi runs Git maintenance in the foreground
+when fetching sources. Maintenance finishes before the subsequent local clone
+hard-links files from the cache.
+
 The namespace maps the calling user to itself, not to root. The capabilities
 kept for the bind mounts are dropped before the build command runs, so file
 permission checks behave as they do outside the namespace. Only the calling uid
@@ -84,6 +87,24 @@ The fixed build prefix is also the install-time placeholder that rattler-build
 records in `info/paths.json` and in text files. It is identical for every build,
 so no post-build path rewriting is needed; `scripts/normalize-timestamps.py`
 only normalizes timestamps.
+
+## Staged installation
+
+Every recipe that installs files builds and tests against its normal dependency
+prefixes. Its install steps write to a clean tree under the build directory. Use
+`DESTDIR` with the build system's install target. Use `DEVKIT_INSTALL_PREFIX`
+for direct file installation and post-install edits, including ELF finalization.
+Configure the project with `PREFIX` so generated metadata refers to its
+installed location.
+
+At the end of the build, `devkit_finish_install` copies the staged files into
+`PREFIX` and gives Rattler-Build an explicit file list. Rattler-Build reads
+package files from the host prefix and normally omits paths owned by installed
+dependencies. The explicit list includes the newly built files when an older
+build of the same package supplied part of the bootstrap environment. The
+handoff replaces directory entries and preserves the inodes of files that
+running processes or the package cache still reference. It acts on one file at a
+time, after recipe commands have finished using the dependency environment.
 
 ## Runtime paths
 
@@ -108,9 +129,7 @@ Document package-specific RUNPATH requirements in their recipes.
 directly in `bin` and `$ORIGIN` for shared objects directly in `lib/devkit/lib`.
 Recipes handle other locations, including `libexec` and plugin directories.
 Libraries that only use the host runtime can omit RUNPATH or keep a relative
-entry pointing to the channel library directory. Installed dependency ownership
-records protect build inputs. Conda prefix substitution is independent of
-automatic binary relinking.
+entry pointing to the channel library directory.
 
 `devkit-check-package --check-redundant-runpath` reports duplicate directories
 after resolving aliases and entries that supply no direct dependency in search
@@ -126,6 +145,11 @@ invalid paths still fail the audit.
 Recipes declare shared packaging helpers as dependencies so the build and test
 environments record which versions they use.
 
+- `devkit-install` provides `install-env.sh`. Source it from the build prefix
+  and call `devkit_start_install` for `DEVKIT_DESTDIR` and
+  `DEVKIT_INSTALL_PREFIX`. Finish the recipe with `devkit_finish_install`. The
+  closure builds this helper first using the preceding generation's shell
+  utilities.
 - `devkit-clang-env` supplies the channel compiler and LLVM tool paths to build
   scripts that source `lib/devkit/share/devkit/clang-env.sh` from their build
   prefix. Recipes declare the helper alongside their compiler and sysroot
@@ -137,8 +161,8 @@ environments record which versions they use.
   supplies no variant value. The default flags load the channel Clang
   configuration, and `LDFLAGS` adds the host dependency library paths. Recipes
   that need a different Clang configuration set their own flags after sourcing
-  the helper. The helper has no package dependencies, so the closure can build
-  it before its first consumer, `llvm-libgcc`.
+  the helper. The closure installs the helper before its first consumer,
+  `llvm-libgcc`, using the preceding generation's shell utilities.
 - `devkit-cmake-env` provides CMake configure functions. Source `cmake-env.sh`
   from the same directory after `clang-env.sh`. The configure function uses
   CMake's environment variables for the generator, build type and install
@@ -146,13 +170,13 @@ environments record which versions they use.
   CMake reads the compiler paths and flags from the environment when configuring
   a fresh build tree. Use `devkit_cmake_configure_package` for the channel's
   GNUInstallDirs layout and `devkit_cmake_configure` for projects with their own
-  layout. Set project-specific options in the recipe. Installed RUNPATH can be
-  set by `devkit-finalize-elf` after installation. CMake's library, header and
-  package discovery defaults to the sysroot and host dependency prefix. Recipes
-  can override `CMAKE_FIND_ROOT_PATH` to change the search roots. Program lookup
-  follows its own CMake settings. The C, C++ and assembly compiler targets use
-  the triplet exported by `clang-env.sh`. CMake defaults to the C compiler
-  driver for assembly.
+  layout. Set project-specific options in the recipe. Use `devkit_cmake_install`
+  to run `cmake --install` with the staging `DESTDIR`. CMake's library, header
+  and package discovery defaults to the sysroot and host dependency prefix.
+  Recipes can override `CMAKE_FIND_ROOT_PATH` to change the search roots.
+  Program lookup follows its own CMake settings. The C, C++ and assembly
+  compiler targets use the triplet exported by `clang-env.sh`. CMake defaults to
+  the C compiler driver for assembly.
 - `pkgconf` ships `lib/devkit/share/devkit/pkg-config-env.sh`. Sourcing it sets
   `PKG_CONFIG` to the build prefix's `pkg-config`, sets `PKG_CONFIG_LIBDIR` to
   the host prefix's devkit metadata directory and clears `PKG_CONFIG_PATH`. Set
@@ -166,13 +190,8 @@ environments record which versions they use.
   relocatable RUNPATH with the build-tree copy of itself, because the finalizer
   does not exist yet when it is built. Three patchelf test fixtures depend on
   GNU ld or GNU objcopy behavior. The recipe omits those cases through source
-  patches and requires `make check` to succeed. The finalizer is a binary
-  because patchelf rewrites files in place, and an interpreter that lives in the
-  same prefix as the files it rewrites rewrites its own loaded modules. The Perl
-  version died that way during the perl recipe's build, where rattler-build's
-  shared placeholder prefix let the freshly built perl replace the seed perl the
-  finalizer had started with; the process crashed in Cwd.so right after patchelf
-  had rewritten it.
+  patches and requires `make check` to succeed. The finalizer operates on the
+  recipe's staging tree before it is copied into the host prefix.
 - `devkit-check-package` audits a package's files or a completed prefix. It is a
   Perl script that parses the ELF dynamic section itself, so the test
   environment needs neither Python nor binutils; the earlier script ran the
@@ -199,13 +218,12 @@ rattler-build compiles every new `.py` file that has no `.pyc` while packaging,
 running `py_compile` on a temporary copy of the prefix, so the bytecode records
 a random temporary path and the current time. A recipe that installs `.py` files
 therefore ends its build script with
-`devkit-normalize-python-install --python "${PREFIX}/bin/python" "${PREFIX}"`.
+`devkit-normalize-python-install --python "${PREFIX}/bin/python" --installed-prefix "${PREFIX}" "${DEVKIT_INSTALL_PREFIX}"`.
 The script compiles the recipe's own sources in place, using the interpreter
-that will run them and checked hash invalidation, so packaging finds every
-`.pyc` and compiles nothing; files that installed packages own are left alone.
-It also pins the install time in uv's `uv_cache.json` files and updates their
-RECORD lines. Without it, two builds of the same recipe differ in every `.pyc`
-file.
+that will run them, the final source path, and checked hash invalidation. It
+also fixes staging paths in uv tool metadata and CPython's sysconfig data, pins
+the install time in uv's `uv_cache.json`, and updates hashes in the wheel RECORD
+files.
 
 ## Bootstrap compatibility
 

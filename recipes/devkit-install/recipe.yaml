@@ -1,0 +1,47 @@
+schema_version: 1
+
+package:
+  name: devkit-install
+  version: "1.0.0"
+
+source:
+  - path: install-env.sh
+  - path: ../../LICENSES/MIT.txt
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  noarch: generic
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    - source "${SRC_DIR}/install-env.sh"
+    - devkit_start_install
+    - install -Dm644 "${SRC_DIR}/install-env.sh" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+    - devkit_finish_install
+
+requirements:
+  build:
+    - bash 5.3.*
+    - coreutils 9.9.*
+  run:
+    - bash >=5.3,<6
+    - coreutils >=9.9,<10
+
+tests:
+  - package_contents:
+      files:
+        - lib/devkit/share/devkit/install-env.sh
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - diffutils 3.12.*
+
+about:
+  homepage: https://github.com/black-desk/devkit
+  license: MIT
+  license_file: MIT.txt
+  summary: Staged installation and package file collection for Devkit builds

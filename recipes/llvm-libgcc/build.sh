@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
@@ -27,7 +30,8 @@ devkit_cmake_configure_package -S "${SRC_DIR}/llvm-libgcc" -B build \
 # Select the libgcc-compatible libraries and the separate compiler-rt CRT
 # target explicitly. The llvm-libgcc target itself has no CRT dependency.
 cmake --build build --target llvm-libgcc crt --parallel "${CPU_COUNT}"
-cmake --install build --component llvm-libgcc
-cmake --install build --component clang_rt.crtbegin-x86_64
-cmake --install build --component clang_rt.crtend-x86_64
-cmake --install build --component unwind-headers
+devkit_cmake_install build --component llvm-libgcc
+devkit_cmake_install build --component clang_rt.crtbegin-x86_64
+devkit_cmake_install build --component clang_rt.crtend-x86_64
+devkit_cmake_install build --component unwind-headers
+devkit_finish_install

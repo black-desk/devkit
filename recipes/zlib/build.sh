@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/cmake-env.sh"
 
@@ -15,4 +18,5 @@ devkit_cmake_configure_package -S "${SRC_DIR}" -B "${SRC_DIR}/build" \
   -DZLIB_BUILD_SHARED=ON -DZLIB_BUILD_STATIC=ON -DZLIB_BUILD_TESTING=ON
 cmake --build "${SRC_DIR}/build" --parallel "${CPU_COUNT}"
 ctest --test-dir "${SRC_DIR}/build" --output-on-failure --parallel "${CPU_COUNT}"
-cmake --install "${SRC_DIR}/build"
+devkit_cmake_install "${SRC_DIR}/build"
+devkit_finish_install

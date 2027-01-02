@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
@@ -8,8 +11,8 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/pkg-config-env.sh"
 
 export UV_NO_CONFIG=1 UV_OFFLINE=1 UV_PYTHON_DOWNLOADS=never
 export UV_CACHE_DIR="${SRC_DIR}/.uv-cache"
-export UV_TOOL_DIR="${PREFIX}/lib/devkit/share/devkit/python-tools"
-export UV_TOOL_BIN_DIR="${PREFIX}/bin"
+export UV_TOOL_DIR="${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit/python-tools"
+export UV_TOOL_BIN_DIR="${DEVKIT_INSTALL_PREFIX}/bin"
 uv venv --python "${PREFIX}/bin/python" "${SRC_DIR}/build-venv"
 uv pip install --python "${SRC_DIR}/build-venv/bin/python" \
   --no-index --find-links "${SRC_DIR}/artifacts" \
@@ -27,7 +30,7 @@ uv build --wheel --no-build-isolation --python "${SRC_DIR}/build-venv/bin/python
 uv tool install --python "${PREFIX}/bin/python" --link-mode copy \
   --no-index --find-links "${SRC_DIR}/artifacts" --no-build \
   --constraints "${RECIPE_DIR}/requirements.lock" "lieer==${PKG_VERSION}"
-ln -sfn ../lib/devkit/share/devkit/python-tools/lieer/bin/gmi "${PREFIX}/bin/gmi"
+ln -sfn ../lib/devkit/share/devkit/python-tools/lieer/bin/gmi "${DEVKIT_INSTALL_PREFIX}/bin/gmi"
 rm -f "${UV_TOOL_DIR}/.lock" "${UV_TOOL_DIR}/.gitignore"
 # Only the source-built binding needs a channel RUNPATH. Imported manylinux
 # extensions preserve their vendor RPATHs and bundled library directories.
@@ -35,7 +38,7 @@ python3 - <<'PYTHON'
 import os
 from pathlib import Path
 import subprocess
-prefix = Path(os.environ['PREFIX'])
+prefix = Path(os.environ['DEVKIT_INSTALL_PREFIX'])
 for extension in (prefix / 'lib/devkit/share/devkit/python-tools/lieer').rglob('_capi*.so'):
     relative = os.path.relpath(prefix / 'lib/devkit/lib', extension.parent)
     subprocess.run(['patchelf', '--set-rpath', '$ORIGIN/' + relative, str(extension)], check=True)
@@ -56,4 +59,5 @@ cp COPYING-GPL-3 "${SRC_DIR}/licenses/notmuch-COPYING-GPL-3"
 # current time and a random path in the bytecode. Compile the tree here with
 # checked hash invalidation so packaging finds every .pyc and adds none.
 "${PREFIX}/bin/devkit-normalize-python-install" \
-  --python "${PREFIX}/bin/python" "${PREFIX}"
+  --python "${PREFIX}/bin/python" --installed-prefix "${PREFIX}" "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

@@ -10,6 +10,10 @@ mkdir -p mock-bin
 cat >mock-bin/cmake <<'CMAKE'
 #!/usr/bin/env bash
 set -eu
+if [[ "${1}" == --install ]]; then
+  printf '%s\n' "${DESTDIR}" "$@"
+  exit
+fi
 printf '%s\n' "${ASM}" "${CMAKE_GENERATOR}" "${CMAKE_BUILD_TYPE}" "${CMAKE_INSTALL_PREFIX}" "$@"
 CMAKE
 chmod +x mock-bin/cmake
@@ -42,4 +46,8 @@ ${PREFIX}
 build
 -DCMAKE_INSTALL_RPATH=\$ORIGIN
 EXPECTED
+diff -u expected actual
+
+DEVKIT_DESTDIR=/staging devkit_cmake_install build --component tools >actual
+printf '%s\n' /staging --install build --component tools >expected
 diff -u expected actual

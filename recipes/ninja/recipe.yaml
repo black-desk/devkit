@@ -28,13 +28,15 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
-    - devkit-cmake-env 1.0.*
+    - devkit-cmake-env[version="1.0.*",build_number=">=2"]
     - cmake 3.31.*
     - ninja 1.13.*
     - sysroot_linux-64 ==2.28
+    - bash 5.3.*
   host:
     - libcxx 23.1.*
     - llvm-libgcc 23.1.*
@@ -51,6 +53,7 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       bin:
         - ninja
@@ -59,6 +62,11 @@ tests:
       recipe:
         - test.sh
         - tests/
+    requirements:
+      run:
+        - bash 5.3.*
+        - diffutils 3.12.*
+        - grep 3.12.*
 
 about:
   homepage: https://ninja-build.org/

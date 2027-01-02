@@ -1,0 +1,22 @@
+From a26415f4a6ab4dcb6d6ae5b9329fc075de0f57ea Mon Sep 17 00:00:00 2001
+From: Chen Linxuan <me@black-desk.cn>
+Date: Fri, 1 Jan 2027 21:57:53 +0800
+Subject: [PATCH] Use PATH to locate Bash in the grep wrappers
+
+The installed egrep and fgrep wrappers otherwise inherit the shell
+path used by configure. Resolve Bash from the active environment so
+the wrappers use the declared runtime dependency after installation.
+---
+ src/egrep.sh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/egrep.sh b/src/egrep.sh
+index a0d1694eccb0..c3d40d0d0617 100644
+--- a/src/egrep.sh
++++ b/src/egrep.sh
+@@ -1,4 +1,4 @@
+-#!@SHELL@
++#!/usr/bin/env bash
+ cmd=${0##*/}
+ echo "$cmd: warning: $cmd is obsolescent; using @grep@ @option@" >&2
+ exec @grep@ @option@ "$@"

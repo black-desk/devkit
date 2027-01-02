@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 export GOPATH="${SRC_DIR}/.go-path"
 export GOMODCACHE="${SRC_DIR}/.go-mod-cache"
 export GOCACHE="${SRC_DIR}/.go-build-cache"
@@ -13,7 +16,7 @@ export GOTELEMETRY=off
 export CGO_ENABLED=0
 export GOFLAGS="-mod=readonly"
 
-mkdir -p "${GOPATH}" "${GOMODCACHE}" "${GOCACHE}" "${GOTMPDIR}" "${PREFIX}/bin"
+mkdir -p "${GOPATH}" "${GOMODCACHE}" "${GOCACHE}" "${GOTMPDIR}" "${DEVKIT_INSTALL_PREFIX}/bin"
 test -x "${BUILD_PREFIX}/bin/go"
 "${BUILD_PREFIX}/bin/go" mod download
 "${BUILD_PREFIX}/bin/go" mod verify
@@ -21,4 +24,5 @@ test -x "${BUILD_PREFIX}/bin/go"
 # derives the package build parallelism from the available CPUs.
 "${BUILD_PREFIX}/bin/go" build -p 2 -trimpath -buildvcs=false \
 	-ldflags "-s -w" \
-	-o "${PREFIX}/bin/efm-langserver" .
+	-o "${DEVKIT_INSTALL_PREFIX}/bin/efm-langserver" .
+devkit_finish_install

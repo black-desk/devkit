@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 export CPPFLAGS=""
@@ -23,12 +26,13 @@ args=(CC="${SRC_DIR}/devkit-cc" HOST_CC="${SRC_DIR}/devkit-cc"
 	LDFLAGS="${LDFLAGS}"
 )
 make -j"${CPU_COUNT}" "${args[@]}"
-make install "${args[@]}"
+make DESTDIR="${DEVKIT_DESTDIR}" install "${args[@]}"
 # Advertise the same module installation directories used by the loader.
 python3 - <<'PC'
 import os
 from pathlib import Path
-p = Path(os.environ["PREFIX"]) / "lib/devkit/lib/pkgconfig/luajit.pc"
+p = Path(os.environ["DEVKIT_INSTALL_PREFIX"]) / "lib/devkit/lib/pkgconfig/luajit.pc"
 p.write_text(p.read_text().replace("INSTALL_LMOD=${prefix}/share/", "INSTALL_LMOD=${prefix}/lib/devkit/share/"))
 PC
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

@@ -6,3 +6,7 @@ recipes/libuv/patches/0001-tests-Accept-EINVAL-for-unmapped-uid-and-gid-0.patch
 recipes/coreutils/patches/0001-tests-handle-unmapped-supplementary-groups.patch
 recipes/libcap/patches/0001-use-incdir-in-pkg-config-metadata.patch
 recipes/libacl/patches/0001-tests-skip-fixtures-with-unmapped-ids.patch
+recipes/libacl/patches/0002-find-bash-on-path-for-test-wrapper.patch
+recipes/libcap/patches/0002-find-bash-on-path-for-build-scripts.patch
+recipes/diffutils/patches/0001-find-pagination-program-on-path.patch
+recipes/gawk/patches/0002-make-nonfatal-socket-test-independent-of-dns.patch

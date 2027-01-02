@@ -63,8 +63,7 @@ def is_noarch(recipe: str) -> bool:
 def variant_config(recipe: str) -> Path | None:
     """Use the shared variant configuration for native closure recipes.
 
-    The two noarch closure packages and every ordinary package build without a
-    variant config, exactly as the published channel did.
+    Noarch closure recipes and ordinary recipes build without a variant config.
     """
     if recipe in bootstrap_order() and not is_noarch(recipe):
         return ROOT / "variants.yaml"

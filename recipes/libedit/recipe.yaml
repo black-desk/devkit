@@ -22,12 +22,18 @@ build:
       SYSROOT_TRIPLET: ${{ sysroot_triplet }}
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
+    - gawk 5.4.*
     - devkit-clang-env 1.0.*
     - make 4.4.*
     - gnuconfig 2025.07.*
     - sysroot_linux-64 ==2.28
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - grep 3.12.*
+    - sed 4.9.*
   host:
     - ncurses 6.*
   run_exports:
@@ -36,6 +42,7 @@ requirements:
   run:
     - __glibc >=2.28
     - ncurses ==6.6
+
 tests:
   - script: bash test.sh
     files:
@@ -44,12 +51,15 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
+        - grep 3.12.*
   - package_contents:
       files:
         - lib/devkit/include/libedit-${{ version }}/*.h
         - lib/devkit/lib/libedit.so
         - lib/devkit/lib/libedit.so.*
         - lib/devkit/lib/pkgconfig/libedit.pc
+
 about:
   homepage: https://thrysoee.dk/editline/
   license: BSD-2-Clause

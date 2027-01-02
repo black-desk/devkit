@@ -218,6 +218,13 @@ class FingerprintsTests(unittest.TestCase):
             self.assertTrue(report["equal"])
             fetch.assert_not_called()
 
+        old.unlink()
+        report = FP.compare_published(
+            candidate, baseline, channel.as_uri(), self.root / "old"
+        )
+        self.assertFalse(report["equal"])
+        self.assertEqual(report["differences"], [])
+
     def test_compare_covers_payload_and_depends(self):
         first = make_conda(
             self.root / "a", "pkg", "1.0", 0, "h1_0", {"bin/x": b"one"}, ["dep >=2"]

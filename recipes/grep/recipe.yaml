@@ -7,9 +7,11 @@ package:
 source:
   - url: https://ftp.gnu.org/gnu/grep/grep-3.12.tar.xz
     sha256: 2649b27c0e90e632eadcd757be06c6e9a4f48d941de51e7c0f83ff76408a07b9
+    patches:
+      - patches/0001-find-bash-on-path-for-grep-wrappers.patch
 
 build:
-  number: 0
+  number: 1
   string: h${{ hash }}_${{ build_number }}
   dynamic_linking:
     binary_relocation: false
@@ -18,17 +20,26 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
+    - gawk 5.4.*
     - devkit-clang-env 1.0.*
     - make 4.4.*
     - sysroot_linux-64 ==2.28
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - pkgconf 3.0.*
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - diffutils 3.12.*
+    - grep 3.12.*
+    - sed 4.9.*
   host:
     - pcre2 10.*
   run:
     - __glibc >=2.28
     - pcre2 >=10.49,<11
+    # The egrep and fgrep wrappers use Bash.
+    - bash >=5.3,<6
 
 tests:
   - script: bash test.sh

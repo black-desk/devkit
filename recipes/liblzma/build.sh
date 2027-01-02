@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -19,6 +22,7 @@ make -j"${CPU_COUNT}"
 make check
 # This seed dependency is the library; test the tools upstream but install
 # only the library/development files in the channel package.
-make -C src/liblzma install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
-rm -f "${PREFIX}/lib/devkit/lib/liblzma.la"
-devkit-finalize-elf "${PREFIX}"
+make -C src/liblzma DESTDIR="${DEVKIT_DESTDIR}" install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/liblzma.la"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

@@ -1,0 +1,63 @@
+schema_version: 1
+
+package:
+  name: mpfr
+  version: "4.2.2"
+
+source:
+  - url: https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.2.tar.xz
+    sha256: b67ba0383ef7e8a8563734e2e889ef5ec3c3b898a01d00fa0a6869ad81c6ce01
+
+build:
+  number: 0
+  string: h${{ hash }}_${{ build_number }}
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    file: build.sh
+
+requirements:
+  # MPFR precedes gawk in the initial closure and configures with the runner's awk.
+  build:
+    - devkit-install 1.0.*
+    - clang 23.1.*
+    - devkit-clang-env 1.0.*
+    - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+    - make 4.4.*
+    - pkgconf 3.0.*
+    - sysroot_linux-64 ==2.28
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - grep 3.12.*
+    - sed 4.9.*
+  host:
+    - gmp 6.3.*
+  run:
+    - __glibc >=2.28
+    - gmp >=6.3,<7
+  run_exports:
+    strong:
+      - mpfr >=4.2.2,<5
+
+tests:
+  - script: bash test.sh
+    files:
+      recipe:
+        - test.sh
+    requirements:
+      run:
+        - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
+  - package_contents:
+      files:
+        - lib/devkit/include/mpfr-4.2.2/mpfr.h
+        - lib/devkit/lib/libmpfr.so.6
+        - lib/devkit/lib/pkgconfig/mpfr.pc
+
+about:
+  homepage: https://www.mpfr.org/
+  license: LGPL-3.0-or-later
+  license_file:
+    - COPYING
+    - COPYING.LESSER
+  summary: GNU multiple-precision floating-point arithmetic library

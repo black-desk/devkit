@@ -16,13 +16,25 @@ build:
   dynamic_linking:
     binary_relocation: false
   noarch: generic
-  number: 17
+  number: 18
   string: h${{ hash }}_${{ build_number }}
   script:
-    - install -d -m 0755 "${PREFIX}/lib/devkit/share/gnuconfig"
-    - install -m 0755 "${SRC_DIR}/config.guess" "${SRC_DIR}/config.sub" "${PREFIX}/lib/devkit/share/gnuconfig/"
+    - source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+    - devkit_start_install
+    - install -d -m 0755 "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/gnuconfig"
+    - install -m 0755 "${SRC_DIR}/config.guess" "${SRC_DIR}/config.sub" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/gnuconfig/"
+    - devkit_finish_install
 
-requirements: {}
+requirements:
+  build:
+    - devkit-install 1.0.*
+    - bash 5.3.*
+    - coreutils 9.9.*
+  run:
+    # config.guess and config.sub invoke these utilities.
+    - coreutils >=9.9,<10
+    - grep >=3.12,<4
+    - sed >=4.9,<5
 
 tests:
   - package_contents:
@@ -34,6 +46,9 @@ tests:
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
 
 about:
   homepage: https://savannah.gnu.org/projects/config/

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -34,10 +37,10 @@ mkdir -p \
   "${RUSTUP_HOME}" \
   "${CARGO_HOME}" \
   "${CARGO_TARGET_DIR}" \
-  "${PREFIX}/bin" \
-  "${PREFIX}/lib/devkit/share/bash-completion/completions" \
-  "${PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
-  "${PREFIX}/lib/devkit/share/zsh/site-functions"
+  "${DEVKIT_INSTALL_PREFIX}/bin" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d" \
+  "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions"
 
 export YAZI_NO_GITCL=1
 export YAZI_GEN_COMPLETIONS=1
@@ -97,11 +100,12 @@ devkit_rustup run "${RUST_TOOLCHAIN}" cargo build \
   --config "patch.crates-io.lua-src.path='${SRC_DIR}/lua-src-551.0.1'"
 
 for binary in yazi ya; do
-  install -m 0755 "${CARGO_TARGET_DIR}/release/${binary}" "${PREFIX}/bin/${binary}"
+  install -m 0755 "${CARGO_TARGET_DIR}/release/${binary}" "${DEVKIT_INSTALL_PREFIX}/bin/${binary}"
   completion_dir=yazi-boot/completions
   [[ "$binary" == ya ]] && completion_dir=yazi-cli/completions
-  install -m 0644 "${completion_dir}/${binary}.bash" "${PREFIX}/lib/devkit/share/bash-completion/completions/${binary}"
-  install -m 0644 "${completion_dir}/${binary}.fish" "${PREFIX}/lib/devkit/share/fish/vendor_completions.d/${binary}.fish"
-  install -m 0644 "${completion_dir}/_${binary}" "${PREFIX}/lib/devkit/share/zsh/site-functions/_${binary}"
+  install -m 0644 "${completion_dir}/${binary}.bash" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/bash-completion/completions/${binary}"
+  install -m 0644 "${completion_dir}/${binary}.fish" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/fish/vendor_completions.d/${binary}.fish"
+  install -m 0644 "${completion_dir}/_${binary}" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/zsh/site-functions/_${binary}"
 done
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

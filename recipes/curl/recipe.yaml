@@ -19,7 +19,7 @@ outputs:
   - package:
       name: curl
     build:
-      number: 28
+      number: 29
       # Native compiler paths use the prefix tracked by Conda text relocation.
       merge_build_and_host_envs: true
       string: h${{ hash }}_${{ build_number }}
@@ -35,7 +35,9 @@ outputs:
         binary_relocation: false
     requirements:
       build:
+        - devkit-install 1.0.*
         - clang 23.1.*
+        - gawk 5.4.*
         - devkit-clang-env 1.0.*
         - make 4.4.*
         - pkgconf[version="3.0.*",build_number=">=18"]
@@ -43,6 +45,10 @@ outputs:
         - perl 5.44.*
         - sysroot_linux-64 ==2.28
         - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - grep 3.12.*
+        - sed 4.9.*
       run:
         - openssl >=3.5.9,<4
         - zlib >=1.3.2,<1.4
@@ -53,6 +59,8 @@ outputs:
         - libpsl >=0.23.1,<0.24
         - zstd >=1.5.7,<2
         - __glibc >=2.28
+        # The installed curl-config script uses coreutils.
+        - coreutils >=9.9,<10
       run_exports:
         strong:
           - curl >=8.22.0,<9
@@ -73,6 +81,7 @@ outputs:
         requirements:
           run:
             - devkit-check-package[version="1.0.*",build_number=">=4"]
+            - bash 5.3.*
       - package_contents:
           bin:
             - curl
@@ -103,13 +112,17 @@ outputs:
         files:
           recipe:
             - test.sh
-
+        requirements:
+          run:
+            - bash 5.3.*
+            - diffutils 3.12.*
+            - grep 3.12.*
   - package:
       # The curl output owns the native files. This name selects that
       # exact build as a compatibility dependency.
       name: libcurl
     build:
-      number: 28
+      number: 29
       string: meta_h${{ hash }}_${{ build_number }}
       noarch: generic
       dynamic_linking:
@@ -123,6 +136,10 @@ outputs:
         files:
           recipe:
             - libcurl-test.sh
+        requirements:
+          run:
+            - bash 5.3.*
+            - grep 3.12.*
 
 about:
   homepage: https://curl.se/

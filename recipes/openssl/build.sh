@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${OPENSSL_VERSION:?rattler-build must provide OPENSSL_VERSION}"
@@ -27,20 +30,21 @@ export SOURCE_DATE_EPOCH=315532800
 
 make -j"${CPU_COUNT}"
 make test
-make install
+make DESTDIR="${DEVKIT_DESTDIR}" install
 
 # These Perl helpers would make the OpenSSL runtime pull in Perl. The channel
 # needs the C libraries and the OpenSSL CLI here; Perl remains a build input.
-rm -f "${PREFIX}/bin/c_rehash"
-rm -rf "${PREFIX}/lib/devkit/etc/ssl/misc"
+rm -f "${DEVKIT_INSTALL_PREFIX}/bin/c_rehash"
+rm -rf "${DEVKIT_INSTALL_PREFIX}/lib/devkit/etc/ssl/misc"
 
 # OpenSSL looks for a single default PEM bundle beside its configuration file.
 # The ca-certificates package owns the actual pinned bundle.
-ln -s certs/ca-certificates.crt "${PREFIX}/lib/devkit/etc/ssl/cert.pem"
+ln -s certs/ca-certificates.crt "${DEVKIT_INSTALL_PREFIX}/lib/devkit/etc/ssl/cert.pem"
 
-devkit-finalize-elf "${PREFIX}"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
 
 # Providers and engines link libcrypto from one directory up.
-for module in "${PREFIX}/lib/devkit/lib/"{engines-3,ossl-modules}/*.so; do
+for module in "${DEVKIT_INSTALL_PREFIX}/lib/devkit/lib/"{engines-3,ossl-modules}/*.so; do
   patchelf --set-rpath '$ORIGIN/..' "${module}"
 done
+devkit_finish_install

@@ -19,14 +19,18 @@ build:
     file: build.sh
 requirements:
   build:
+    - devkit-install 1.0.*
     - uv 0.12.*
+    - bash 5.3.*
+    - sed 4.9.*
   host:
-    - python 3.14.*
+    - python[version="3.14.*",build_number=">=20"]
   run:
     - python ==3.14.8
     - __glibc >=2.28
     - cmake ==3.31.8
     - cmake-format ==0.6.13
+
 tests:
   - script: bash test.sh audit
     files:
@@ -35,6 +39,7 @@ tests:
     requirements:
       run:
         - devkit-check-package 1.0.*
+        - bash 5.3.*
   - package_contents:
       bin:
         - cmake-language-server
@@ -44,6 +49,10 @@ tests:
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
+
 about:
   homepage: https://github.com/regen100/cmake-language-server
   license: MIT

@@ -21,11 +21,20 @@
   [upstream-patches.txt](upstream-patches.txt), one repository-relative path per
   line.
 - Use `install` with an explicit mode when installing files directly.
+- Stage every file-producing output before handing it to Rattler-Build. Keep
+  `PREFIX` as the configured install prefix. Install with `DESTDIR` or write
+  files directly under `DEVKIT_INSTALL_PREFIX`. Make post-install changes in
+  that tree and call `devkit_finish_install` as the last build step. See
+  [Staged installation](development-layout.md#staged-installation).
 - Set `build.dynamic_linking.binary_relocation: false` for every package output,
   including noarch outputs. For ELF files, this disables automatic relinking and
   preserves the configured RUNPATH.
 - Package shared build and test helpers and declare them in recipe requirements.
   Keep `scripts/` for repository and CI orchestration.
+- Declare channel tools in build requirements, in the test group's requirements,
+  or in runtime requirements according to where they are used. Use
+  `#!/usr/bin/env bash` for Bash scripts so the active environment selects the
+  interpreter. The host provides `/usr/bin/env`.
 - Put channel-wide build policy in packaged helpers and explain it there. A
   recipe that uses the helper defaults can rely on that explanation.
 - Keep recipes and build scripts focused on package-specific steps. Explain each

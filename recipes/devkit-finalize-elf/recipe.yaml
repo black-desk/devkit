@@ -24,9 +24,12 @@ build:
 # its loaded Cwd.so module in place.
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
     - devkit-clang-env 1.0.*
     - sysroot_linux-64 ==2.28
+    - bash 5.3.*
+    - coreutils 9.9.*
   run:
     - patchelf 0.19.*
 
@@ -38,6 +41,9 @@ tests:
     requirements:
       run:
         - clang 23.1.*
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - sed 4.9.*
 
 about:
   homepage: https://github.com/black-desk/devkit

@@ -15,10 +15,17 @@ build:
   dynamic_linking:
     binary_relocation: false
   script:
-    - install -d -m 0755 "${PREFIX}/lib/devkit/share/devkit"
-    - install -m 0644 "${SRC_DIR}/clang-env.sh" "${PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+    - source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+    - devkit_start_install
+    - install -d -m 0755 "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit"
+    - install -m 0644 "${SRC_DIR}/clang-env.sh" "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
+    - devkit_finish_install
 
-requirements: {}
+requirements:
+  build:
+    - devkit-install 1.0.*
+    - bash 5.3.*
+    - coreutils 9.9.*
 
 tests:
   - package_contents:
@@ -29,6 +36,10 @@ tests:
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
 
 about:
   homepage: https://github.com/black-desk/devkit

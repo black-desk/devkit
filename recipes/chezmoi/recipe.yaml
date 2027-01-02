@@ -21,7 +21,10 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - go 1.27.*
+    - bash 5.3.*
+    - coreutils 9.9.*
   run:
     - git >=2.56.0,<3
 
@@ -33,6 +36,7 @@ tests:
     requirements:
       run:
         - devkit-check-package 1.0.*
+        - bash 5.3.*
   - package_contents:
       bin:
         - chezmoi
@@ -45,6 +49,12 @@ tests:
       recipe:
         - test.sh
         - tests/smoke.sh
+    requirements:
+      run:
+        - bash 5.3.*
+        - coreutils 9.9.*
+        - diffutils 3.12.*
+        - grep 3.12.*
 
 about:
   homepage: https://www.chezmoi.io/

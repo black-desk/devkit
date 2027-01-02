@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 # Readline's shared objects need their own dependency on the channel's tinfo.
@@ -10,7 +13,8 @@ source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
   --datarootdir="${PREFIX}/lib/devkit/share" \
   --with-curses --with-shared-termcap-library=-ltinfo
 make -j"${CPU_COUNT}"
-make install
+make DESTDIR="${DEVKIT_DESTDIR}" install
 # Upstream updates the shared Info index when install-info is available.
-rm -f "${PREFIX}/lib/devkit/share/info/dir"
-devkit-finalize-elf "${PREFIX}"
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/info/dir"
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
+devkit_finish_install

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+source "${BUILD_PREFIX}/lib/devkit/share/devkit/install-env.sh"
+devkit_start_install
+
 source "${BUILD_PREFIX}/lib/devkit/share/devkit/clang-env.sh"
 
 : "${BUILD_PREFIX:?}"
@@ -25,12 +28,13 @@ make -j"${CPU_COUNT}" AM_LDFLAGS=-no-install
 # The build already embeds build-tree RUNPATH. Do not propagate the Libtool-only
 # option into autopoint's generated ordinary C example through MAKEFLAGS.
 make check
-make install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" AM_LDFLAGS=-no-install
-rm -f "${PREFIX}/lib/devkit/share/info/dir"
-find "${PREFIX}" -name '*.la' -delete
-devkit-finalize-elf "${PREFIX}"
+make DESTDIR="${DEVKIT_DESTDIR}" install pkgconfigdir="${PREFIX}/lib/devkit/lib/pkgconfig" AM_LDFLAGS=-no-install
+rm -f "${DEVKIT_INSTALL_PREFIX}/lib/devkit/share/info/dir"
+find "${DEVKIT_INSTALL_PREFIX}" -name '*.la' -delete
+devkit-finalize-elf "${DEVKIT_INSTALL_PREFIX}"
 
 # These private helpers live in libexec/gettext, two levels below lib/devkit.
 for helper in cldr-plurals hostname urlget; do
-  patchelf --set-rpath '$ORIGIN/../../lib' "${PREFIX}/lib/devkit/libexec/gettext/${helper}"
+  patchelf --set-rpath '$ORIGIN/../../lib' "${DEVKIT_INSTALL_PREFIX}/lib/devkit/libexec/gettext/${helper}"
 done
+devkit_finish_install

@@ -15,7 +15,11 @@ build:
     file: build.sh
 requirements:
   build:
+    - devkit-install 1.0.*
     - go 1.27.*
+    - bash 5.3.*
+    - coreutils 9.9.*
+
 tests:
   - script: bash test.sh audit
     files:
@@ -24,6 +28,7 @@ tests:
     requirements:
       run:
         - devkit-check-package 1.0.*
+        - bash 5.3.*
   - package_contents:
       bin:
         - efm-langserver
@@ -31,6 +36,11 @@ tests:
     files:
       recipe:
         - test.sh
+    requirements:
+      run:
+        - bash 5.3.*
+        - grep 3.12.*
+
 about:
   homepage: https://github.com/mattn/efm-langserver
   repository: https://github.com/mattn/efm-langserver

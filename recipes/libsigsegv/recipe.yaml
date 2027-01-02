@@ -18,11 +18,17 @@ build:
 
 requirements:
   build:
+    - devkit-install 1.0.*
     - clang 23.1.*
+    - gawk 5.4.*
     - devkit-clang-env 1.0.*
     - devkit-finalize-elf[version="1.0.*",build_number=">=2"]
     - make 4.4.*
     - sysroot_linux-64 ==2.28
+    - bash 5.3.*
+    - coreutils 9.9.*
+    - grep 3.12.*
+    - sed 4.9.*
   run:
     - __glibc >=2.28
   run_exports:
@@ -37,6 +43,7 @@ tests:
     requirements:
       run:
         - devkit-check-package[version="1.0.*",build_number=">=4"]
+        - bash 5.3.*
   - package_contents:
       files:
         - lib/devkit/include/libsigsegv-2.16/sigsegv.h
