@@ -147,8 +147,8 @@ def compare_published(archive: Path, table: Path, channel: str, destination: Pat
         "differences": [],
     }
     if not payload_equal:
-        # Fetch an exact old archive for the file-level report. A newer main
-        # publication can already have deleted it; the manifest still suffices
+        # Fetch an exact old archive for the file-level report. If cleanup
+        # removed it before taking the snapshot, the manifest still suffices
         # to establish the payload difference.
         filename = reference["filename"]
         path = destination / reference["subdir"] / filename
@@ -157,6 +157,9 @@ def compare_published(archive: Path, table: Path, channel: str, destination: Pat
         except urllib.error.HTTPError as error:
             error.close()
             if error.code != 404:
+                raise
+        except urllib.error.URLError as error:
+            if not isinstance(error.reason, FileNotFoundError):
                 raise
         else:
             if sha256_file(path) != reference["sha256"]:

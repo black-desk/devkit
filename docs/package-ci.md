@@ -46,8 +46,15 @@ outputs in the same round. The driver refreshes the index before the next recipe
 and reindexes the affected platform when an archive changes under the same
 filename. Round three must reproduce round two's archive identities, payloads
 and `depends`. Its archives are compared with the published channel before it is
-sealed as `channels/closure`. Each slot reconstructs this channel from the
-published generation and the package cache.
+sealed as `channels/closure`.
+
+Each closure build slot downloads the published channel once and verifies the
+archives against its indexes. The snapshot must match the generation recorded
+by Plan and the index digest when Plan records one. All three rounds share this
+read-only local fallback for dependency resolution, archive reuse and
+comparison. The working channel takes priority. Slots download their own
+snapshot and reconstruct the working channel with their package cache. The
+snapshot is discarded at the end of the slot.
 
 The sealed channel also provides the Reproduce matrix. It compares round three's
 fingerprints with the published table and selects recipes with a new input

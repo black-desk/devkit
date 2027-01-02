@@ -350,7 +350,7 @@ main() {
     echo 'error: closure round 3 differs from round 2' >&2
     exit "$code"
   fi
-  # Classify the final round's archives against the remote channel regardless
+  # Classify the final round's archives against the published channel regardless
   # of when they were built. Recompute the lists on a rerun of this slot.
   cut -f2 "$PACKAGE_MAP" >"$MANIFEST"
   : >"$FAILURES"
