@@ -49,8 +49,8 @@ and `depends`. Its archives are compared with the published channel before it is
 sealed as `channels/closure`.
 
 Each closure build slot downloads the published channel once and verifies the
-archives against its indexes. The snapshot must match the generation recorded
-by Plan and the index digest when Plan records one. All three rounds share this
+archives against its indexes. The snapshot must match the generation recorded by
+Plan and the index digest when Plan records one. All three rounds share this
 read-only local fallback for dependency resolution, archive reuse and
 comparison. The working channel takes priority. Slots download their own
 snapshot and reconstruct the working channel with their package cache. The
